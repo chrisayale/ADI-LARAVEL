@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\SavingsController;
 use App\Http\Controllers\Admin\SaccoController as AdminSaccoController;
 use App\Http\Controllers\Admin\RequestSaccoController as AdminRequestSaccoController;
+use App\Http\Controllers\Admin\CollectorController as AdminCollectorController;
+use App\Http\Controllers\Admin\ZoneController as AdminZoneController;
 use App\Http\Controllers\Treasurer\DashboardController as TreasurerDashboardController;
 use App\Http\Controllers\Treasurer\SavingsController as TreasurerSavingsController;
 use App\Http\Controllers\Treasurer\LoanVerificationController as TreasurerLoanVerificationController;
@@ -129,6 +131,15 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/users/{user}/pvc-card', [AdminUserController::class, 'showPvcCard'])->name('users.pvc-card');
     Route::get('/users/{user}/pvc-card/download', [AdminUserController::class, 'downloadPvcCard'])->name('users.pvc-card.download');
     Route::post('/users/{user}/pvc-card/download', [AdminUserController::class, 'downloadPvcCard'])->name('users.download-pvc-card');
+
+    // Collector Management
+    Route::resource('collectors', AdminCollectorController::class);
+    Route::post('/collectors/{collector}/toggle-status', [AdminCollectorController::class, 'toggleStatus'])->name('collectors.toggle-status');
+    Route::post('/collectors/{collector}/assign-zones', [AdminCollectorController::class, 'assignZones'])->name('collectors.assign-zones');
+
+    // Zone Management
+    Route::resource('zones', AdminZoneController::class);
+    Route::post('/zones/{zone}/toggle-status', [AdminZoneController::class, 'toggleStatus'])->name('zones.toggle-status');
 
 
     // ========== ADMIN PAYMENT MANAGEMENT ==========

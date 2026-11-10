@@ -100,6 +100,32 @@
                     </a>
                 </li>
 
+                <!-- Collectors -->
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.collectors.*') ? 'active' : '' }}"
+                       href="{{ route('admin.collectors.index') }}">
+                        <i class="fas fa-user-tie me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('collectors_management') }}</span>
+                        @php $totalCollectors = \App\Models\User::role('collector')->count(); @endphp
+                        @if($totalCollectors > 0)
+                            <span class="sidebar-badge">{{ $totalCollectors }}</span>
+                        @endif
+                    </a>
+                </li>
+
+                <!-- Zone Management -->
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.zones.*') ? 'active' : '' }}"
+                       href="{{ route('admin.zones.index') }}">
+                        <i class="fas fa-map-marked-alt me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('zone_management') }}</span>
+                        @php $totalZones = \App\Models\Zone::count(); @endphp
+                        @if($totalZones > 0)
+                            <span class="sidebar-badge">{{ $totalZones }}</span>
+                        @endif
+                    </a>
+                </li>
+
                 <!-- Loan Management - Flat structure -->
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.loans.index') ? 'active' : '' }}"

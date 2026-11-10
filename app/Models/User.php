@@ -44,6 +44,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'membership_date' => 'date',
+        'employment_date' => 'date',
     ];
 
     /**

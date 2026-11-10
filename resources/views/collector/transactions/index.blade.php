@@ -3,7 +3,7 @@
 @section('title', __('my_transactions'))
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid mt-3">
     <!-- Page Heading -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800">
@@ -115,7 +115,7 @@
     <!-- Loan Repayment Transactions -->
     <div class="card shadow mb-4">
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-primary">{{ __('loan_repayment_collections') }}</h6>
+            <h6 class="m-0 font-weight-bold text-primary">Remboursements de prêts</h6>
             <span class="badge badge-primary">{{ $loanTransactions->total() }} {{ __('records') }}</span>
         </div>
         <div class="card-body">

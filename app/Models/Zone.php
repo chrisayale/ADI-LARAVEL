@@ -21,6 +21,35 @@ class Zone extends Model
         'is_active' => 'boolean',
     ];
 
+    protected $appends = ['collectors_count'];
+
+    /**
+     * Boot the model and register event listeners.
+     */
+    protected static function booted()
+    {
+        static::creating(function ($zone) {
+            if (empty($zone->code)) {
+                // Generate base code from first letters of name (only alphabetic chars)
+                $baseCode = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $zone->name), 0, 3));
+                if (empty($baseCode)) {
+                    $baseCode = 'ZN';
+                }
+
+                $code = $baseCode;
+                $counter = 1;
+                // Ensure uniqueness within the same SACCO
+                while (static::where('code', $code)
+                    ->where('sacco_id', $zone->sacco_id ?? auth()->user()->sacco_id ?? 1)
+                    ->exists()) {
+                    $code = $baseCode . $counter;
+                    $counter++;
+                }
+                $zone->code = $code;
+            }
+        });
+    }
+
     /**
      * Get the SACCO that owns the zone.
      */
@@ -44,5 +73,13 @@ class Zone extends Model
     {
         return $this->belongsToMany(User::class, 'collector_zone', 'zone_id', 'collector_id')
             ->withTimestamps();
+    }
+
+    /**
+     * Get the collectors count attribute.
+     */
+    public function getCollectorsCountAttribute(): int
+    {
+        return $this->collectors()->count();
     }
 }
