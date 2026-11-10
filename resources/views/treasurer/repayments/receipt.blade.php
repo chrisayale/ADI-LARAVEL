@@ -115,10 +115,10 @@
 <body>
     <div class="receipt">
         <div class="header">
-            <h2>CAPITAL INVESTMENT CLUB</h2>
+            <h2>ADI-digital</h2>
             <h4>Loan Repayment Receipt</h4>
             <p>Your Trusted Financial Partner</p>
-            <p>Tel: +256 XXX XXX XXX | Email: info@capitalinvestment.club</p>
+            <p>Tel: +256 XXX XXX XXX | Email: info@adi-digital.org</p>
         </div>
 
         <div class="receipt-title">
@@ -207,7 +207,7 @@
         </div>
 
         <div class="watermark">
-            <p>Powered by Capital Investment Club Sacco System</p>
+            <p>Powered by ADI-digital Sacco System</p>
         </div>
     </div>
 

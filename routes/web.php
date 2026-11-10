@@ -16,6 +16,7 @@ use App\Http\Controllers\Member\DashboardController as MemberDashboardController
 use App\Http\Controllers\Member\LoanApplicationController as MemberLoanApplicationController;
 use App\Http\Controllers\Member\SavingsController as MemberSavingsController;
 use App\Http\Controllers\Member\ProfileController as MemberProfileController;
+use App\Http\Controllers\Collector\CollectorDashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SuperAdmin\SaccoController as SuperAdminSaccoController;
@@ -385,7 +386,7 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
 // ==================== COLLECTOR ROUTES ====================
 Route::middleware(['auth', 'role:collector'])->prefix('collector')->name('collector.')->group(function () {
     // Dashboard
-    Route::get('/dashboard', [\App\Http\Controllers\Collector\CollectorController::class, 'collect'])->name('dashboard');
+    Route::get('/dashboard', [CollectorDashboardController::class, 'index'])->name('dashboard');
 
     // Payment Collection
     Route::prefix('payments')->name('payments.')->group(function () {

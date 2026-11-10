@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', __('login') . ' - Capital Investment Club')
+@section('title', __('login') . ' - ADI-digital')
 @section('subtitle', __('login_to_your_account'))
 
 @section('content')

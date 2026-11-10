@@ -1,6 +1,6 @@
 @extends('layouts.guest')
 
-@section('title', 'Our Team - Capital Investment Club')
+@section('title', 'Our Team - ADI-digital')
 
 @section('content')
     <!-- Particle Background -->
@@ -13,7 +13,7 @@
                 <div class="logo-icon">
                     <i class="fas fa-hand-holding-usd"></i>
                 </div>
-                <span>Capital Investment</span>
+                <span>ADI-digital</span>
             </a>
 
             <!-- Toggler for mobile -->
@@ -424,7 +424,7 @@
                         <div class="logo-icon text-warning">
                             <i class="fas fa-hand-holding-usd"></i>
                         </div>
-                        <h4 class="text-white mb-0 ms-2">Capital Investment Club</h4>
+                        <h4 class="text-white mb-0 ms-2">ADI-digital</h4>
                     </div>
                     <p class="text-light opacity-75 mb-4">Empowering Ugandans through transparent digital finance solutions
                         and community-driven investments.</p>
@@ -487,7 +487,7 @@
             <!-- Copyright -->
             <div class="row align-items-center">
                 <div class="col-md-6">
-                    <p class="mb-0 text-light opacity-75">&copy; 2025 Capital Investment Club. All rights reserved.</p>
+                    <p class="mb-0 text-light opacity-75">&copy; 2025 ADI-digital. All rights reserved.</p>
                 </div>
                 <div class="col-md-6 text-md-end">
                     <div class="footer-links">

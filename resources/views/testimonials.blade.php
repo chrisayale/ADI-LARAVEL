@@ -1,6 +1,6 @@
 @extends('layouts.guest')
 
-@section('title', 'Testimonials - Capital Investment Club')
+@section('title', 'Testimonials - ADI-digital')
 
 @section('content')
     <!-- Particle Background -->
@@ -17,7 +17,7 @@
         <div class="container text-center">
             <h1 class="display-3 fw-bold text-white mb-4" data-aos="fade-up">Member Testimonials</h1>
             <p class="lead text-light opacity-75 col-lg-8 mx-auto" data-aos="fade-up" data-aos-delay="100">
-                Real stories from our valued members about their experience with Capital Investment Club
+                Real stories from our valued members about their experience with ADI-digital
             </p>
         </div>
     </section>
@@ -31,7 +31,7 @@
                         [
                             'name' => 'Dr. Sarah Nabatanzi',
                             'role' => 'Medical Doctor & Member since 2022',
-                            'text' => 'Being part of Capital Investment Club has transformed my approach to savings. The transparency and professionalism are unmatched. I\'ve been able to access two loans for my clinic expansion, and the process was seamless.',
+                            'text' => 'Being part of ADI-digital has transformed my approach to savings. The transparency and professionalism are unmatched. I\'ve been able to access two loans for my clinic expansion, and the process was seamless.',
                             'rating' => 5,
                             'image' => 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80',
                             'featured' => true
@@ -216,7 +216,7 @@
                     $videos = [
                         ['title' => 'How I Funded My Business', 'member' => 'John Musoke', 'duration' => '3:45'],
                         ['title' => 'My Journey to Financial Freedom', 'member' => 'Sarah Kirabo', 'duration' => '4:20'],
-                        ['title' => 'Why I Chose Capital Investment', 'member' => 'David Okello', 'duration' => '2:55']
+                        ['title' => 'Why I Chose ADI-digital', 'member' => 'David Okello', 'duration' => '2:55']
                     ];
                 @endphp
 
@@ -253,7 +253,7 @@
                             <div class="text-center mb-4">
                                 <i class="fas fa-pen-fancy fa-3x text-success mb-3"></i>
                                 <h3 class="h2 mb-3">Share Your Experience</h3>
-                                <p class="text-muted">We'd love to hear about your journey with Capital Investment Club</p>
+                                <p class="text-muted">We'd love to hear about your journey with ADI-digital</p>
                             </div>
 
                             <form>
@@ -312,7 +312,7 @@
                         <div class="logo-icon text-warning">
                             <i class="fas fa-hand-holding-usd"></i>
                         </div>
-                        <h4 class="text-white mb-0 ms-2">Capital Investment Club</h4>
+                        <h4 class="text-white mb-0 ms-2">ADI-digital</h4>
                     </div>
                     <p class="text-light opacity-75 mb-4">Empowering members through transparent digital finance solutions
                         and community-driven investments.</p>
@@ -376,7 +376,7 @@
             <!-- Copyright -->
             <div class="row align-items-center">
                 <div class="col-md-6">
-                    <p class="mb-0 text-light opacity-75">&copy; 2025 Capital Investment Club. All rights reserved.</p>
+                    <p class="mb-0 text-light opacity-75">&copy; 2025 ADI-digital. All rights reserved.</p>
                 </div>
                 <div class="col-md-6 text-md-end">
                     <div class="footer-links">

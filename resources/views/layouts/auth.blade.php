@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Capital Investment Club')</title>
+    <title>@yield('title', 'ADI-digital')</title>
 
     <!-- External CSS Libraries -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -196,11 +196,17 @@
             background: var(--primary-gradient);
             border-radius: 20px;
             margin-bottom: 1.5rem;
-            color: white;
-            font-size: 1.8rem;
             box-shadow: var(--shadow-medium);
             transition: var(--transition-slow);
             animation: pulse 2s ease-in-out infinite;
+            overflow: hidden;
+        }
+
+        .auth-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 20px;
         }
 
         .auth-logo:hover {
@@ -796,7 +802,10 @@
                 <!-- Logo & Header -->
                 <div class="auth-header mt-4">
 
-                    <h2>{{ __('capital_investment_club') }}</h2>
+                    <div class="auth-logo">
+                            <img src="{{ asset('logo.png') }}" alt="ADI-digital" class="d-block" style="width: 100%; height: 100%; object-fit: contain;">
+                        </div>
+                        <h2>ADI-digital</h2>
                     <p>@yield('subtitle', __('member_management_system'))</p>
                 </div>
 

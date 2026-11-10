@@ -538,7 +538,6 @@ class CollectorController extends Controller
             ->sum('amount');
 
         return view('collector.transactions.index', compact(
-            'sacco',
             'loanTransactions',
             'savingsTransactions',
             'totalCollected',

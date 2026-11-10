@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Register - Capital Investment Club')
+@section('title', 'Register - ADI-digital')
 @section('subtitle', 'Create Your Account')
 
 @section('content')

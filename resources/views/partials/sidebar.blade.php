@@ -1,11 +1,8 @@
 <nav class="sidebar" id="sidebar">
     <!-- Sidebar Header -->
     <div class="sidebar-header text-center py-3 px-3 border-bottom border-white-10">
-        <div class="d-flex align-items-center justify-content-center mb-1">
-            <div class="avatar avatar-lg bg-white text-success d-flex align-items-center justify-content-center rounded-circle"
-                 style="width: 40px; height: 40px; font-weight: 600; font-size: 15px;">
-                {{ auth()->check() ? (substr(auth()->user()->name, 0, 1) . substr(auth()->user()->name, strpos(auth()->user()->name, ' ') + 1, 1) ?? substr(auth()->user()->name, 1, 1)) : 'GS' }}
-            </div>
+        <div class="d-flex align-items-center justify-content-center mb-2">
+            <img src="{{ asset('logo.png') }}" alt="ADI-digital" class="d-block" style="width: 48px; height: 48px;">
         </div>
         <h6 class="mb-0 fw-bold text-white" style="font-size: 14px;">{{ auth()->check() ? auth()->user()->name : 'Guest' }}</h6>
         @if(auth()->check() && auth()->user()->membership_number)
@@ -65,6 +62,12 @@
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('treasurer.dashboard') ? 'active' : '' }}"
                        href="{{ route('treasurer.dashboard') }}">
                         <i class="fas fa-chart-pie me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('dashboard') }}</span>
+                    </a>
+                @elseif(auth()->check() && auth()->user()->hasRole('collector'))
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.dashboard') ? 'active' : '' }}"
+                       href="{{ route('collector.dashboard') }}">
+                        <i class="fas fa-tachometer-alt me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('dashboard') }}</span>
                     </a>
                 @elseif(auth()->check())

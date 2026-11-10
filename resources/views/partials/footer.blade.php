@@ -33,7 +33,7 @@
                         </div>
                         <div>
                             <i class="fas fa-copyright me-1"></i>
-                            {{ date('Y') }} Capital Investment Club
+                            {{ date('Y') }} ADI-digital
                             @auth
                                 @if(auth()->user()->hasRole('admin'))
                                     <span class="badge bg-primary ms-2">Admin</span>

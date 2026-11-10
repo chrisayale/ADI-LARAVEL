@@ -14,12 +14,11 @@
                     (auth()->check() && auth()->user()->hasRole('treasurer') ? route('treasurer.dashboard') : route('member.dashboard'))
                 }}">
                     <div class="d-flex align-items-center">
-                        <div class="brand-icon bg-white rounded-circle p-2 me-2">
-                            <i class="fas fa-handshake text-success" style="font-size: 1.5rem;"></i>
+                        <div class="brand-icon me-2">
+                            <img src="{{ asset('logo.png') }}" alt="ADI-digital" class="d-block" style="width: 38px; height: 38px;">
                         </div>
                         <div class="brand-text d-none d-md-block">
-                            <span class="fw-bold fs-6 lh-1">{{ __('capital_investment') }}</span>
-                            <small class="d-block text-white-50 opacity-75" style="font-size: 0.7rem;">{{ __('club') }}</small>
+                            <span class="fw-bold fs-6 lh-1 text-white">ADI-digital</span>
                         </div>
                         <!-- SACCO Indicator for Admin/Treasurer -->
                         @if(auth()->check() && (auth()->user()->hasRole('admin') || auth()->user()->hasRole('treasurer')))
@@ -494,6 +493,10 @@
         padding: 0;
         min-width: 0;
         flex-shrink: 1;
+    }
+
+    .brand-icon img {
+        object-fit: contain;
     }
 
     /* Notification Bell */
