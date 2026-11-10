@@ -83,7 +83,6 @@ class CollectorController extends Controller
             'employee_id' => 'nullable|string|unique:users,employee_id,NULL,id',
             'employment_date' => 'nullable|date',
             'position' => 'nullable|string|max:255',
-            'collection_zone' => 'nullable|string|max:255',
             'status' => 'required|in:active,inactive,suspended,pending',
             'next_of_kin_name' => 'required|string|max:255',
             'next_of_kin_phone' => 'required|string|max:20',
@@ -118,7 +117,6 @@ class CollectorController extends Controller
         }
         $userData['employment_date'] = $request->employment_date ?? now();
         $userData['position'] = $request->position ?? 'Collecteur';
-        $userData['collection_zone'] = $request->collection_zone;
 
         if ($request->hasFile('profile_photo')) {
             $path = $request->file('profile_photo')->store('profile-photos', 'public');
@@ -197,7 +195,6 @@ class CollectorController extends Controller
             'employee_id' => 'nullable|string|unique:users,employee_id,' . $collector->id,
             'employment_date' => 'nullable|date',
             'position' => 'nullable|string|max:255',
-            'collection_zone' => 'nullable|string|max:255',
             'status' => 'required|in:active,inactive,suspended,pending',
             'next_of_kin_name' => 'required|string|max:255',
             'next_of_kin_phone' => 'required|string|max:20',
@@ -228,7 +225,6 @@ class CollectorController extends Controller
         $updateData['employee_id'] = $request->employee_id;
         $updateData['employment_date'] = $request->employment_date;
         $updateData['position'] = $request->position;
-        $updateData['collection_zone'] = $request->collection_zone;
         // sacco_id is not updated - it stays with the original admin's SACCO
 
         if ($request->filled('password')) {

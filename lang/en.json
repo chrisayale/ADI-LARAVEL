@@ -1181,6 +1181,8 @@
     "collector_signature": "Collector Signature",
     "member_signature": "Member Signature",
     "zone": "Zone",
+    "select_zone": "Select Zone",
+    "zone_help": "Select the geographical zone this member belongs to",
     "please_enter_code": "Please enter a code",
     "camera_access_denied": "Camera access denied",
     "collectors_management": "Collector Management",

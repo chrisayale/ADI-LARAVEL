@@ -2,6 +2,10 @@
 
 @section('title', __('edit_user', ['name' => $user->name]))
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+@endpush
+
 @section('content')
 <div class="container-fluid">
     <!-- Page Heading -->
@@ -171,6 +175,22 @@
                                    id="membership_date" name="membership_date"
                                    value="{{ old('membership_date', $user->membership_date ? $user->membership_date->format('Y-m-d') : date('Y-m-d')) }}">
                             @error('membership_date')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="zone_id">{{ __('zone') }}</label>
+                            <select class="form-control select2 @error('zone_id') is-invalid @enderror" id="zone_id" name="zone_id" data-placeholder="{{ __('select_zone') }}">
+                                <option value="">{{ __('select_zone') }}</option>
+                                @foreach($zones as $zone)
+                                    <option value="{{ $zone->id }}" {{ old('zone_id', $user->zone_id) == $zone->id ? 'selected' : '' }}>
+                                        {{ $zone->name }} @if($zone->code) <span class="text-muted">({{ $zone->code }})</span> @endif
+                                    </option>
+                                @endforeach
+                            </select>
+                            <small class="text-muted">{{ __('zone_help') }}</small>
+                            @error('zone_id')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
@@ -371,6 +391,7 @@
 @endsection
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
     // Preview image before upload
     document.getElementById('profile_photo')?.addEventListener('change', function(e) {
@@ -406,6 +427,17 @@
                 }
             };
             reader.readAsDataURL(file);
+        }
+    });
+
+    // Initialize Select2 for zone
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof $ !== "undefined" && $.fn.select2) {
+            $("#zone_id").select2({
+                placeholder: "{{ __('select_zone') }}",
+                allowClear: true,
+                width: "100%"
+            });
         }
     });
 

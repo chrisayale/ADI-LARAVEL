@@ -184,20 +184,6 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
-
-                    <div class="col-md-6 mb-3">
-                        <label for="collection_zone">{{ __("collection_zone") }}</label>
-                        <input type="text" class="form-control @error("collection_zone") is-invalid @enderror"
-                               id="collection_zone" name="collection_zone" value="{{ old("collection_zone", $collector->collection_zone) }}"
-                               placeholder="{{ __("collection_zone_placeholder") }}">
-                        <small class="text-muted">
-                            <i class="fas fa-info-circle"></i>
-                            {{ __("collection_zone_help") }}
-                        </small>
-                        @error("collection_zone")
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
                 </div>
                 <h5 class="border-bottom pb-2 mb-4 mt-4">{{ __("account_information") }}</h5>
                 <div class="row">

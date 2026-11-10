@@ -32,7 +32,8 @@ class User extends Authenticatable
         'branch',
         'employment_date',
         'position',
-        'collection_zone'
+        'collection_zone',
+        'zone_id'
     ];
 
     protected $hidden = [

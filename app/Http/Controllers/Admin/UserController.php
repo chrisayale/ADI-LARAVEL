@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Sacco;
+use App\Models\Zone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -50,7 +51,11 @@ class UserController extends Controller
 
     public function create()
     {
-        return view('admin.users.create');
+        $zones = Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+        return view('admin.users.create', compact('zones'));
     }
 
    public function store(Request $request)
@@ -73,6 +78,7 @@ class UserController extends Controller
         'employment_date' => 'nullable|date',
         'position' => 'nullable|string|max:255',
         'collection_zone' => 'nullable|string|max:255',
+        'zone_id' => 'nullable|exists:zones,id',
         'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
     ]);
 
@@ -106,6 +112,7 @@ class UserController extends Controller
         }
 
         $userData['membership_date'] = $request->membership_date ?? now();
+        $userData['zone_id'] = $request->zone_id;
     } elseif ($request->role === 'treasurer') {
         // Auto-generate employee ID if not provided
         if (empty($request->employee_id)) {
@@ -204,7 +211,12 @@ public function edit(User $user)
         ->whereIn('status', ['approved', 'disbursed'])
         ->count();
 
-    return view('admin.users.edit', compact('user', 'activeLoans'));
+    $zones = Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)
+        ->where('is_active', true)
+        ->orderBy('name')
+        ->get();
+
+    return view('admin.users.edit', compact('user', 'activeLoans', 'zones'));
 }
 
 public function update(Request $request, User $user)
@@ -225,6 +237,7 @@ public function update(Request $request, User $user)
     if ($user->hasRole('member')) {
         $rules['membership_number'] = 'nullable|string|unique:users,membership_number,' . $user->id;
         $rules['membership_date'] = 'nullable|date';
+        $rules['zone_id'] = 'nullable|exists:zones,id';
     } elseif ($user->hasRole('treasurer')) {
         $rules['employee_id'] = 'nullable|string|unique:users,employee_id,' . $user->id;
         $rules['employment_date'] = 'nullable|date';
@@ -261,6 +274,7 @@ public function update(Request $request, User $user)
     if ($user->hasRole('member')) {
         $updateData['membership_number'] = $request->membership_number;
         $updateData['membership_date'] = $request->membership_date;
+        $updateData['zone_id'] = $request->zone_id;
     } elseif ($user->hasRole('treasurer')) {
         $updateData['employee_id'] = $request->employee_id;
         $updateData['employment_date'] = $request->employment_date;
