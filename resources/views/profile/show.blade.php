@@ -359,7 +359,6 @@
                             </div>
                         </div>
                     </div>
-                @endif
                 @elseif($user->hasRole('collector'))
                     <div class="col-md-4 mb-4">
                         <div class="card border-left-success shadow h-100 py-2">
