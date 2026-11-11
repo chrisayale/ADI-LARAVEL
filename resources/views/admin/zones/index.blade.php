@@ -28,7 +28,7 @@
                             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
                                 {{ __("total_zones") }}
                             </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $zones->total() }}</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $totalZones }}</div>
                         </div>
                         <div class="col-auto">
                             <i class="fas fa-map-marked-alt fa-2x text-gray-300"></i>
@@ -46,7 +46,7 @@
                             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
                                 {{ __("active_zones") }}
                             </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $zones->filter(fn($z) => $z->is_active)->count() }}</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $activeZones }}</div>
                         </div>
                         <div class="col-auto">
                             <i class="fas fa-check-circle fa-2x text-gray-300"></i>
@@ -64,7 +64,7 @@
                             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
                                 {{ __("inactive_zones") }}
                             </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $zones->filter(fn($z) => !$z->is_active)->count() }}</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $inactiveZones }}</div>
                         </div>
                         <div class="col-auto">
                             <i class="fas fa-times-circle fa-2x text-gray-300"></i>
@@ -82,7 +82,7 @@
                             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
                                 {{ __("zones_with_collectors") }}
                             </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $zones->filter(fn($z) => $z->collectors_count > 0)->count() }}</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $zonesWithCollectors }}</div>
                         </div>
                         <div class="col-auto">
                             <i class="fas fa-users fa-2x text-gray-300"></i>

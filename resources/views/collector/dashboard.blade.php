@@ -20,9 +20,60 @@
         </div>
     </div>
 
-    <!-- Stats Cards -->
+    <!-- KPI Cards Row -->
     <div class="row g-3 mb-4">
-        <!-- Members Assigned -->
+        <!-- Zones Count -->
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">{{ __('zones_count') }}</p>
+                            <h2 class="mb-0 fw-bold text-primary">{{ number_format($zonesCount) }}</h2>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-map text-primary fs-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Members in Zones Count -->
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">{{ __('members_in_zones') }}</p>
+                            <h2 class="mb-0 fw-bold text-info">{{ number_format($memberCount) }}</h2>
+                        </div>
+                        <div class="bg-info bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-people text-info fs-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Late Members Count -->
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">{{ __('late_members_count') }}</p>
+                            <h2 class="mb-0 fw-bold text-danger">{{ number_format($lateMembersCount) }}</h2>
+                        </div>
+                        <div class="bg-danger bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-exclamation-triangle text-danger fs-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Members Assigned (Legacy) -->
         <div class="col-xl-3 col-md-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
@@ -38,7 +89,10 @@
                 </div>
             </div>
         </div>
+    </div>
 
+    <!-- Stats Cards -->
+    <div class="row g-3 mb-4">
         <!-- Today's Loan Collections -->
         <div class="col-xl-3 col-md-6">
             <div class="card border-0 shadow-sm h-100">
@@ -95,6 +149,9 @@
                 </div>
             </div>
         </div>
+
+        <!-- Empty placeholder for grid alignment -->
+        <div class="col-xl-3 col-md-6 d-none d-xl-block"></div>
     </div>
 
     <!-- Monthly Stats -->

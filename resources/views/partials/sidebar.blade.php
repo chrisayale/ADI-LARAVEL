@@ -93,7 +93,11 @@
                        href="{{ route('admin.users.index') }}">
                         <i class="fas fa-users me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('users') }}</span>
-                        @php $pendingUsers = \App\Models\User::where('status', 'pending')->count(); @endphp
+                        @php
+                            $pendingUsers = \App\Models\User::where('status', 'pending')
+                                ->where('sacco_id', auth()->user()->sacco_id ?? 1)
+                                ->count();
+                        @endphp
                         @if($pendingUsers > 0)
                             <span class="sidebar-badge">{{ $pendingUsers }}</span>
                         @endif
@@ -106,7 +110,11 @@
                        href="{{ route('admin.collectors.index') }}">
                         <i class="fas fa-user-tie me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('collectors_management') }}</span>
-                        @php $totalCollectors = \App\Models\User::role('collector')->count(); @endphp
+                        @php
+                            $totalCollectors = \App\Models\User::role('collector')
+                                ->where('sacco_id', auth()->user()->sacco_id ?? 1)
+                                ->count();
+                        @endphp
                         @if($totalCollectors > 0)
                             <span class="sidebar-badge">{{ $totalCollectors }}</span>
                         @endif
@@ -119,7 +127,9 @@
                        href="{{ route('admin.zones.index') }}">
                         <i class="fas fa-map-marked-alt me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('zone_management') }}</span>
-                        @php $totalZones = \App\Models\Zone::count(); @endphp
+                        @php
+                            $totalZones = \App\Models\Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)->count();
+                        @endphp
                         @if($totalZones > 0)
                             <span class="sidebar-badge">{{ $totalZones }}</span>
                         @endif
@@ -148,7 +158,11 @@
                        href="{{ route('admin.loans.pending') }}">
                         <i class="fas fa-clock me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('pending') }}</span>
-                        @php $pendingLoans = \App\Models\LoanApplication::where('status', 'pending')->count(); @endphp
+                        @php
+                            $pendingLoans = \App\Models\LoanApplication::where('status', 'pending')
+                                ->where('sacco_id', auth()->user()->sacco_id ?? 1)
+                                ->count();
+                        @endphp
                         @if($pendingLoans > 0)
                             <span class="sidebar-badge">{{ $pendingLoans }}</span>
                         @endif
@@ -289,8 +303,10 @@
                        href="{{ route('admin.sacos.index') }}">
                         <i class="fas fa-university me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('saccos') }}</span>
-                        @php $totalSacos = \App\Models\Sacco::count(); @endphp
-                        @php $activeSacos = \App\Models\Sacco::where('status', 'active')->count(); @endphp
+                        @php
+                            $totalSacos = \App\Models\Sacco::count();
+                            $activeSacos = \App\Models\Sacco::where('status', 'active')->count();
+                        @endphp
                         <span style="font-size: 11px; opacity: 0.8;">{{ $activeSacos }}/{{ $totalSacos }} {{ __('active') }}</span>
                     </a>
                 </li>

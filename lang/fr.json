@@ -1247,5 +1247,8 @@
     "yes_delete_zone": "Oui, Supprimer",
     "zone_information": "Informations de la Zone",
     "statistics": "Statistiques",
-    "zone_created_success": "Zone créée avec succès : :name (:code)"
+    "zone_created_success": "Zone créée avec succès : :name (:code)",
+    "zones_count": "Zones",
+    "members_in_zones": "Membres dans les zones",
+    "late_members_count": "Membres en retard"
 }

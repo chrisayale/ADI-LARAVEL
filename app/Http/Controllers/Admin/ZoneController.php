@@ -12,7 +12,15 @@ class ZoneController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)
+        $saccoId = auth()->user()->sacco_id;
+
+        // Statistics - all filtered by SACCO
+        $totalZones = Zone::where('sacco_id', $saccoId)->count();
+        $activeZones = Zone::where('sacco_id', $saccoId)->where('is_active', true)->count();
+        $inactiveZones = Zone::where('sacco_id', $saccoId)->where('is_active', false)->count();
+        $zonesWithCollectors = Zone::where('sacco_id', $saccoId)->has('collectors')->count();
+
+        $query = Zone::where('sacco_id', $saccoId)
             ->withCount('collectors');
 
         if ($request->has('search')) {
@@ -29,7 +37,13 @@ class ZoneController extends Controller
 
         $zones = $query->latest('created_at')->paginate(10);
 
-        return view('admin.zones.index', compact('zones'));
+        return view('admin.zones.index', compact(
+            'zones',
+            'totalZones',
+            'activeZones',
+            'inactiveZones',
+            'zonesWithCollectors'
+        ));
     }
 
     public function create()
