@@ -22,6 +22,9 @@ class ProfileController extends Controller
             },
             'loanApplications' => function($query) {
                 $query->latest()->limit(5);
+            },
+            'zones' => function($query) {
+                $query->orderBy('name');
             }
         ]);
 
@@ -195,6 +198,21 @@ class ProfileController extends Controller
             $stats['total_members'] = User::role('member')->count();
             $stats['total_treasurers'] = User::role('treasurer')->count();
             $stats['pending_loans'] = \App\Models\LoanApplication::pending()->count();
+        } elseif ($user->hasRole('collector')) {
+            $zoneIds = $user->zones->pluck('id')->toArray();
+            $stats['zones_count'] = $user->zones->count();
+            $stats['members_count'] = User::where('sacco_id', $user->sacco_id)
+                ->where('status', 'active')
+                ->whereHas('roles', fn($q) => $q->where('name', 'member'))
+                ->when(!empty($zoneIds), fn($q) => $q->whereIn('zone_id', $zoneIds))
+                ->count();
+            $stats['monthly_collections'] = \App\Models\PaymentTransaction::where('recorded_by', $user->id)
+                ->where('sacco_id', $user->sacco_id)
+                ->where('payment_type', 'loan_repayment')
+                ->where('status', 'completed')
+                ->whereMonth('created_at', now()->month)
+                ->whereYear('created_at', now()->year)
+                ->sum('amount');
         }
 
         return $stats;

@@ -55,6 +55,11 @@
                                   style="width: 30px; height: 30px; font-size: 0.8rem;">
                                 <i class="fas fa-user-tie"></i>
                             </span>
+                        @elseif($user->hasRole('collector'))
+                            <span class="position-absolute bottom-0 end-0 badge bg-success rounded-circle p-2"
+                                  style="width: 30px; height: 30px; font-size: 0.8rem;">
+                                <i class="fas fa-money-bill-wave"></i>
+                            </span>
                         @endif
                     </div>
 
@@ -168,6 +173,24 @@
                                 </td>
                             </tr>
                         </table>
+                    </div>
+                </div>
+            @endif
+
+            <!-- Collector Zones Information -->
+            @if($user->hasRole('collector'))
+                <div class="card shadow mb-4">
+                    <div class="card-header py-3">
+                        <h6 class="m-0 font-weight-bold text-primary">
+                            <i class="fas fa-map-marked-alt me-2"></i> Zones de collecte assignées
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        @forelse($user->zones as $zone)
+                            <span class="badge bg-success me-1 mb-1">{{ $zone->name }} ({{ $zone->code }})</span>
+                        @empty
+                            <span class="text-muted">Aucune zone assignée pour le moment.</span>
+                        @endforelse
                     </div>
                 </div>
             @endif
@@ -331,6 +354,58 @@
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-clock fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+                @elseif($user->hasRole('collector'))
+                    <div class="col-md-4 mb-4">
+                        <div class="card border-left-success shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                            Zones Assignées</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['zones_count'] ?? $user->zones->count() }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-map-marked-alt fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 mb-4">
+                        <div class="card border-left-info shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                            Membres dans zones</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['members_count'] ?? 0 }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 mb-4">
+                        <div class="card border-left-warning shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                            Collectes ce mois</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['monthly_collections'] ?? 0 }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-calendar-check fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
                             </div>
