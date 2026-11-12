@@ -64,14 +64,13 @@ class UserController extends Controller
     $validator = Validator::make($request->all(), [
         'name' => 'required|string|max:255',
         'email' => 'nullable|string|email|max:255|unique:users',
-        'password' => 'required|string|min:8|confirmed',
-        'phone_number' => 'required|string|max:20',
+        'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
         'address' => 'required|string',
         'national_id' => 'required|string|unique:users',
         'membership_number' => 'nullable|string|unique:users',
         'membership_date' => 'nullable|date',
         'next_of_kin_name' => 'required|string|max:255', // Required for all
-        'next_of_kin_phone' => 'required|string|max:20', // Required for all
+        'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
         'next_of_kin_relationship' => 'required|string|max:100', // Required for all
         'role' => 'required|in:member,treasurer,collector',
         'status' => 'required|in:active,inactive,pending',
@@ -81,7 +80,19 @@ class UserController extends Controller
         'collection_zone' => 'nullable|string|max:255',
         'zone_id' => 'nullable|exists:zones,id',
         'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+        'auth_method' => 'required|in:password,pin',
     ]);
+
+    // Conditional validation based on auth_method
+    if ($request->auth_method === 'password') {
+        $request->validate([
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+    } else {
+        $request->validate([
+            'pin' => 'required|string|digits:4|confirmed',
+        ]);
+    }
 
     if ($validator->fails()) {
         return redirect()->back()
@@ -107,10 +118,20 @@ class UserController extends Controller
         }
     }
 
+    // Handle password/PIN
+    $password = null;
+    $pinCode = null;
+    if ($request->auth_method === 'password') {
+        $password = Hash::make($request->password);
+    } else {
+        $pinCode = Hash::make($request->pin);
+    }
+
     $userData = [
         'name' => $request->name,
         'email' => $email,
-        'password' => Hash::make($request->password),
+        'password' => $password,
+        'pin_code' => $pinCode,
         'phone_number' => $request->phone_number,
         'address' => $request->address,
         'national_id' => $request->national_id,
@@ -243,13 +264,14 @@ public function update(Request $request, User $user)
     $rules = [
         'name' => 'required|string|max:255',
         'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
-        'phone_number' => 'required|string|max:20',
+        'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
         'address' => 'required|string',
         'national_id' => 'required|string|unique:users,national_id,' . $user->id,
         'status' => 'required|in:active,inactive,suspended,pending',
         'next_of_kin_name' => 'required|string|max:255', // Added for all users
-        'next_of_kin_phone' => 'required|string|max:20', // Added for all users
+        'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'], // Added for all users
         'next_of_kin_relationship' => 'required|string|max:100', // Added for all users
+        'auth_method' => 'required|in:password,pin',
     ];
 
     // Add role-specific validation rules
@@ -267,6 +289,17 @@ public function update(Request $request, User $user)
         $rules['employment_date'] = 'nullable|date';
         $rules['position'] = 'nullable|string|max:255';
         $rules['collection_zone'] = 'nullable|string|max:255';
+    }
+
+    // Conditional validation based on auth_method
+    if ($request->auth_method === 'password') {
+        $request->validate([
+            'password' => 'nullable|string|min:8|confirmed',
+        ]);
+    } else {
+        $request->validate([
+            'pin' => 'nullable|string|digits:4|confirmed',
+        ]);
     }
 
     $validator = Validator::make($request->all(), $rules);
@@ -289,6 +322,21 @@ public function update(Request $request, User $user)
         'next_of_kin_relationship' => $request->next_of_kin_relationship,
     ];
 
+    // Handle auth method change
+    if ($request->auth_method === 'password') {
+        if ($request->filled('password')) {
+            $updateData['password'] = Hash::make($request->password);
+        }
+        // Clear PIN if switching to password
+        $updateData['pin_code'] = null;
+    } else {
+        if ($request->filled('pin')) {
+            $updateData['pin_code'] = Hash::make($request->pin);
+        }
+        // Clear password if switching to PIN
+        $updateData['password'] = null;
+    }
+
     // Add role-specific fields
     if ($user->hasRole('member')) {
         $updateData['membership_number'] = $request->membership_number;
@@ -303,14 +351,6 @@ public function update(Request $request, User $user)
         $updateData['employment_date'] = $request->employment_date;
         $updateData['position'] = $request->position;
         $updateData['collection_zone'] = $request->collection_zone;
-    }
-
-    // Handle password update
-    if ($request->filled('password')) {
-        $request->validate([
-            'password' => 'min:8|confirmed'
-        ]);
-        $updateData['password'] = Hash::make($request->password);
     }
 
     // Handle profile photo upload

@@ -17,6 +17,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'pin_code',
         'phone_number',
         'address',
         'national_id',
@@ -38,6 +39,7 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
+        'pin_code',
         'remember_token',
     ];
 
