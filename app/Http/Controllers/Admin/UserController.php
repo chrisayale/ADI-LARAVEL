@@ -123,8 +123,11 @@ class UserController extends Controller
     $pinCode = null;
     if ($request->auth_method === 'password') {
         $password = Hash::make($request->password);
+        $pinCode = null;
     } else {
         $pinCode = Hash::make($request->pin);
+        // Generate a random secure password as fallback to satisfy NOT NULL constraint on password column
+        $password = Hash::make(Str::random(16));
     }
 
     $userData = [
@@ -333,8 +336,13 @@ public function update(Request $request, User $user)
         if ($request->filled('pin')) {
             $updateData['pin_code'] = Hash::make($request->pin);
         }
-        // Clear password if switching to PIN
-        $updateData['password'] = null;
+        // Keep existing password or generate random fallback to satisfy NOT NULL constraint
+        // Don't set password to null when switching to PIN
+        if (!isset($updateData['password'])) {
+            // Only add password to update if we're not keeping the old one
+            // We'll let the existing password remain in the database
+            unset($updateData['password']);
+        }
     }
 
     // Add role-specific fields
