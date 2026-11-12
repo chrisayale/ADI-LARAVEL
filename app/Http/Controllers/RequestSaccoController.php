@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\RequestSacco;
 use App\Models\User;
 use App\Models\Sacco;
+use App\Models\MemberNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class RequestSaccoController extends Controller
@@ -78,6 +80,9 @@ class RequestSaccoController extends Controller
 
         \Log::info('RequestSacco record created with ID: ' . $requestSacco->id . ' and code: ' . $code);
 
+        // Send notification to Super Admin(s)
+        $this->notifySuperAdmins($requestSacco);
+
         return Redirect::route('request-sacco.index')
             ->with('success', 'Your request to create a SACCO has been submitted.');
     }
@@ -102,6 +107,39 @@ class RequestSaccoController extends Controller
         } while (RequestSacco::where('code', $code)->exists());
 
         return $code;
+    }
+
+    /**
+     * Send notification to all Super Admins about new SACCO request.
+     *
+     * @param  \App\Models\RequestSacco  $requestSacco
+     * @return void
+     */
+    private function notifySuperAdmins(RequestSacco $requestSacco)
+    {
+        // Find all users with super_admin role
+        $superAdmins = User::role('super_admin')->get();
+
+        // Get default SACCO ID for notifications that don't belong to a specific SACCO
+        $defaultSaccoId = Sacco::first()->id ?? 1;
+
+        foreach ($superAdmins as $superAdmin) {
+            MemberNotification::create([
+                'user_id' => $superAdmin->id,
+                'sender_id' => $requestSacco->requested_by,
+                'title' => 'Nouvelle demande de création de SACCO',
+                'message' => "Une nouvelle demande de SACCO a été soumise : {$requestSacco->name} par {$requestSacco->applicant_name} ({$requestSacco->applicant_phone}).",
+                'type' => 'system',
+                'data' => [
+                    'request_sacco_id' => $requestSacco->id,
+                    'request_sacco_name' => $requestSacco->name,
+                    'applicant_name' => $requestSacco->applicant_name,
+                    'applicant_phone' => $requestSacco->applicant_phone,
+                ],
+                'read_at' => null,
+                'sacco_id' => $defaultSaccoId,
+            ]);
+        }
     }
 
     /**

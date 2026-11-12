@@ -88,6 +88,13 @@ class RolePermissionSeeder extends Seeder
             'collect payments',
         ]);
 
+        // Create Super Admin role
+        $superAdminRole = Role::firstOrCreate(
+            ['name' => 'super_admin', 'guard_name' => 'web'],
+            ['name' => 'super_admin', 'guard_name' => 'web']
+        );
+        $superAdminRole->givePermissionTo(Permission::all());
+
         // Create users (idempotent)
         $admin = User::firstOrCreate(
             ['email' => 'admin@sacco.com'],
@@ -154,6 +161,24 @@ class RolePermissionSeeder extends Seeder
         );
         $collector->assignRole('collector');
 
+        // Create Super Admin user (guest@adi-digital.com)
+        $superAdmin = User::firstOrCreate(
+            ['email' => 'guest@adi-digital.com'],
+            [
+                'name' => 'Super Admin',
+                'password' => Hash::make('superadmin123'),
+                'phone_number' => '+243000000000',
+                'address' => 'ADI Digital',
+                'national_id' => 'SUPERADMIN001',
+                'membership_number' => 'SUPERADMIN-2024-001',
+                'membership_date' => now(),
+                'status' => 'active',
+                'email_verified_at' => now(),
+            ]
+        );
+        $superAdmin->assignRole('super_admin');
+
         $this->command->info('Roles and users created/updated successfully!');
+        $this->command->info('Super Admin: guest@adi-digital.com / superadmin123');
     }
 }

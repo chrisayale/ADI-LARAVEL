@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\RequestSacco;
 use App\Models\Sacco;
 use App\Models\User;
+use App\Models\MemberNotification;
 use App\Services\SaccoCodeGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -137,6 +138,25 @@ class RequestSaccoController extends Controller
             'approved_by' => Auth::id(),
         ]);
 
+        // Notify the requester (if they have a user account)
+        if ($requestSacco->requested_by) {
+            MemberNotification::create([
+                'user_id' => $requestSacco->requested_by,
+                'sender_id' => Auth::id(),
+                'title' => 'Demande de SACCO approuvée',
+                'message' => "Votre demande de création du SACCO \"{$requestSacco->name}\" a été approuvée. Le SACCO a été créé avec le code {$code} et l'email officiel {$officialEmail}.",
+                'type' => 'system',
+                'data' => [
+                    'request_sacco_id' => $requestSacco->id,
+                    'sacco_id' => $sacco->id,
+                    'sacco_code' => $code,
+                    'official_email' => $officialEmail,
+                ],
+                'read_at' => null,
+                'sacco_id' => $sacco->id,
+            ]);
+        }
+
         return Redirect::route('super-admin.request-sacco.index')
             ->with('success', "La demande de SACCO {$requestSacco->name} a été approuvée et le SACCO officiel a été créé avec le code {$code} et l'e-mail officiel {$officialEmail}.");
     }
@@ -186,6 +206,23 @@ class RequestSaccoController extends Controller
             'reviewed_at' => now(),
             'rejection_reason' => $request->rejection_reason,
         ]);
+
+        // Notify the requester (if they have a user account)
+        if ($requestSacco->requested_by) {
+            MemberNotification::create([
+                'user_id' => $requestSacco->requested_by,
+                'sender_id' => Auth::id(),
+                'title' => 'Demande de SACCO rejetée',
+                'message' => "Votre demande de création du SACCO \"{$requestSacco->name}\" a été rejetée. Motif : {$request->rejection_reason}",
+                'type' => 'system',
+                'data' => [
+                    'request_sacco_id' => $requestSacco->id,
+                    'rejection_reason' => $request->rejection_reason,
+                ],
+                'read_at' => null,
+                'sacco_id' => Sacco::first()->id ?? 1,
+            ]);
+        }
 
         return Redirect::route('super-admin.request-sacco.index')
             ->with('success', "La demande de SACCO {$requestSacco->name} a été rejetée.");
