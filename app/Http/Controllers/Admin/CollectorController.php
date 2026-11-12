@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Spatie\Permission\Models\Role;
+use Illuminate\Support\Str;
 
 class CollectorController extends Controller
 {
@@ -73,11 +74,11 @@ class CollectorController extends Controller
 
     public function store(Request $request)
     {
+        // First validate required fields
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8|confirmed',
-            'phone_number' => 'required|string|max:20',
+            'email' => 'nullable|string|email|max:255|unique:users',
+            'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
             'address' => 'required|string',
             'national_id' => 'required|string|unique:users',
             'employee_id' => 'nullable|string|unique:users,employee_id,NULL,id',
@@ -85,10 +86,24 @@ class CollectorController extends Controller
             'position' => 'nullable|string|max:255',
             'status' => 'required|in:active,inactive,suspended,pending',
             'next_of_kin_name' => 'required|string|max:255',
-            'next_of_kin_phone' => 'required|string|max:20',
+            'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
             'next_of_kin_relationship' => 'required|string|max:100',
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'auth_method' => 'required|in:password,pin',
+            'zones' => 'required|array',
+            'zones.*' => 'exists:zones,id',
         ]);
+
+        // Conditional validation based on auth_method
+        if ($request->auth_method === 'password') {
+            $request->validate([
+                'password' => 'required|string|min:8|confirmed',
+            ]);
+        } else {
+            $request->validate([
+                'pin' => 'required|string|digits:4|confirmed',
+            ]);
+        }
 
         if ($validator->fails()) {
             return redirect()->back()
@@ -96,10 +111,41 @@ class CollectorController extends Controller
                 ->withInput();
         }
 
+        // Auto-generate email if not provided or whitespace only
+        $email = $request->email;
+        if (empty(trim((string)$email))) {
+            $slugName = \Illuminate\Support\Str::slug($request->name, '.');
+            // Fallback if slug is empty (e.g., name with only special chars)
+            if (empty($slugName)) {
+                $slugName = 'user';
+            }
+            $email = $slugName . '@adi-digital.cd';
+
+            // Handle duplicates
+            $counter = 1;
+            while (\App\Models\User::where('email', $email)->exists()) {
+                $email = $slugName . $counter . '@adi-digital.cd';
+                $counter++;
+            }
+        }
+
+        // Handle password/PIN
+        $password = null;
+        $pinCode = null;
+        if ($request->auth_method === 'password') {
+            $password = Hash::make($request->password);
+            $pinCode = null;
+        } else {
+            $pinCode = Hash::make($request->pin);
+            // Generate a random secure password as fallback to satisfy NOT NULL constraint on password column
+            $password = Hash::make(Str::random(16));
+        }
+
         $userData = [
             'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
+            'email' => $email,
+            'password' => $password,
+            'pin_code' => $pinCode,
             'phone_number' => $request->phone_number,
             'address' => $request->address,
             'national_id' => $request->national_id,
@@ -125,6 +171,9 @@ class CollectorController extends Controller
 
         $user = User::create($userData);
         $user->assignRole('collector');
+
+        // Sync zones
+        $user->zones()->sync($request->zones ?? []);
 
         return redirect()->route('admin.collectors.index')
             ->with('success', "Collecteur créé avec succès. ID: {$user->employee_id}");
@@ -188,8 +237,8 @@ class CollectorController extends Controller
 
         $rules = [
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $collector->id,
-            'phone_number' => 'required|string|max:20',
+            'email' => 'nullable|string|email|max:255|unique:users,email,' . $collector->id,
+            'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
             'address' => 'required|string',
             'national_id' => 'required|string|unique:users,national_id,' . $collector->id,
             'employee_id' => 'nullable|string|unique:users,employee_id,' . $collector->id,
@@ -197,10 +246,24 @@ class CollectorController extends Controller
             'position' => 'nullable|string|max:255',
             'status' => 'required|in:active,inactive,suspended,pending',
             'next_of_kin_name' => 'required|string|max:255',
-            'next_of_kin_phone' => 'required|string|max:20',
+            'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
             'next_of_kin_relationship' => 'required|string|max:100',
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'auth_method' => 'required|in:password,pin',
+            'zones' => 'nullable|array',
+            'zones.*' => 'exists:zones,id',
         ];
+
+        // Conditional validation based on auth_method
+        if ($request->auth_method === 'password') {
+            $request->validate([
+                'password' => 'nullable|string|min:8|confirmed',
+            ]);
+        } else {
+            $request->validate([
+                'pin' => 'nullable|string|digits:4|confirmed',
+            ]);
+        }
 
         $validator = Validator::make($request->all(), $rules);
 
@@ -210,9 +273,27 @@ class CollectorController extends Controller
                 ->withInput();
         }
 
+        // Auto-generate email if not provided or whitespace only
+        $email = $request->email;
+        if (empty(trim((string)$email))) {
+            $slugName = \Illuminate\Support\Str::slug($request->name, '.');
+            // Fallback if slug is empty (e.g., name with only special chars)
+            if (empty($slugName)) {
+                $slugName = 'user';
+            }
+            $email = $slugName . '@adi-digital.cd';
+
+            // Handle duplicates
+            $counter = 1;
+            while (\App\Models\User::where('email', $email)->where('id', '!=', $collector->id)->exists()) {
+                $email = $slugName . $counter . '@adi-digital.cd';
+                $counter++;
+            }
+        }
+
         $updateData = [
             'name' => $request->name,
-            'email' => $request->email,
+            'email' => $email,
             'phone_number' => $request->phone_number,
             'address' => $request->address,
             'national_id' => $request->national_id,
@@ -227,11 +308,24 @@ class CollectorController extends Controller
         $updateData['position'] = $request->position;
         // sacco_id is not updated - it stays with the original admin's SACCO
 
-        if ($request->filled('password')) {
-            $request->validate([
-                'password' => 'min:8|confirmed'
-            ]);
-            $updateData['password'] = Hash::make($request->password);
+        // Handle auth method change
+        if ($request->auth_method === 'password') {
+            if ($request->filled('password')) {
+                $updateData['password'] = Hash::make($request->password);
+            }
+            // Clear PIN if switching to password
+            $updateData['pin_code'] = null;
+        } else {
+            if ($request->filled('pin')) {
+                $updateData['pin_code'] = Hash::make($request->pin);
+            }
+            // Keep existing password or generate random fallback to satisfy NOT NULL constraint
+            // Don't set password to null when switching to PIN
+            if (!isset($updateData['password'])) {
+                // Only add password to update if we're not keeping the old one
+                // We'll let the existing password remain in the database
+                unset($updateData['password']);
+            }
         }
 
         if ($request->hasFile('profile_photo')) {
@@ -243,6 +337,9 @@ class CollectorController extends Controller
         }
 
         $collector->update($updateData);
+
+        // Sync zones
+        $collector->zones()->sync($request->zones ?? []);
 
         return redirect()->route('admin.collectors.index')
             ->with('success', 'Collecteur mis à jour avec succès.');

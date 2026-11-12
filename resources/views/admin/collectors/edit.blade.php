@@ -77,21 +77,24 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label for="email">{{ __("email_address") }} <span class="text-danger">*</span></label>
+                        <label for="email">{{ __("email_address") }}</label>
                         <input type="email" class="form-control @error("email") is-invalid @enderror"
-                               id="email" name="email" value="{{ old("email", $collector->email) }}" required>
+                               id="email" name="email" value="{{ old("email", $collector->email) }}">
                         @error("email")
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <small class="form-text text-muted">{{ __("email_auto_generated_hint") }}</small>
                     </div>
 
                     <div class="col-md-6 mb-3">
                         <label for="phone_number">{{ __("phone_number") }} <span class="text-danger">*</span></label>
                         <input type="text" class="form-control @error("phone_number") is-invalid @enderror"
-                               id="phone_number" name="phone_number" value="{{ old("phone_number", $collector->phone_number) }}" required>
+                               id="phone_number" name="phone_number" value="{{ old("phone_number", $collector->phone_number) }}" required
+                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="Format: + followed by 12 digits">
                         @error("phone_number")
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <small class="form-text text-muted">{{ __("phone_format_hint") }}</small>
                     </div>
 
                     <div class="col-md-6 mb-3">
@@ -130,10 +133,12 @@
                         <label for="next_of_kin_phone">{{ __("next_of_kin_phone") }} <span class="text-danger">*</span></label>
                         <input type="text" class="form-control @error("next_of_kin_phone") is-invalid @enderror"
                                id="next_of_kin_phone" name="next_of_kin_phone"
-                               value="{{ old("next_of_kin_phone", $collector->next_of_kin_phone) }}" required>
+                               value="{{ old("next_of_kin_phone", $collector->next_of_kin_phone) }}" required
+                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="Format: + followed by 12 digits">
                         @error("next_of_kin_phone")
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <small class="form-text text-muted">{{ __("phone_format_hint") }}</small>
                     </div>
 
                     <div class="col-md-4 mb-3">
@@ -184,9 +189,70 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label for="zones">{{ __("zones") }} <span class="text-danger">*</span></label>
+                        <select class="form-control select2 @error("zones") is-invalid @enderror" id="zones" name="zones[]" multiple="multiple" required data-placeholder="{{ __("select_zones") }}">
+                            @foreach($zones as $zone)
+                                <option value="{{ $zone->id }}" {{ $collector->zones->contains($zone->id) || in_array($zone->id, old('zones', [])) ? 'selected' : '' }}>
+                                    {{ $zone->name }} @if($zone->code) <span class="text-muted">({{ $zone->code }})</span> @endif
+                                </option>
+                            @endforeach
+                        </select>
+                        <small class="text-muted">{{ __("zones_help") }}</small>
+                        @error("zones")
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
                 </div>
                 <h5 class="border-bottom pb-2 mb-4 mt-4">{{ __("account_information") }}</h5>
                 <div class="row">
+                    <!-- Authentication Method Selector -->
+                    <div class="col-md-12 mb-3">
+                        <label class="font-weight-bold">{{ __("auth_method") }} <span class="text-danger">*</span></label>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="auth_method" id="auth_method_password" value="password" {{ ($collector->pin_code ? false : true) ? 'checked' : '' }}>
+                            <label class="form-check-label" for="auth_method_password">{{ __("auth_method_password") }}</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="auth_method" id="auth_method_pin" value="pin" {{ $collector->pin_code ? 'checked' : '' }}>
+                            <label class="form-check-label" for="auth_method_pin">{{ __("auth_method_pin") }}</label>
+                        </div>
+                        @error('auth_method')
+                            <div class="text-danger small">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3" id="password-fields">
+                        <label for="password">{{ __("new_password") }}</label>
+                        <input type="password" class="form-control @error("password") is-invalid @enderror"
+                               id="password" name="password">
+                        <small class="text-muted">{{ __("password_optional_help") }}</small>
+                        @error("password")
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3" id="password-confirm-field">
+                        <label for="password_confirmation">{{ __("confirm_new_password") }}</label>
+                        <input type="password" class="form-control" id="password_confirmation" name="password_confirmation">
+                    </div>
+
+                    <div class="col-md-6 mb-3" id="pin-fields" style="display: none;">
+                        <label for="pin">{{ __("pin_code") }} <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control @error("pin") is-invalid @enderror"
+                               id="pin" name="pin" maxlength="4" inputmode="numeric" pattern="[0-9]*">
+                        <small class="text-muted">{{ __("pin_code_hint") }}</small>
+                        @error("pin")
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3" id="pin-confirm-field" style="display: none;">
+                        <label for="pin_confirmation" id="pin_confirm_label">{{ __("confirm_pin") }}</label>
+                        <input type="text" class="form-control" id="pin_confirmation" name="pin_confirmation" maxlength="4" inputmode="numeric" pattern="[0-9]*">
+                    </div>
+
                     <div class="col-md-6 mb-3">
                         <label for="status">{{ __("account_status") }} <span class="text-danger">*</span></label>
                         <select class="form-control @error("status") is-invalid @enderror" id="status" name="status" required>
@@ -224,33 +290,6 @@
                         @error("profile_photo")
                             <div class="text-danger small mt-1">{{ $message }}</div>
                         @enderror
-                    </div>
-                </div>
-
-                <!-- Password Change Section (Optional) -->
-                <div class="card mt-4 mb-4 border-warning">
-                    <div class="card-header bg-warning text-white">
-                        <h6 class="m-0 font-weight-bold">
-                            <i class="fas fa-key me-2"></i> {{ __("change_password_optional") }}
-                        </h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="password">{{ __("new_password") }}</label>
-                                <input type="password" class="form-control @error("password") is-invalid @enderror"
-                                       id="password" name="password">
-                                <small class="text-muted">{{ __("password_optional_help") }}</small>
-                                @error("password")
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label for="password_confirmation">{{ __("confirm_new_password") }}</label>
-                                <input type="password" class="form-control" id="password_confirmation" name="password_confirmation">
-                            </div>
-                        </div>
                     </div>
                 </div>
 
@@ -403,6 +442,64 @@
 
     form?.addEventListener("submit", function() {
         formModified = false;
+    });
+
+    // Toggle authentication method (Password / PIN)
+    function toggleAuthMethod() {
+        const isPassword = document.getElementById('auth_method_password').checked;
+        const passwordFields = document.getElementById('password-fields');
+        const passwordConfirmField = document.getElementById('password-confirm-field');
+        const pinFields = document.getElementById('pin-fields');
+        const pinConfirmField = document.getElementById('pin-confirm-field');
+        const passwordInput = document.getElementById('password');
+        const pinInput = document.getElementById('pin');
+        const pinConfirmLabel = document.getElementById('pin_confirm_label');
+
+        if (isPassword) {
+            passwordFields.style.display = 'block';
+            passwordConfirmField.style.display = 'block';
+            pinFields.style.display = 'none';
+            pinConfirmField.style.display = 'none';
+
+            passwordInput.required = false;
+            passwordInput.removeAttribute('minlength');
+            document.getElementById('password_confirmation').required = false;
+
+            pinInput.required = false;
+            pinInput.removeAttribute('minlength');
+            document.getElementById('pin_confirmation').required = false;
+
+            // Update PIN confirm label
+            if (pinConfirmLabel) {
+                pinConfirmLabel.textContent = '{{ __("confirm_pin") }}';
+            }
+        } else {
+            passwordFields.style.display = 'none';
+            passwordConfirmField.style.display = 'none';
+            pinFields.style.display = 'block';
+            pinConfirmField.style.display = 'block';
+
+            passwordInput.required = false;
+            passwordInput.removeAttribute('minlength');
+            document.getElementById('password_confirmation').required = false;
+
+            pinInput.required = false;
+            pinInput.removeAttribute('minlength');
+            document.getElementById('pin_confirmation').required = false;
+
+            // Update PIN confirm label
+            if (pinConfirmLabel) {
+                pinConfirmLabel.textContent = '{{ __("confirm_pin") }}';
+            }
+        }
+    }
+
+    document.getElementById('auth_method_password')?.addEventListener('change', toggleAuthMethod);
+    document.getElementById('auth_method_pin')?.addEventListener('change', toggleAuthMethod);
+
+    // Initialize auth method on load
+    document.addEventListener('DOMContentLoaded', function() {
+        toggleAuthMethod();
     });
 </script>
 @endpush
