@@ -701,6 +701,8 @@
     "partially_verified": "Partiellement vérifiés",
     "password": "Mot de passe",
     "password_min_chars": "Minimum 8 caractères",
+    "confirm_password": "Confirmer le mot de passe",
+    "confirm_pin": "Confirmer le code PIN",
     "password_optional_help": "Laissez vide pour conserver le mot de passe actuel",
     "pato_ndogo": "Pato Ndogo",
     "pato_ndogo_method": "Pato Ndogo",

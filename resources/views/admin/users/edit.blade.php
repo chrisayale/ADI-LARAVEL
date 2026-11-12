@@ -275,7 +275,7 @@
                     </div>
 
                     <div class="col-md-6 mb-3" id="password-confirm-field">
-                        <label for="password_confirmation">{{ __('confirm_new_password') }}</label>
+                        <label for="password_confirmation" id="password_confirm_label">{{ __('confirm_password') }}</label>
                         <input type="password" class="form-control" id="password_confirmation" name="password_confirmation">
                     </div>
 
@@ -290,7 +290,7 @@
                     </div>
 
                     <div class="col-md-6 mb-3" id="pin-confirm-field" style="display: none;">
-                        <label for="pin_confirmation">{{ __('confirm_new_password') }}</label>
+                        <label for="pin_confirmation" id="pin_confirm_label">{{ __('confirm_pin') }}</label>
                         <input type="text" class="form-control" id="pin_confirmation" name="pin_confirmation" maxlength="4" inputmode="numeric" pattern="[0-9]*">
                     </div>
 
@@ -473,6 +473,8 @@
         const pinConfirmField = document.getElementById('pin-confirm-field');
         const passwordInput = document.getElementById('password');
         const pinInput = document.getElementById('pin');
+        const passwordConfirmLabel = document.getElementById('password_confirm_label');
+        const pinConfirmLabel = document.getElementById('pin_confirm_label');
 
         if (isPassword) {
             passwordFields.style.display = 'block';
@@ -485,6 +487,14 @@
 
             pinInput.required = false;
             document.getElementById('pin_confirmation').required = false;
+
+            // Update confirm labels
+            if (passwordConfirmLabel) {
+                passwordConfirmLabel.textContent = '{{ __('confirm_password') }}';
+            }
+            if (pinConfirmLabel) {
+                pinConfirmLabel.textContent = '{{ __('confirm_pin') }}';
+            }
         } else {
             passwordFields.style.display = 'none';
             passwordConfirmField.style.display = 'none';
@@ -496,6 +506,14 @@
 
             pinInput.required = false;
             document.getElementById('pin_confirmation').required = false;
+
+            // Update confirm labels
+            if (passwordConfirmLabel) {
+                passwordConfirmLabel.textContent = '{{ __('confirm_password') }}';
+            }
+            if (pinConfirmLabel) {
+                pinConfirmLabel.textContent = '{{ __('confirm_pin') }}';
+            }
         }
     }
 

@@ -327,7 +327,7 @@
                     </div>
 
                     <div class="col-md-6 mb-3" id="pin-confirm-field" style="display: none;">
-                        <label for="pin_confirmation">{{ __('confirm_new_password') }}</label>
+                        <label for="pin_confirmation" id="pin_confirm_label">{{ __('confirm_pin') }}</label>
                         <input type="text" class="form-control" id="pin_confirmation" name="pin_confirmation" maxlength="4" inputmode="numeric" pattern="[0-9]*">
                     </div>
 
@@ -456,6 +456,7 @@
             const pinConfirmField = document.getElementById('pin-confirm-field');
             const passwordInput = document.getElementById('password');
             const pinInput = document.getElementById('pin');
+            const pinConfirmLabel = document.getElementById('pin_confirm_label');
 
             if (isPassword) {
                 passwordFields.style.display = 'block';
@@ -470,6 +471,11 @@
                 pinInput.required = false;
                 pinInput.removeAttribute('minlength');
                 document.getElementById('pin_confirmation').required = false;
+
+                // Update PIN confirm label
+                if (pinConfirmLabel) {
+                    pinConfirmLabel.textContent = '{{ __('confirm_pin') }}';
+                }
             } else {
                 passwordFields.style.display = 'none';
                 passwordConfirmField.style.display = 'none';
@@ -483,6 +489,11 @@
                 pinInput.required = true;
                 pinInput.setAttribute('minlength', '4');
                 document.getElementById('pin_confirmation').required = true;
+
+                // Update PIN confirm label
+                if (pinConfirmLabel) {
+                    pinConfirmLabel.textContent = '{{ __('confirm_pin') }}';
+                }
             }
         }
 
