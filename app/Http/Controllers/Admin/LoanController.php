@@ -24,30 +24,38 @@ class LoanController extends Controller
      */
     public function dashboard()
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $stats = [
-            'total_loans' => LoanApplication::count(),
-            'pending_loans' => LoanApplication::pending()->count(),
-            'under_verification' => LoanApplication::underVerification()->count(),
-            'verified_loans' => LoanApplication::verified()->count(),
-            'approved_loans' => LoanApplication::approved()->count(),
-            'disbursed_loans' => LoanApplication::disbursed()->count(),
-            'completed_loans' => LoanApplication::completed()->count(),
-            'defaulted_loans' => LoanApplication::defaulted()->count(),
+            'total_loans' => LoanApplication::where('sacco_id', $saccoId)->count(),
+            'pending_loans' => LoanApplication::pending()->where('sacco_id', $saccoId)->count(),
+            'under_verification' => LoanApplication::underVerification()->where('sacco_id', $saccoId)->count(),
+            'verified_loans' => LoanApplication::verified()->where('sacco_id', $saccoId)->count(),
+            'approved_loans' => LoanApplication::approved()->where('sacco_id', $saccoId)->count(),
+            'disbursed_loans' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->count(),
+            'completed_loans' => LoanApplication::completed()->where('sacco_id', $saccoId)->count(),
+            'defaulted_loans' => LoanApplication::defaulted()->where('sacco_id', $saccoId)->count(),
 
-            'total_disbursed' => LoanApplication::disbursed()->sum('amount_approved'),
-            'total_repaid' => LoanRepayment::sum('amount_paid'),
-            'total_outstanding' => LoanApplication::disbursed()->get()->sum('balance'),
+            'total_disbursed' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->sum('amount_approved'),
+            'total_repaid' => LoanRepayment::whereHas('loanApplication', function($q) use ($saccoId) {
+                $q->where('sacco_id', $saccoId);
+            })->sum('amount_paid'),
+            'total_outstanding' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->get()->sum('balance'),
 
-            'pending_amount' => LoanApplication::pending()->sum('amount_applied'),
-            'approved_amount' => LoanApplication::approved()->sum('amount_approved'),
+            'pending_amount' => LoanApplication::pending()->where('sacco_id', $saccoId)->sum('amount_applied'),
+            'approved_amount' => LoanApplication::approved()->where('sacco_id', $saccoId)->sum('amount_approved'),
         ];
 
         $recentLoans = LoanApplication::with(['user', 'treasurer'])
+            ->where('sacco_id', $saccoId)
             ->latest()
             ->limit(10)
             ->get();
 
         $defaulters = DefaulterTracking::with(['user', 'loanApplication'])
+            ->whereHas('loanApplication', function($q) use ($saccoId) {
+                $q->where('sacco_id', $saccoId);
+            })
             ->whereIn('status', ['new', 'follow_up_1', 'follow_up_2', 'final_notice'])
             ->latest()
             ->limit(10)
@@ -61,7 +69,10 @@ class LoanController extends Controller
      */
     public function index(Request $request)
     {
-        $query = LoanApplication::with(['user', 'treasurer', 'verifier', 'approver']);
+        $saccoId = auth()->user()->sacco_id;
+
+        $query = LoanApplication::with(['user', 'treasurer', 'verifier', 'approver'])
+            ->where('sacco_id', $saccoId);
 
         // Filter by status
         if ($request->has('status') && $request->status != 'all') {
@@ -104,20 +115,20 @@ class LoanController extends Controller
 
         $loans = $query->latest()->paginate(15)->withQueryString();
 
-        // Get counts for summary cards
+        // Get counts for summary cards (with SACCO filter)
         $summary = [
-            'pending' => LoanApplication::pending()->count(),
-            'under_verification' => LoanApplication::underVerification()->count(),
-            'verified' => LoanApplication::verified()->count(),
-            'approved' => LoanApplication::approved()->count(),
-            'disbursed' => LoanApplication::disbursed()->count(),
-            'completed' => LoanApplication::completed()->count(),
-            'defaulted' => LoanApplication::defaulted()->count(),
-            'total' => LoanApplication::count()
+            'pending' => LoanApplication::pending()->where('sacco_id', $saccoId)->count(),
+            'under_verification' => LoanApplication::underVerification()->where('sacco_id', $saccoId)->count(),
+            'verified' => LoanApplication::verified()->where('sacco_id', $saccoId)->count(),
+            'approved' => LoanApplication::approved()->where('sacco_id', $saccoId)->count(),
+            'disbursed' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->count(),
+            'completed' => LoanApplication::completed()->where('sacco_id', $saccoId)->count(),
+            'defaulted' => LoanApplication::defaulted()->where('sacco_id', $saccoId)->count(),
+            'total' => LoanApplication::where('sacco_id', $saccoId)->count()
         ];
 
         // Get active treasurers for filter dropdown
-        $treasurers = User::role('treasurer')->where('status', 'active')->get();
+        $treasurers = User::role('treasurer')->where('status', 'active')->where('sacco_id', $saccoId)->get();
 
         return view('admin.loans.index', compact('loans', 'summary', 'treasurers'));
     }
@@ -127,7 +138,10 @@ class LoanController extends Controller
      */
     public function pending(Request $request)
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $query = LoanApplication::with(['user'])
+            ->where('sacco_id', $saccoId)
             ->where('status', 'pending');
 
         if ($request->has('search')) {
@@ -140,8 +154,8 @@ class LoanController extends Controller
 
         $loans = $query->latest()->paginate(15);
 
-        $totalPending = LoanApplication::pending()->count();
-        $totalAmount = LoanApplication::pending()->sum('amount_applied');
+        $totalPending = LoanApplication::pending()->where('sacco_id', $saccoId)->count();
+        $totalAmount = LoanApplication::pending()->where('sacco_id', $saccoId)->sum('amount_applied');
 
         return view('admin.loans.pending', compact('loans', 'totalPending', 'totalAmount'));
     }
@@ -151,7 +165,10 @@ class LoanController extends Controller
      */
     public function underVerification(Request $request)
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $query = LoanApplication::with(['user', 'treasurer'])
+            ->where('sacco_id', $saccoId)
             ->where('status', 'under_verification');
 
         if ($request->has('treasurer_id')) {
@@ -160,7 +177,7 @@ class LoanController extends Controller
 
         $loans = $query->latest()->paginate(15);
 
-        $treasurers = User::role('treasurer')->where('status', 'active')->get();
+        $treasurers = User::role('treasurer')->where('status', 'active')->where('sacco_id', $saccoId)->get();
 
         return view('admin.loans.under-verification', compact('loans', 'treasurers'));
     }
@@ -170,7 +187,10 @@ class LoanController extends Controller
      */
     public function verified(Request $request)
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $loans = LoanApplication::with(['user', 'treasurer', 'verifier'])
+            ->where('sacco_id', $saccoId)
             ->where('status', 'verified')
             ->latest()
             ->paginate(15);
@@ -183,7 +203,10 @@ class LoanController extends Controller
      */
     public function approved(Request $request)
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $query = LoanApplication::with(['user', 'approver'])
+            ->where('sacco_id', $saccoId)
             ->where('status', 'approved');
 
         if ($request->has('search')) {
@@ -196,13 +219,13 @@ class LoanController extends Controller
 
         $approvedLoans = $query->latest()->paginate(15);
 
-        // Summary statistics
-        $totalApproved = LoanApplication::where('status', 'approved')->count();
-        $totalApprovedAmount = LoanApplication::where('status', 'approved')->sum('amount_approved');
-        $totalInterest = LoanApplication::where('status', 'approved')
+        // Summary statistics (with SACCO filter)
+        $totalApproved = LoanApplication::where('sacco_id', $saccoId)->where('status', 'approved')->count();
+        $totalApprovedAmount = LoanApplication::where('sacco_id', $saccoId)->where('status', 'approved')->sum('amount_approved');
+        $totalInterest = LoanApplication::where('sacco_id', $saccoId)->where('status', 'approved')
             ->select(DB::raw('SUM(total_repayable - amount_approved) as total'))
             ->first()->total ?? 0;
-        $awaitingDisbursement = LoanApplication::where('status', 'approved')->count();
+        $awaitingDisbursement = LoanApplication::where('sacco_id', $saccoId)->where('status', 'approved')->count();
 
         return view('admin.loans.approved', compact('approvedLoans', 'totalApproved', 'totalApprovedAmount', 'totalInterest', 'awaitingDisbursement'));
     }
@@ -212,7 +235,10 @@ class LoanController extends Controller
      */
     public function disbursed(Request $request)
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $query = LoanApplication::with(['user', 'disburser', 'repayments'])
+            ->where('sacco_id', $saccoId)
             ->where('status', 'disbursed');
 
         if ($request->has('search')) {
@@ -225,13 +251,13 @@ class LoanController extends Controller
 
         $disbursedLoans = $query->latest()->paginate(15);
 
-        // Calculate totals
-        $totalDisbursed = LoanApplication::where('status', 'disbursed')->sum('amount_approved');
+        // Calculate totals (with SACCO filter)
+        $totalDisbursed = LoanApplication::where('sacco_id', $saccoId)->where('status', 'disbursed')->sum('amount_approved');
         $totalRepaid = LoanRepayment::whereIn('loan_application_id',
-            LoanApplication::where('status', 'disbursed')->pluck('id')
+            LoanApplication::where('sacco_id', $saccoId)->where('status', 'disbursed')->pluck('id')
         )->sum('amount_paid');
         $outstandingBalance = $totalDisbursed - $totalRepaid;
-        $activeLoans = LoanApplication::where('status', 'disbursed')->count();
+        $activeLoans = LoanApplication::where('sacco_id', $saccoId)->where('status', 'disbursed')->count();
 
         return view('admin.loans.disbursed', compact(
             'disbursedLoans',
@@ -247,13 +273,16 @@ class LoanController extends Controller
      */
     public function completed(Request $request)
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $completedLoans = LoanApplication::with(['user'])
+            ->where('sacco_id', $saccoId)
             ->where('status', 'completed')
             ->latest()
             ->paginate(15);
 
-        $totalCompleted = LoanApplication::where('status', 'completed')->count();
-        $totalRepaid = LoanApplication::where('status', 'completed')->sum('total_repayable');
+        $totalCompleted = LoanApplication::where('sacco_id', $saccoId)->where('status', 'completed')->count();
+        $totalRepaid = LoanApplication::where('sacco_id', $saccoId)->where('status', 'completed')->sum('total_repayable');
 
         return view('admin.loans.completed', compact('completedLoans', 'totalCompleted', 'totalRepaid'));
     }
@@ -263,7 +292,12 @@ class LoanController extends Controller
      */
     public function defaulters(Request $request)
     {
-        $query = DefaulterTracking::with(['user', 'loanApplication', 'assignedTo']);
+        $saccoId = auth()->user()->sacco_id;
+
+        $query = DefaulterTracking::with(['user', 'loanApplication', 'assignedTo'])
+            ->whereHas('loanApplication', function($q) use ($saccoId) {
+                $q->where('sacco_id', $saccoId);
+            });
 
         if ($request->has('status') && $request->status != 'all') {
             $query->where('status', $request->status);
@@ -275,12 +309,18 @@ class LoanController extends Controller
 
         $defaulters = $query->latest()->paginate(15);
 
-        // Summary statistics
-        $totalDefaulters = DefaulterTracking::count();
-        $totalOverdue = DefaulterTracking::sum('amount_overdue');
-        $avgOverdueDays = DefaulterTracking::avg('days_overdue') ?? 0;
+        // Summary statistics (with SACCO filter via loanApplication)
+        $totalDefaulters = DefaulterTracking::whereHas('loanApplication', function($q) use ($saccoId) {
+            $q->where('sacco_id', $saccoId);
+        })->count();
+        $totalOverdue = DefaulterTracking::whereHas('loanApplication', function($q) use ($saccoId) {
+            $q->where('sacco_id', $saccoId);
+        })->sum('amount_overdue');
+        $avgOverdueDays = DefaulterTracking::whereHas('loanApplication', function($q) use ($saccoId) {
+            $q->where('sacco_id', $saccoId);
+        })->avg('days_overdue') ?? 0;
 
-        $treasurers = User::role('treasurer')->where('status', 'active')->get();
+        $treasurers = User::role('treasurer')->where('status', 'active')->where('sacco_id', $saccoId)->get();
 
         return view('admin.loans.defaulters', compact(
             'defaulters',
@@ -971,23 +1011,27 @@ public function disburse(Request $request, LoanApplication $loan)
      */
     public function getStatistics()
     {
+        $saccoId = auth()->user()->sacco_id;
+
         $stats = [
             'labels' => ['Pending', 'Under Verification', 'Verified', 'Approved', 'Disbursed', 'Completed', 'Defaulted'],
             'data' => [
-                LoanApplication::pending()->count(),
-                LoanApplication::underVerification()->count(),
-                LoanApplication::verified()->count(),
-                LoanApplication::approved()->count(),
-                LoanApplication::disbursed()->count(),
-                LoanApplication::completed()->count(),
-                LoanApplication::defaulted()->count()
+                LoanApplication::pending()->where('sacco_id', $saccoId)->count(),
+                LoanApplication::underVerification()->where('sacco_id', $saccoId)->count(),
+                LoanApplication::verified()->where('sacco_id', $saccoId)->count(),
+                LoanApplication::approved()->where('sacco_id', $saccoId)->count(),
+                LoanApplication::disbursed()->where('sacco_id', $saccoId)->count(),
+                LoanApplication::completed()->where('sacco_id', $saccoId)->count(),
+                LoanApplication::defaulted()->where('sacco_id', $saccoId)->count()
             ],
             'amounts' => [
-                'pending' => LoanApplication::pending()->sum('amount_applied'),
-                'approved' => LoanApplication::approved()->sum('amount_approved'),
-                'disbursed' => LoanApplication::disbursed()->sum('amount_approved'),
-                'repaid' => LoanRepayment::sum('amount_paid'),
-                'outstanding' => LoanApplication::disbursed()->get()->sum('balance')
+                'pending' => LoanApplication::pending()->where('sacco_id', $saccoId)->sum('amount_applied'),
+                'approved' => LoanApplication::approved()->where('sacco_id', $saccoId)->sum('amount_approved'),
+                'disbursed' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->sum('amount_approved'),
+                'repaid' => LoanRepayment::whereHas('loanApplication', function($q) use ($saccoId) {
+                    $q->where('sacco_id', $saccoId);
+                })->sum('amount_paid'),
+                'outstanding' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->get()->sum('balance')
             ]
         ];
 
@@ -1024,16 +1068,152 @@ public function disburse(Request $request, LoanApplication $loan)
     }
 
     /**
-     * Display applications (pending and under verification).
+     * Display applications (pending and under verification) with filters.
      */
     public function applications(Request $request)
     {
-        $applications = LoanApplication::with('user')
-            ->whereIn('status', ['pending', 'under_verification'])
-            ->latest()
-            ->paginate(15);
+        $query = LoanApplication::with(['user', 'treasurer', 'verifier', 'approver']);
 
-        return view('admin.loans.applications', compact('applications'));
+        // Filter by status
+        if ($request->has('status') && $request->status != 'all') {
+            $query->where('status', $request->status);
+        } else {
+            // Default: only pending and under_verification
+            $query->whereIn('status', ['pending', 'under_verification']);
+        }
+
+        // Search by user
+        if ($request->has('search') && $request->search) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('application_number', 'like', "%{$search}%")
+                  ->orWhereHas('user', function($userQuery) use ($search) {
+                      $userQuery->where('name', 'like', "%{$search}%")
+                                ->orWhere('membership_number', 'like', "%{$search}%")
+                                ->orWhere('email', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        // Filter by date range
+        if ($request->has('date_from') && $request->date_from) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->has('date_to') && $request->date_to) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+
+        // Filter by amount range
+        if ($request->has('min_amount') && $request->min_amount) {
+            $query->where('amount_applied', '>=', $request->min_amount);
+        }
+        if ($request->has('max_amount') && $request->max_amount) {
+            $query->where('amount_applied', '<=', $request->max_amount);
+        }
+
+        // Filter by treasurer
+        if ($request->has('treasurer_id') && $request->treasurer_id) {
+            $query->where('treasurer_id', $request->treasurer_id);
+        }
+
+        // Filter by date_range preset (today, week, month, etc.)
+        if ($request->has('date_range') && $request->date_range) {
+            $dateRange = $request->date_range;
+            $now = now();
+            switch ($dateRange) {
+                case 'today':
+                    $query->whereDate('created_at', $now->toDateString());
+                    break;
+                case 'week':
+                    $query->whereBetween('created_at', [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()]);
+                    break;
+                case 'month':
+                    $query->whereMonth('created_at', $now->month)
+                          ->whereYear('created_at', $now->year);
+                    break;
+                case 'quarter':
+                    $query->whereBetween('created_at', [$now->copy()->startOfQuarter(), $now->copy()->endOfQuarter()]);
+                    break;
+                case 'year':
+                    $query->whereYear('created_at', $now->year);
+                    break;
+            }
+        }
+
+        $applications = $query->latest()->paginate(15)->withQueryString();
+
+        // Calculate summary statistics (respecting filters for consistency)
+        $baseQuery = LoanApplication::query();
+
+        // Apply same filters to base query for stats
+        if ($request->has('status') && $request->status != 'all') {
+            $baseQuery->where('status', $request->status);
+        } else {
+            $baseQuery->whereIn('status', ['pending', 'under_verification']);
+        }
+        if ($request->has('search') && $request->search) {
+            $search = $request->search;
+            $baseQuery->where(function($q) use ($search) {
+                $q->where('application_number', 'like', "%{$search}%")
+                  ->orWhereHas('user', function($userQuery) use ($search) {
+                      $userQuery->where('name', 'like', "%{$search}%")
+                                ->orWhere('membership_number', 'like', "%{$search}%")
+                                ->orWhere('email', 'like', "%{$search}%");
+                  });
+            });
+        }
+        if ($request->has('date_from') && $request->date_from) {
+            $baseQuery->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->has('date_to') && $request->date_to) {
+            $baseQuery->whereDate('created_at', '<=', $request->date_to);
+        }
+        if ($request->has('min_amount') && $request->min_amount) {
+            $baseQuery->where('amount_applied', '>=', $request->min_amount);
+        }
+        if ($request->has('max_amount') && $request->max_amount) {
+            $baseQuery->where('amount_applied', '<=', $request->max_amount);
+        }
+        if ($request->has('treasurer_id') && $request->treasurer_id) {
+            $baseQuery->where('treasurer_id', $request->treasurer_id);
+        }
+        if ($request->has('date_range') && $request->date_range) {
+            $dateRange = $request->date_range;
+            $now = now();
+            switch ($dateRange) {
+                case 'today':
+                    $baseQuery->whereDate('created_at', $now->toDateString());
+                    break;
+                case 'week':
+                    $baseQuery->whereBetween('created_at', [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()]);
+                    break;
+                case 'month':
+                    $baseQuery->whereMonth('created_at', $now->month)
+                              ->whereYear('created_at', $now->year);
+                    break;
+                case 'quarter':
+                    $baseQuery->whereBetween('created_at', [$now->copy()->startOfQuarter(), $now->copy()->endOfQuarter()]);
+                    break;
+                case 'year':
+                    $baseQuery->whereYear('created_at', $now->year);
+                    break;
+            }
+        }
+
+        $pendingCount = (clone $baseQuery)->where('status', 'pending')->count();
+        $verificationCount = (clone $baseQuery)->where('status', 'under_verification')->count();
+        $totalAmount = (clone $baseQuery)->sum('amount_applied');
+
+        // Get active treasurers for filter dropdown
+        $treasurers = User::role('treasurer')->where('status', 'active')->get();
+
+        return view('admin.loans.applications', compact(
+            'applications',
+            'pendingCount',
+            'verificationCount',
+            'totalAmount',
+            'treasurers'
+        ));
     }
 
 }

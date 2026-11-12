@@ -60,9 +60,10 @@ class UserController extends Controller
 
    public function store(Request $request)
 {
+    // First validate required fields except email
     $validator = Validator::make($request->all(), [
         'name' => 'required|string|max:255',
-        'email' => 'required|string|email|max:255|unique:users',
+        'email' => 'nullable|string|email|max:255|unique:users',
         'password' => 'required|string|min:8|confirmed',
         'phone_number' => 'required|string|max:20',
         'address' => 'required|string',
@@ -88,9 +89,27 @@ class UserController extends Controller
             ->withInput();
     }
 
+    // Auto-generate email if not provided or whitespace only
+    $email = $request->email;
+    if (empty(trim((string)$email))) {
+        $slugName = \Illuminate\Support\Str::slug($request->name, '.');
+        // Fallback if slug is empty (e.g., name with only special chars)
+        if (empty($slugName)) {
+            $slugName = 'user';
+        }
+        $email = $slugName . '@adi-digital.cd';
+
+        // Handle duplicates
+        $counter = 1;
+        while (\App\Models\User::where('email', $email)->exists()) {
+            $email = $slugName . $counter . '@adi-digital.cd';
+            $counter++;
+        }
+    }
+
     $userData = [
         'name' => $request->name,
-        'email' => $request->email,
+        'email' => $email,
         'password' => Hash::make($request->password),
         'phone_number' => $request->phone_number,
         'address' => $request->address,

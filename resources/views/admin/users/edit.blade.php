@@ -79,12 +79,13 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label for="email">{{ __('email_address') }} <span class="text-danger">*</span></label>
+                        <label for="email">{{ __('email_address') }}</label>
                         <input type="email" class="form-control @error('email') is-invalid @enderror"
-                               id="email" name="email" value="{{ old('email', $user->email) }}" required>
+                               id="email" name="email" value="{{ old('email', $user->email) }}">
                         @error('email')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <small class="form-text text-muted">{{ __('email_auto_generated_hint') }}</small>
                     </div>
 
                     <div class="col-md-6 mb-3">

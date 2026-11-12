@@ -30,7 +30,7 @@ class LoanPenaltyService
         }
 
         $paymentDate = $paymentDate ?? now();
-        $daysOverdue = $paymentDate->diffInDays($repayment->due_date);
+        $daysOverdue = $repayment->due_date->diffInDays($paymentDate);
 
         // Get penalty amount from loan (fixed amount per period)
         $penaltyAmount = $loan->late_penalty_amount ?? 0;

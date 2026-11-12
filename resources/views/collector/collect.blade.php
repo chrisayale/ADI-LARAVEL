@@ -173,7 +173,12 @@
                             @foreach($loans as $loan)
                                 @php
                                     $hasOverdue = $loan->repayments->where('due_date', '<', now())->where('status', '!=', 'paid')->count() > 0;
-                                    $totalBalance = $loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid');
+                                    $totalPrincipalDue = $loan->repayments->sum('effective_amount_due');
+                                    $totalPrincipalPaid = $loan->repayments->sum('amount_paid');
+                                    $totalPenalty = $loan->repayments->sum('calculated_penalty');
+                                    $totalDue = $totalPrincipalDue + $totalPenalty;
+                                    $totalPaid = $loan->repayments->sum('total_paid');
+                                    $totalBalance = max(0, $totalDue - $totalPaid);
                                 @endphp
                                 <div class="card mb-3 border-{{ $hasOverdue ? 'danger' : 'success' }}">
                                     <div class="card-header bg-{{ $hasOverdue ? 'danger' : 'success' }} text-white">
@@ -182,9 +187,17 @@
                                                 <i class="fas fa-file-invoice"></i>
                                                 {{ __('loan') }} #{{ $loan->loan_reference }}
                                             </h5>
-                                            <span class="badge bg-light text-dark">
-                                                {{ __('balance') }}: {{ number_format($totalBalance, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
-                                            </span>
+                                            <div class="text-right">
+                                                <div class="small">
+                                                    {{ __('principal_balance') }}: {{ number_format($totalPrincipalDue - $totalPrincipalPaid, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                                    @if($totalPenalty > 0)
+                                                        <br>{{ __('penalties') }}: {{ number_format($totalPenalty, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                                    @endif
+                                                </div>
+                                                <span class="badge bg-light text-dark">
+                                                    {{ __('total_due') }}: {{ number_format($totalBalance, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="card-body">
@@ -200,6 +213,8 @@
                                                     <th>{{ __('due_date') }}</th>
                                                     <th>{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                                     <th>{{ __('amount_paid') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th>{{ __('penalty') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th>{{ __('total_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                                     <th>{{ __('balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                                     <th>{{ __('status') }}</th>
                                                 </tr>
@@ -208,7 +223,11 @@
                                                 @foreach($loan->repayments as $repayment)
                                                     @php
                                                         $effectiveDue = $repayment->effective_amount_due;
-                                                        $balance = $effectiveDue - $repayment->amount_paid;
+                                                        $principalPaid = $repayment->amount_paid;
+                                                        $currentPenalty = $repayment->calculated_penalty;
+                                                        $totalDue = $effectiveDue + $currentPenalty;
+                                                        $totalPaid = $repayment->total_paid;
+                                                        $balance = max(0, $totalDue - $totalPaid);
                                                         $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
                                                     @endphp
                                                     @if($balance > 0)
@@ -224,8 +243,17 @@
                                                         <td>{{ $repayment->installment_number }}</td>
                                                         <td>{{ $repayment->due_date->format('d/m/Y') }}</td>
                                                         <td>{{ number_format($effectiveDue, 2) }}</td>
-                                                        <td>{{ number_format($repayment->amount_paid, 2) }}</td>
-                                                        <td class="font-weight-bold">{{ number_format($balance, 2) }}</td>
+                                                        <td>{{ number_format($principalPaid, 2) }}</td>
+                                                        <td class="text-danger font-weight-bold">
+                                                            @if($currentPenalty > 0)
+                                                                {{ number_format($currentPenalty, 2) }}
+                                                                <small class="text-muted">({{ __('penalty_applied') }})</small>
+                                                            @else
+                                                                -
+                                                            @endif
+                                                        </td>
+                                                        <td class="font-weight-bold">{{ number_format($totalDue, 2) }}</td>
+                                                        <td class="font-weight-bold text-{{ $balance > 0 ? 'danger' : 'success' }}">{{ number_format($balance, 2) }}</td>
                                                         <td>
                                                             @if($repayment->status == 'paid')
                                                                 <span class="badge badge-success">{{ __('paid') }}</span>

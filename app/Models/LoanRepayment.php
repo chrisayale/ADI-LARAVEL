@@ -65,7 +65,7 @@ class LoanRepayment extends Model
 
     public function getIsOverdueAttribute()
     {
-        return $this->status === 'pending' && $this->due_date < now();
+        return in_array($this->status, ['pending', 'overdue', 'partial']) && $this->due_date < now();
     }
 
     public function getProgressPercentageAttribute()

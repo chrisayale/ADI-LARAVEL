@@ -328,6 +328,7 @@
     "eg_brother_friend_partner": "e.g., Brother, Friend, Business Partner",
     "email": "Email",
     "email_address": "Email Address",
+    "email_auto_generated_hint": "* If left empty, an address will be generated automatically (e.g., firstname.lastname@adi-digital.cd)",
     "email_footer": "info@capitalclub.org",
     "email_not_verified": "Email Not Verified",
     "email_optional": "Email (Optional)",
@@ -1122,6 +1123,8 @@
     "penalty_included": "Penalty Included",
     "total_with_penalty": "Total with Penalty",
     "penalty_amount_per_period": "Penalty Amount Per Period",
+    "principal_balance": "Principal Balance",
+    "penalties": "Penalties",
     "download_png_label": "Download as PNG",
     "download_pdf_label": "Download as PDF",
     "collector": "Collector",
@@ -1250,5 +1253,5 @@
     "zone_created_success": "Zone created successfully : :name (:code)",
     "zones_count": "Zones Count",
     "members_in_zones": "Members in Zones",
-    "late_members_count": "Late Members",
+    "late_members_count": "Late Members"
 }

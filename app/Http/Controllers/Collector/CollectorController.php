@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Collector;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\SavingsTransaction;
 use App\Models\PaymentTransaction;
+use App\Models\SavingsTransaction;
 use App\Models\User;
+use App\Models\Zone;
 use App\Models\LoanApplication;
 use App\Models\LoanRepayment;
-use App\Models\Zone;
 use App\Services\LoanPenaltyService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
@@ -18,147 +19,147 @@ use Carbon\Carbon;
 class CollectorController extends Controller
 {
     /**
-     * Get the zone IDs for the authenticated collector.
-     */
-    protected function getCollectorZoneIds(): array
-    {
-        $collector = auth()->user();
-        return $collector->zones()->pluck('zones.id')->toArray();
-    }
-
-    /**
-     * Display the payment collection page for the collector.
-     * Supports member search and QR code lookup like the admin/cashier interface.
+     * Display the payment collection page.
      */
     public function collect(Request $request)
     {
         $collector = auth()->user();
         $saccoId = $collector->sacco_id;
+        $sacco = $collector->sacco;
         $zoneIds = $this->getCollectorZoneIds();
 
-        // Load SACCO with currency info
-        $sacco = $collector->sacco;
+        // Today's collections (loan repayments)
+        $todayCollections = PaymentTransaction::where('recorded_by', $collector->id)
+            ->where('sacco_id', $saccoId)
+            ->where('payment_type', 'loan_repayment')
+            ->where('status', 'completed')
+            ->whereDate('created_at', Carbon::today())
+            ->sum('amount');
 
+        // This month's collections (loan repayments)
+        $monthlyCollections = PaymentTransaction::where('recorded_by', $collector->id)
+            ->where('sacco_id', $saccoId)
+            ->where('payment_type', 'loan_repayment')
+            ->where('status', 'completed')
+            ->whereMonth('created_at', Carbon::now()->month)
+            ->whereYear('created_at', Carbon::now()->year)
+            ->sum('amount');
+
+        // Get search query
         $search = $request->get('search');
-        $member = null;
-        $loans = collect();
-        $pendingRepayments = collect();
 
-        if ($search) {
-            // Search by membership number, phone_number, or name within collector's zones
-            $query = User::role('member')
-                ->where('sacco_id', $saccoId)
-                ->where('status', 'active')
-                ->where(function($q) use ($search) {
-                    $q->where('membership_number', $search)
-                        ->orWhere('phone_number', $search)
-                        ->orWhere('name', 'LIKE', "%{$search}%");
-                });
+        // Build member query - only members in collector's zones
+        $membersQuery = User::where('sacco_id', $saccoId)
+            ->where('status', 'active')
+            ->whereHas('roles', function ($q) {
+                $q->where('name', 'member');
+            });
 
-            // Filter by collector's assigned zones
-            if (!empty($zoneIds)) {
-                $query->whereIn('zone_id', $zoneIds);
-            }
-
-            $member = $query->first();
-
-            if ($member) {
-                // Get active loans for this member
-                $loans = LoanApplication::with(['repayments' => function($q) {
-                        $q->whereIn('status', ['pending', 'partial', 'overdue'])
-                            ->orderBy('due_date');
-                    }])
-                    ->where('user_id', $member->id)
-                    ->whereIn('status', ['disbursed', 'approved'])
-                    ->get();
-
-                // Collect all pending/partial/overdue repayments from these loans
-                $pendingRepayments = $loans->flatMap(function($loan) {
-                    return $loan->repayments;
-                })->filter(function($repayment) {
-                    return in_array($repayment->status, ['pending', 'partial', 'overdue'])
-                        && $repayment->due_date <= now()
-                        && ($repayment->effective_amount_due - $repayment->amount_paid) > 0;
-                })->sortBy('due_date')->values();
-            }
+        // Filter by collector's assigned zones (strict zone control)
+        if (!empty($zoneIds)) {
+            $membersQuery->whereIn('zone_id', $zoneIds);
         }
 
-        // Get today's collections
-        $todayCollections = PaymentTransaction::where('recorded_by', $collector->id)
-            ->whereDate('created_at', today())
-            ->where('status', 'completed')
-            ->sum('amount');
+        // Apply search filter
+        if ($search) {
+            $membersQuery->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('phone_number', 'like', "%{$search}%")
+                  ->orWhere('membership_number', 'like', "%{$search}%");
+            });
+        }
 
-        // Get this month's collections
-        $monthlyCollections = PaymentTransaction::where('recorded_by', $collector->id)
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->where('status', 'completed')
-            ->sum('amount');
+        $members = $membersQuery->orderBy('name')->paginate(15);
+
+        // Get pending repayments for members in collector's zones
+        $memberIds = $members->pluck('id')->toArray();
+
+        $pendingRepayments = collect();
+        if (!empty($memberIds)) {
+            $pendingRepayments = LoanRepayment::whereHas('loanApplication', function ($q) use ($memberIds, $saccoId) {
+                    $q->whereIn('user_id', $memberIds)
+                      ->where('sacco_id', $saccoId)
+                      ->where('status', 'disbursed');
+                })
+                ->whereIn('status', ['pending', 'partial'])
+                ->where('due_date', '<=', Carbon::today()->addDays(7))
+                ->with(['loanApplication.user.zone'])
+                ->orderBy('due_date')
+                ->limit(50)
+                ->get();
+        }
 
         return view('collector.collect', compact(
-            'pendingRepayments',
-            'todayCollections',
-            'monthlyCollections',
+            'collector',
             'sacco',
+            'members',
+            'pendingRepayments',
             'search',
-            'member',
-            'loans'
+            'zoneIds',
+            'todayCollections',
+            'monthlyCollections'
         ));
     }
 
     /**
-     * Find member by QR code / membership number for auto-selection
+     * Find member by QR code scan.
      */
     public function findMemberByQrCode(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'qr_code' => 'required|string|max:100'
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['success' => false, 'message' => 'Code QR invalide'], 422);
-        }
-
         $collector = auth()->user();
-        $qrCode = trim($request->qr_code);
+        $saccoId = $collector->sacco_id;
         $zoneIds = $this->getCollectorZoneIds();
 
-        // Try to find member by membership_number (which is what QR code contains)
-        $query = User::role('member')
-            ->where('sacco_id', $collector->sacco_id)
+        $qrCode = $request->get('qr_code') ?? $request->get('membership_number');
+
+        if (!$qrCode) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QR code or membership number is required'
+            ], 400);
+        }
+
+        // Search for member - only in collector's zones (strict zone control)
+        $memberQuery = User::where('sacco_id', $saccoId)
             ->where('status', 'active')
-            ->where('membership_number', $qrCode);
+            ->whereHas('roles', function ($q) {
+                $q->where('name', 'member');
+            });
 
-        // Filter by collector's assigned zones
+        // Apply zone filter (strict zone control)
         if (!empty($zoneIds)) {
-            $query->whereIn('zone_id', $zoneIds);
+            $memberQuery->whereIn('zone_id', $zoneIds);
         }
 
-        $member = $query->first();
-
-        if (!$member) {
-            // Also try to extract membership number from formats like "#MEM-2024-001"
-            if (preg_match('/MEM-?(\d+)-?(\d+)/i', $qrCode, $matches)) {
-                $membershipNumber = strtoupper($matches[0]);
-                $query = User::role('member')
-                    ->where('sacco_id', $collector->sacco_id)
-                    ->where('status', 'active')
-                    ->where('membership_number', $membershipNumber);
-
-                if (!empty($zoneIds)) {
-                    $query->whereIn('zone_id', $zoneIds);
-                }
-
-                $member = $query->first();
-            }
-        }
+        $member = $memberQuery->where(function ($q) use ($qrCode) {
+            $q->where('membership_number', $qrCode)
+              ->orWhere('phone_number', $qrCode)
+              ->orWhere('id', $qrCode);
+        })->first();
 
         if (!$member) {
             return response()->json([
                 'success' => false,
-                'message' => 'Aucun membre trouvé avec ce code QR : ' . $qrCode
+                'message' => 'Aucun membre trouvé avec ce code dans vos zones assignées.'
             ], 404);
+        }
+
+        // Get member's active loans with pending repayments
+        $loans = LoanApplication::where('user_id', $member->id)
+            ->where('sacco_id', $saccoId)
+            ->where('status', 'disbursed')
+            ->with(['repayments' => function ($q) {
+                $q->whereIn('status', ['pending', 'partial'])
+                  ->orderBy('due_date');
+            }])
+            ->get();
+
+        // Calculate totals for each loan
+        foreach ($loans as $loan) {
+            $loan->total_balance = $loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid');
+            $loan->total_penalty = $loan->repayments->sum('penalty_amount');
+            $loan->has_overdue = $loan->repayments->where('due_date', '<', Carbon::today())
+                ->where('status', '!=', 'paid')->count() > 0;
         }
 
         return response()->json([
@@ -167,15 +168,15 @@ class CollectorController extends Controller
                 'id' => $member->id,
                 'name' => $member->name,
                 'membership_number' => $member->membership_number,
-                'email' => $member->email,
                 'phone_number' => $member->phone_number,
-            ]
+                'zone' => $member->zone?->name ?? 'N/A',
+            ],
+            'loans' => $loans
         ]);
     }
 
     /**
-     * Process a loan repayment collection.
-     * Supports multiple repayment_ids like the admin/cashier interface.
+     * Process the payment collection with allocation priority: penalties → interest → principal
      */
     public function processCollection(Request $request)
     {
@@ -212,7 +213,7 @@ class CollectorController extends Controller
 
             $loan = $repayments->first()->loanApplication;
 
-            // Verify this loan belongs to the collector's zones
+            // Verify this loan belongs to the collector's zones (strict zone control)
             if (!empty($zoneIds) && !$zoneIds->contains($loan->user->zone_id)) {
                 throw new \Exception('Vous n\'êtes pas autorisé à collecter ce paiement pour un membre en dehors de vos zones assignées.');
             }
@@ -248,46 +249,94 @@ class CollectorController extends Controller
             ]);
 
             // Distribute payment across selected repayments (oldest first)
-            // IMPORTANT: Payment goes ONLY to principal/interest (effective_amount_due)
-            // Penalty is tracked separately and NOT automatically deducted from payment
+            // PAYMENT ALLOCATION PRIORITY: Penalties → Interest → Principal
             foreach ($repayments as $repayment) {
                 if ($remainingAmount <= 0) break;
 
-                // Ensure penalty is calculated for overdue repayments
-                if ($repayment->is_overdue && $repayment->penalty_amount == 0) {
-                    LoanPenaltyService::applyPenalty($repayment);
-                    $repayment->refresh();
+                // Refresh to get latest penalty amount after sync
+                $repayment->refresh();
+
+                // Calculate current penalty for this repayment
+                $currentPenalty = $repayment->calculated_penalty;
+
+                // Unpaid penalty amount (penalty not yet covered by payments)
+                $unpaidPenalty = max(0, $currentPenalty - ($repayment->total_paid - $repayment->amount_paid));
+
+                // Principal/interest balance (excluding penalty)
+                $principalInterestBalance = max(0, $repayment->effective_amount_due - $repayment->amount_paid);
+
+                // Total balance including penalty
+                $totalBalance = $unpaidPenalty + $principalInterestBalance;
+
+                // Allocate payment with priority: Penalties first, then Interest, then Principal
+                $paymentToPenalty = 0;
+                $paymentToInterest = 0;
+                $paymentToPrincipal = 0;
+
+                // 1. PAY PENALTIES FIRST
+                if ($unpaidPenalty > 0) {
+                    $paymentToPenalty = min($remainingAmount, $unpaidPenalty);
+                    $remainingAmount -= $paymentToPenalty;
                 }
 
-                // Principal/interest balance only (EXCLUDING penalty)
-                $principalBalance = $repayment->effective_amount_due - $repayment->amount_paid;
-                $paymentToApply = min($remainingAmount, $principalBalance);
+                // 2. PAY INTEREST SECOND
+                if ($remainingAmount > 0 && $principalInterestBalance > 0) {
+                    // Get the interest portion due for this installment
+                    $interestDue = $repayment->interest_due ?? 0;
+                    // Calculate how much interest is still unpaid
+                    $interestPaidRatio = $repayment->amount_paid > 0 && $repayment->effective_amount_due > 0
+                        ? min(1, $repayment->amount_paid / $repayment->effective_amount_due)
+                        : 0;
+                    $unpaidInterest = max(0, $interestDue - ($repayment->amount_paid * $interestPaidRatio));
 
-                if ($paymentToApply > 0) {
-                    // Update repayment - payment goes to principal only
-                    $repayment->amount_paid += $paymentToApply;
-                    $repayment->total_paid += $paymentToApply;
+                    // Simplified: allocate proportionally to interest first, then principal
+                    // For simplicity, we'll use the ratio of interest_due to effective_amount_due
+                    if ($repayment->effective_amount_due > 0) {
+                        $interestRatio = ($interestDue ?? 0) / $repayment->effective_amount_due;
+                        $interestPortion = $principalInterestBalance * $interestRatio;
+                        $unpaidInterest = max(0, $interestPortion - ($repayment->amount_paid * $interestRatio));
+                    } else {
+                        $unpaidInterest = 0;
+                    }
 
-                    // Update status based on PRINCIPAL only (penalty is separate)
-                    if ($repayment->amount_paid >= $repayment->effective_amount_due) {
+                    $paymentToInterest = min($remainingAmount, $unpaidInterest);
+                    $remainingAmount -= $paymentToInterest;
+                }
+
+                // 3. PAY PRINCIPAL LAST
+                if ($remainingAmount > 0) {
+                    $paymentToPrincipal = min($remainingAmount, $principalInterestBalance - $paymentToInterest);
+                    $remainingAmount -= $paymentToPrincipal;
+                }
+
+                $totalPaymentApplied = $paymentToPenalty + $paymentToInterest + $paymentToPrincipal;
+
+                if ($totalPaymentApplied > 0) {
+                    // Update repayment amounts
+                    $repayment->amount_paid += $paymentToInterest + $paymentToPrincipal; // Principal + Interest
+                    $repayment->total_paid += $totalPaymentApplied; // Including penalty
+                    $repayment->penalty_amount = $currentPenalty; // Update stored penalty
+
+                    // Update status based on TOTAL due (principal + interest + penalty)
+                    $totalDue = $repayment->effective_amount_due + $currentPenalty;
+
+                    if ($repayment->total_paid >= $totalDue) {
                         $repayment->status = 'paid';
                         $repayment->paid_date = now();
-                    } elseif ($repayment->amount_paid > 0) {
+                    } elseif ($repayment->total_paid > 0) {
                         $repayment->status = 'partial';
                     }
 
                     $repayment->recorded_by = $collector->id;
                     $repayment->save();
-
-                    $remainingAmount -= $paymentToApply;
                 }
             }
 
-            // Check if loan is fully paid (principal only - penalties are separate)
-            $totalPrincipalDue = $loan->repayments->sum('effective_amount_due');
-            $totalPrincipalPaid = $loan->repayments->sum('amount_paid');
+            // Check if loan is fully paid (including all penalties)
+            $totalDueWithPenalties = $loan->repayments->sum('effective_amount_due') + $loan->repayments->sum('penalty_amount');
+            $totalPaidWithPenalties = $loan->repayments->sum('total_paid');
 
-            if ($totalPrincipalPaid >= $totalPrincipalDue) {
+            if ($totalPaidWithPenalties >= $totalDueWithPenalties) {
                 $loan->status = 'completed';
                 $loan->save();
             }
@@ -315,7 +364,7 @@ class CollectorController extends Controller
         $sacco = $collector->sacco;
         $zoneIds = $this->getCollectorZoneIds();
 
-        // Get members in collector's zones
+        // Get members in collector's zones (strict zone control)
         $membersQuery = User::where('sacco_id', $saccoId)
             ->where('status', 'active')
             ->whereHas('roles', function ($q) {
@@ -329,215 +378,169 @@ class CollectorController extends Controller
 
         $members = $membersQuery->orderBy('name')->get();
 
-        return view('collector.savings.create', compact('members', 'sacco'));
+        return view('collector.savings.create', compact('collector', 'sacco', 'members'));
     }
 
     /**
-     * Store a savings transaction (deposit/withdrawal).
+     * Store the savings transaction.
      */
     public function storeSavings(Request $request)
     {
-        $request->validate([
-            'member_id' => 'required|exists:users,id',
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|exists:users,id',
             'transaction_type' => 'required|in:deposit,withdrawal',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.001',
             'payment_method' => 'required|in:cash,mpesa,airtel_money,bank_transfer,cheque',
-            'status' => 'required|in:completed,pending',
-            'transaction_reference' => 'nullable|string|max:255',
-            'notes' => 'nullable|string',
+            'reference_number' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:500',
         ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput();
+        }
 
         $collector = auth()->user();
-        $member = User::findOrFail($request->member_id);
+        $saccoId = $collector->sacco_id;
         $zoneIds = $this->getCollectorZoneIds();
 
-        // Verify member belongs to collector's zones
-        if (!empty($zoneIds) && !$zoneIds->contains($member->zone_id)) {
-            return back()->with('error', 'Vous n\'êtes pas autorisé à effectuer une opération pour un membre en dehors de vos zones assignées.');
-        }
-
-        // Get member's current savings balance
-        $lastTransaction = SavingsTransaction::where('member_id', $member->id)
-            ->where('sacco_id', $collector->sacco_id)
-            ->latest('transaction_date')
-            ->first();
-
-        $currentBalance = $lastTransaction ? $lastTransaction->balance_after : 0;
-
-        if ($request->transaction_type === 'withdrawal' && $request->amount > $currentBalance) {
-            return back()->with('error', 'Solde insuffisant pour ce retrait.');
-        }
-
-        $newBalance = $request->transaction_type === 'deposit'
-            ? $currentBalance + $request->amount
-            : $currentBalance - $request->amount;
-
-        // Use transaction_date from request or default to now
-        $transactionDate = $request->filled('transaction_date') ? $request->transaction_date : now();
-
-        // Create savings transaction
-        SavingsTransaction::create([
-            'sacco_id' => $collector->sacco_id,
-            'member_id' => $member->id,
-            'transaction_type' => $request->transaction_type,
-            'amount' => $request->amount,
-            'balance_after' => $newBalance,
-            'payment_method' => $request->payment_method,
-            'transaction_reference' => $request->transaction_reference,
-            'notes' => $request->notes,
-            'recorded_by' => $collector->id,
-            'status' => $request->status,
-            'transaction_date' => $transactionDate,
-        ]);
-
-        return back()->with('success', 'Transaction d\'épargne enregistrée avec succès.');
-    }
-
-    /**
-     * Get member details for AJAX lookup (savings balance, etc.)
-     */
-    public function getMemberDetails(Request $request)
-    {
-        $request->validate([
-            'member_id' => 'required|exists:users,id',
-        ]);
-
-        $collector = auth()->user();
-        $member = User::findOrFail($request->member_id);
-        $zoneIds = $this->getCollectorZoneIds();
-
-        // Verify member belongs to collector's zones
-        if (!empty($zoneIds) && !$zoneIds->contains($member->zone_id)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Ce membre n\'est pas dans vos zones de collecte assignées.'
-            ], 403);
-        }
-
-        // Get member's current savings balance
-        $lastTransaction = SavingsTransaction::where('member_id', $member->id)
-            ->where('sacco_id', $collector->sacco_id)
-            ->latest('transaction_date')
-            ->first();
-
-        $currentBalance = $lastTransaction ? $lastTransaction->balance_after : 0;
-
-        // Get pending loan repayments count
-        $pendingRepayments = LoanRepayment::whereHas('loanApplication', function ($query) use ($member) {
-            $query->where('user_id', $member->id)
-                  ->where('status', 'disbursed');
-        })
-        ->where('status', 'pending')
-        ->where('due_date', '<=', now())
-        ->count();
-
-        // Get total loan balance (sum of pending repayments) - use accessors
-        $unpaidRepayments = LoanRepayment::whereHas('loanApplication', function ($query) use ($member) {
-            $query->where('user_id', $member->id)
-                  ->where('status', 'disbursed');
-        })
-        ->where('status', '!=', 'paid')
-        ->with('loanApplication')
-        ->get();
-
-        $totalLoanBalance = $unpaidRepayments->sum(function ($repayment) {
-            return $repayment->effective_amount_due - $repayment->amount_paid + $repayment->calculated_penalty;
-        });
-
-        // Get recent savings transactions
-        $recentTransactions = SavingsTransaction::where('member_id', $member->id)
-            ->where('sacco_id', $collector->sacco_id)
-            ->latest('transaction_date')
-            ->limit(5)
-            ->get()
-            ->map(function ($transaction) {
-                return [
-                    'date' => $transaction->transaction_date->format('d M Y'),
-                    'type' => $transaction->transaction_type,
-                    'amount' => $transaction->amount,
-                    'balance' => $transaction->balance_after,
-                ];
+        // Verify member is in collector's zones (strict zone control)
+        $member = User::where('id', $request->user_id)
+            ->where('sacco_id', $saccoId)
+            ->where('status', 'active')
+            ->whereHas('roles', function ($q) {
+                $q->where('name', 'member');
             });
 
-        return response()->json([
-            'success' => true,
-            'member' => [
-                'id' => $member->id,
-                'name' => $member->name,
-                'membership_number' => $member->membership_number,
-                'email' => $member->email,
-                'phone_number' => $member->phone_number,
-                'collection_zone' => $member->zone?->name ?? $member->collection_zone,
-                'savings_balance' => $currentBalance,
-                'pending_repayments_count' => $pendingRepayments,
-                'total_loan_balance' => $totalLoanBalance,
-                'recent_transactions' => $recentTransactions,
-            ]
-        ]);
-    }
-
-    /**
-     * Display collector's transactions.
-     */
-    public function transactionsIndex(Request $request)
-    {
-        $collector = auth()->user();
-
-        // Loan repayment collections
-        $loanTransactions = PaymentTransaction::where('recorded_by', $collector->id)
-            ->where('sacco_id', $collector->sacco_id)
-            ->where('payment_type', 'loan_repayment')
-            ->with(['loanRepayment.loanApplication.user', 'user'])
-            ->latest('created_at');
-
-        // Savings transactions
-        $savingsTransactions = SavingsTransaction::where('recorded_by', $collector->id)
-            ->where('sacco_id', $collector->sacco_id)
-            ->with('member')
-            ->latest('transaction_date');
-
-        // Apply filters
-        if ($request->filled('date_from')) {
-            $loanTransactions->whereDate('created_at', '>=', $request->date_from);
-            $savingsTransactions->whereDate('transaction_date', '>=', $request->date_from);
+        if (!empty($zoneIds)) {
+            $member->whereIn('zone_id', $zoneIds);
         }
 
-        if ($request->filled('date_to')) {
-            $loanTransactions->whereDate('created_at', '<=', $request->date_to);
-            $savingsTransactions->whereDate('transaction_date', '<=', $request->date_to);
+        $member = $member->first();
+
+        if (!$member) {
+            return redirect()->back()
+                ->with('error', 'Membre non trouvé dans vos zones assignées.')
+                ->withInput();
         }
 
-        if ($request->filled('type')) {
-            if ($request->type === 'loan') {
-                $savingsTransactions = $savingsTransactions->whereRaw('1=0'); // Empty result
-            } elseif ($request->type === 'savings') {
-                $loanTransactions = $loanTransactions->whereRaw('1=0'); // Empty result
+        // Check balance for withdrawals
+        if ($request->transaction_type === 'withdrawal') {
+            if ($member->total_savings < $request->amount) {
+                return redirect()->back()
+                    ->with('error', 'Solde insuffisant pour ce retrait.')
+                    ->withInput();
             }
         }
 
-        $loanTransactions = $loanTransactions->paginate(15, ['*'], 'loan_page');
-        $savingsTransactions = $savingsTransactions->paginate(15, ['*'], 'savings_page');
+        try {
+            DB::beginTransaction();
 
-        // Summary stats
+            $transactionNumber = 'SAV-' . date('Y') . '-' . str_pad(SavingsTransaction::max('id') + 1, 6, '0', STR_PAD_LEFT);
+
+            $transaction = SavingsTransaction::create([
+                'transaction_number' => $transactionNumber,
+                'user_id' => $member->id,
+                'sacco_id' => $saccoId,
+                'transaction_type' => $request->transaction_type,
+                'amount' => $request->amount,
+                'payment_method' => $request->payment_method,
+                'reference_number' => $request->reference_number,
+                'transaction_date' => now(),
+                'recorded_by' => $collector->id,
+                'notes' => $request->notes,
+                'status' => 'completed'
+            ]);
+
+            // Update member savings balance
+            if ($request->transaction_type === 'deposit') {
+                $member->total_savings += $request->amount;
+            } else {
+                $member->total_savings -= $request->amount;
+            }
+            $member->save();
+
+            DB::commit();
+
+            return redirect()->route('collector.savings.create')
+                ->with('success', 'Transaction d\'épargne enregistrée avec succès. Référence : ' . $transactionNumber);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->back()
+                ->with('error', 'Erreur lors de l\'enregistrement : ' . $e->getMessage())
+                ->withInput();
+        }
+    }
+
+    /**
+     * Display transaction history for the collector.
+     */
+    public function transactions(Request $request)
+    {
+        $collector = auth()->user();
+        $saccoId = $collector->sacco_id;
+        $sacco = $collector->sacco;
+        $zoneIds = $this->getCollectorZoneIds();
+
+        // Build base query for PaymentTransactions (loan repayments)
+        $loanQuery = PaymentTransaction::where('recorded_by', $collector->id)
+            ->where('sacco_id', $saccoId)
+            ->where('payment_type', 'loan_repayment')
+            ->with('user.zone', 'loanRepayment.loanApplication')
+            ->orderByDesc('created_at');
+
+        // Build base query for SavingsTransactions
+        $savingsQuery = SavingsTransaction::where('recorded_by', $collector->id)
+            ->where('sacco_id', $saccoId)
+            ->with('member.zone')
+            ->orderByDesc('transaction_date');
+
+        // Apply date filters
+        if ($request->filled('date_from')) {
+            $loanQuery->whereDate('created_at', '>=', $request->date_from);
+            $savingsQuery->whereDate('transaction_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $loanQuery->whereDate('created_at', '<=', $request->date_to);
+            $savingsQuery->whereDate('transaction_date', '<=', $request->date_to);
+        }
+
+        // Apply type filter
+        $typeFilter = $request->get('type', 'all');
+        if ($typeFilter === 'loan') {
+            $savingsQuery = $savingsQuery->whereRaw('1=0'); // Empty result
+        } elseif ($typeFilter === 'savings') {
+            $loanQuery = $loanQuery->whereRaw('1=0'); // Empty result
+        }
+
+        // Paginate results
+        $loanTransactions = $loanQuery->paginate(15, ['*'], 'loan_page')->withQueryString();
+        $savingsTransactions = $savingsQuery->paginate(15, ['*'], 'savings_page')->withQueryString();
+
+        // Calculate totals for summary cards
         $totalCollected = PaymentTransaction::where('recorded_by', $collector->id)
-            ->where('sacco_id', $collector->sacco_id)
+            ->where('sacco_id', $saccoId)
             ->where('payment_type', 'loan_repayment')
             ->where('status', 'completed')
             ->sum('amount');
 
         $totalDeposits = SavingsTransaction::where('recorded_by', $collector->id)
-            ->where('sacco_id', $collector->sacco_id)
+            ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'deposit')
             ->where('status', 'completed')
             ->sum('amount');
 
         $totalWithdrawals = SavingsTransaction::where('recorded_by', $collector->id)
-            ->where('sacco_id', $collector->sacco_id)
+            ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'withdrawal')
             ->where('status', 'completed')
             ->sum('amount');
 
         return view('collector.transactions.index', compact(
+            'collector',
+            'sacco',
             'loanTransactions',
             'savingsTransactions',
             'totalCollected',
@@ -547,20 +550,117 @@ class CollectorController extends Controller
     }
 
     /**
-     * Print receipt for a payment transaction
+     * Alias for transactions index route compatibility.
+     * The route 'collector.transactions.index' calls this method.
      */
-    public function printReceipt(PaymentTransaction $transaction)
+    public function transactionsIndex(Request $request)
+    {
+        return $this->transactions($request);
+    }
+
+    /**
+     * Show payment receipt.
+     */
+    public function receipt(PaymentTransaction $transaction)
     {
         $collector = auth()->user();
+        $saccoId = $collector->sacco_id;
 
-        // Verify this transaction belongs to the collector
-        if ($transaction->recorded_by !== $collector->id) {
+        // Verify transaction belongs to this collector and SACCO
+        if ($transaction->recorded_by !== $collector->id || $transaction->sacco_id !== $saccoId) {
             abort(403, 'Accès non autorisé à ce reçu.');
         }
 
-        $transaction->load(['user', 'loanRepayment.loanApplication', 'recorder']);
-        $sacco = $collector->sacco;
+        $transaction->load('user.zone', 'loanRepayment.loanApplication');
 
-        return view('collector.payments.receipt', compact('transaction', 'sacco'));
+        return view('collector.receipt', compact('collector', 'sacco', 'transaction'));
+    }
+
+    /**
+     * Get member details for AJAX request.
+     */
+    public function getMemberDetails(Request $request)
+    {
+        $collector = auth()->user();
+        $saccoId = $collector->sacco_id;
+        $zoneIds = $this->getCollectorZoneIds();
+
+        $memberId = $request->get('member_id');
+
+        $member = User::where('id', $memberId)
+            ->where('sacco_id', $saccoId)
+            ->where('status', 'active')
+            ->whereHas('roles', function ($q) {
+                $q->where('name', 'member');
+            });
+
+        // Apply zone filter (strict zone control)
+        if (!empty($zoneIds)) {
+            $member->whereIn('zone_id', $zoneIds);
+        }
+
+        $member = $member->first();
+
+        if (!$member) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Membre non trouvé dans vos zones assignées.'
+            ], 404);
+        }
+
+        // Get member's active loans with pending repayments
+        $loans = LoanApplication::where('user_id', $member->id)
+            ->where('sacco_id', $saccoId)
+            ->where('status', 'disbursed')
+            ->with(['repayments' => function ($q) {
+                $q->whereIn('status', ['pending', 'partial'])
+                  ->orderBy('due_date');
+            }])
+            ->get();
+
+        // Sync penalties for all loans (automate late penalty calculation)
+        foreach ($loans as $loan) {
+            LoanPenaltyService::syncPenaltiesForLoan($loan);
+        }
+
+        // Reload loans with updated penalties
+        $loans = LoanApplication::where('user_id', $member->id)
+            ->where('sacco_id', $saccoId)
+            ->where('status', 'disbursed')
+            ->with(['repayments' => function ($q) {
+                $q->whereIn('status', ['pending', 'partial'])
+                  ->orderBy('due_date');
+            }])
+            ->get();
+
+        // Calculate totals for each loan
+        foreach ($loans as $loan) {
+            $loan->total_balance = $loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid');
+            $loan->total_penalty = $loan->repayments->sum('penalty_amount');
+            $loan->total_due_with_penalty = $loan->total_balance + $loan->total_penalty;
+            $loan->has_overdue = $loan->repayments->where('due_date', '<', Carbon::today())
+                ->where('status', '!=', 'paid')->count() > 0;
+        }
+
+        return response()->json([
+            'success' => true,
+            'member' => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'membership_number' => $member->membership_number,
+                'phone_number' => $member->phone_number,
+                'zone' => $member->zone?->name ?? 'N/A',
+                'total_savings' => $member->total_savings,
+            ],
+            'loans' => $loans
+        ]);
+    }
+
+    /**
+     * Get collector's assigned zone IDs.
+     */
+    private function getCollectorZoneIds()
+    {
+        return auth()->user()->zones()->pluck('zones.id');
     }
 }

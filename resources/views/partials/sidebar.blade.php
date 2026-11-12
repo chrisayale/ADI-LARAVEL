@@ -142,6 +142,9 @@
                        href="{{ route('admin.loans.index') }}">
                         <i class="fas fa-hand-holding-usd me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('all_loans') }}</span>
+                        @if($countDemandes > 0)
+                            <span class="sidebar-badge bg-primary">{{ $countDemandes }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -150,6 +153,9 @@
                        href="{{ route('admin.loans.applications') }}">
                         <i class="fas fa-file-alt me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('applications') }}</span>
+                        @if($countPending + $countUnderReview > 0)
+                            <span class="sidebar-badge bg-info">{{ $countPending + $countUnderReview }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -158,13 +164,8 @@
                        href="{{ route('admin.loans.pending') }}">
                         <i class="fas fa-clock me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('pending') }}</span>
-                        @php
-                            $pendingLoans = \App\Models\LoanApplication::where('status', 'pending')
-                                ->where('sacco_id', auth()->user()->sacco_id ?? 1)
-                                ->count();
-                        @endphp
-                        @if($pendingLoans > 0)
-                            <span class="sidebar-badge">{{ $pendingLoans }}</span>
+                        @if($countPending > 0)
+                            <span class="sidebar-badge bg-warning">{{ $countPending }}</span>
                         @endif
                     </a>
                 </li>
@@ -174,6 +175,9 @@
                        href="{{ route('admin.loans.under-verification') }}">
                         <i class="fas fa-search me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('under_verification') }}</span>
+                        @if($countUnderReview > 0)
+                            <span class="sidebar-badge bg-info">{{ $countUnderReview }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -182,6 +186,9 @@
                        href="{{ route('admin.loans.verified') }}">
                         <i class="fas fa-check-circle me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('verified') }}</span>
+                        @if($countVerified > 0)
+                            <span class="sidebar-badge bg-success bg-opacity-25 text-success">{{ $countVerified }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -190,6 +197,9 @@
                        href="{{ route('admin.loans.approved') }}">
                         <i class="fas fa-thumbs-up me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('approved') }}</span>
+                        @if($countApproved > 0)
+                            <span class="sidebar-badge bg-success">{{ $countApproved }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -198,6 +208,9 @@
                        href="{{ route('admin.loans.disbursed') }}">
                         <i class="fas fa-money-bill-wave me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('disbursed') }}</span>
+                        @if($countDisbursed > 0)
+                            <span class="sidebar-badge bg-primary">{{ $countDisbursed }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -206,6 +219,9 @@
                        href="{{ route('admin.loans.completed') }}">
                         <i class="fas fa-check-double me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('completed') }}</span>
+                        @if($countCompleted > 0)
+                            <span class="sidebar-badge bg-secondary">{{ $countCompleted }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -214,6 +230,9 @@
                        href="{{ route('admin.loans.defaulters') }}">
                         <i class="fas fa-exclamation-triangle me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('defaulters') }}</span>
+                        @if($countDefault > 0)
+                            <span class="sidebar-badge bg-danger">{{ $countDefault }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -380,7 +399,7 @@
                             @endphp
                         @endif
                         @if($assignedLoans > 0)
-                            <span class="sidebar-badge">{{ $assignedLoans }}</span>
+                            <span class="sidebar-badge bg-primary">{{ $assignedLoans }}</span>
                         @endif
                     </a>
                 </li>
@@ -396,7 +415,7 @@
                         <span style="font-size: 13px;">{{ __('pending') }}</span>
                         @php $pendingVerifications = \App\Models\LoanApplication::where('treasurer_id', auth()->id())->where('status', 'under_verification')->count(); @endphp
                         @if($pendingVerifications > 0)
-                            <span class="sidebar-badge">{{ $pendingVerifications }}</span>
+                            <span class="sidebar-badge bg-warning">{{ $pendingVerifications }}</span>
                         @endif
                     </a>
                 </li>
@@ -406,6 +425,9 @@
                        href="{{ route('treasurer.verifications.verified') }}">
                         <i class="fas fa-check me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('verified') }}</span>
+                        @if($countVerified > 0)
+                            <span class="sidebar-badge bg-success bg-opacity-25 text-success">{{ $countVerified }}</span>
+                        @endif
                     </a>
                 </li>
 
@@ -698,6 +720,42 @@
         font-weight: 600;
         background-color: #ffc107;
         color: #000;
+    }
+
+    /* Sidebar Badge Color Variants */
+    .sidebar-badge.bg-primary {
+        background-color: #0d6efd !important;
+        color: #fff !important;
+    }
+
+    .sidebar-badge.bg-success {
+        background-color: #198754 !important;
+        color: #fff !important;
+    }
+
+    .sidebar-badge.bg-danger {
+        background-color: #dc3545 !important;
+        color: #fff !important;
+    }
+
+    .sidebar-badge.bg-warning {
+        background-color: #ffc107 !important;
+        color: #000 !important;
+    }
+
+    .sidebar-badge.bg-info {
+        background-color: #0dcaf0 !important;
+        color: #000 !important;
+    }
+
+    .sidebar-badge.bg-secondary {
+        background-color: #6c757d !important;
+        color: #fff !important;
+    }
+
+    .sidebar-badge.bg-success.bg-opacity-25.text-success {
+        background-color: rgba(25, 135, 84, 0.25) !important;
+        color: #198754 !important;
     }
 
     /* Sidebar Footer */
