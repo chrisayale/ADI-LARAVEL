@@ -233,7 +233,13 @@
                                 <div class="col-md-6">
                                     <div class="info-card">
                                         <div class="info-label">{{ __('email') }}</div>
-                                        <div class="info-value">{{ $member->email ?? '<span class="text-muted">' . __('not_provided') . '</span>' }}</div>
+                                        <div class="info-value">
+                                            @if($member->email)
+                                                {{ $member->email }}
+                                            @else
+                                                <span class="text-muted">{{ __('not_provided') }}</span>
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -245,7 +251,13 @@
                                 <div class="col-md-6">
                                     <div class="info-card">
                                         <div class="info-label">{{ __('address') }}</div>
-                                        <div class="info-value">{{ $member->address ?? '<span class="text-muted">' . __('not_provided') . '</span>' }}</div>
+                                        <div class="info-value">
+                                            @if($member->address)
+                                                {{ $member->address }}
+                                            @else
+                                                <span class="text-muted">{{ __('not_provided') }}</span>
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -266,7 +278,17 @@
                                         <div class="info-label">{{ __('gender') }}</div>
                                         <div class="info-value">
                                             @if($member->gender)
-                                                {{ __($member->gender) }}
+                                                @php
+                                                    $genderMap = [
+                                                        'M' => 'Masculin',
+                                                        'F' => 'Féminin',
+                                                        'male' => 'Masculin',
+                                                        'female' => 'Féminin',
+                                                        'other' => 'Autre',
+                                                    ];
+                                                    $genderLabel = $genderMap[$member->gender] ?? $member->gender;
+                                                @endphp
+                                                {{ $genderLabel }}
                                             @else
                                                 <span class="text-muted">{{ __('not_provided') }}</span>
                                             @endif
@@ -289,7 +311,11 @@
                                     <div class="info-card">
                                         <div class="info-label">{{ __('document_number') }}</div>
                                         <div class="info-value font-monospace">
-                                            {{ $member->id_document_number ?? '<span class="text-muted">' . __('not_provided') . '</span>' }}
+                                            @if($member->id_document_number)
+                                                {{ $member->id_document_number }}
+                                            @else
+                                                <span class="text-muted">{{ __('not_provided') }}</span>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
