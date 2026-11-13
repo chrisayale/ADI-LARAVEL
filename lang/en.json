@@ -294,6 +294,16 @@
     "david_kato": "David Kato",
     "days": "days",
     "days_overdue": "Days Overdue",
+    "on_time": "On Time",
+    "collection_summary": "Collection Summary",
+    "total_installments": "Total Installments",
+    "total_penalties": "Total Penalties",
+    "total_paid": "Total Paid",
+    "total_due": "Total Due",
+    "total_outstanding": "Total Outstanding",
+    "total_overdue_days": "Total Overdue Days",
+    "avg_overdue_days": "Avg Overdue Days",
+    "progress": "Progress",
     "deactivate": "Deactivate",
     "dedicated_professionals": "Dedicated professionals guiding our investment club to success",
     "default_password_account": "A user account with default password: <code>avec1234<\/code>",
@@ -1422,5 +1432,9 @@
     "completed": "Completed",
     "pending": "Pending",
     "suspended": "Suspended",
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "member_portfolio": "Member Portfolio",
+    "members_with_active_loans": "members with active loans",
+    "days_overdue": "days overdue",
+    "collect_from_member": "Collect from member"
 }

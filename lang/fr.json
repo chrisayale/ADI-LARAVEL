@@ -294,6 +294,17 @@
     "david_kato": "David Kato",
     "days": "jours",
     "days_overdue": "Jours de retard",
+    "days": "jours",
+    "on_time": "À l'heure",
+    "collection_summary": "Résumé de l'encaissement",
+    "total_installments": "Total échéances",
+    "total_penalties": "Total pénalités",
+    "total_paid": "Total payé",
+    "total_due": "Total dû",
+    "total_outstanding": "Total en suspens",
+    "total_overdue_days": "Total jours de retard",
+    "avg_overdue_days": "Jours de retard moyens",
+    "progress": "Progression",
     "deactivate": "Désactiver",
     "dedicated_professionals": "Des professionnels dédiés guidant notre club d'investissement vers le succès",
     "default_password_account": "Un compte utilisateur avec le mot de par défaut : <code>avec1234<\/code>",
@@ -1422,5 +1433,9 @@
     "completed": "Terminé",
     "pending": "En attente",
     "suspended": "Suspendu",
-    "inactive": "Inactif"
+    "inactive": "Inactif",
+    "member_portfolio": "Portefeuille des membres",
+    "members_with_active_loans": "membres avec prêts en cours",
+    "days_overdue": "jours de retard",
+    "collect_from_member": "Encaisser auprès du membre"
 }

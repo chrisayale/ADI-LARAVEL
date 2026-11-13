@@ -195,6 +195,119 @@ class CollectorController extends Controller
                 ->get();
         }
 
+        // ============================================
+        // ENRICHED INSTALLMENT DATA FOR COLLECTION TABLE
+        // Calculate global summary and enrich pending repayments
+        // ============================================
+        $globalSummary = [
+            'total_penalties' => 0,
+            'total_paid' => 0,
+            'total_overdue_days' => 0,
+            'total_due' => 0,
+            'total_balance' => 0,
+            'installments_count' => 0,
+            'overdue_count' => 0,
+            'partial_count' => 0,
+            'paid_count' => 0,
+        ];
+
+        // Enrich member loans with detailed installment info
+        foreach ($membersWithLoans as $member) {
+            if (!isset($member->activeLoans)) continue;
+
+            foreach ($member->activeLoans as &$activeLoan) {
+                $loan = $activeLoan['loan'];
+                $loan->load('repayments');
+
+                // Sync penalties for accurate calculations
+                \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
+                $loan->refresh();
+                $loan->load('repayments');
+
+                foreach ($loan->repayments as $repayment) {
+                    if (!in_array($repayment->status, ['pending', 'partial', 'paid'])) continue;
+
+                    $effectiveDue = $repayment->effective_amount_due;
+                    $currentPenalty = $repayment->calculated_penalty;
+                    $totalDue = $effectiveDue + $currentPenalty;
+                    $totalPaid = $repayment->total_paid;
+                    $balance = max(0, $totalDue - $totalPaid);
+                    $isOverdue = $repayment->due_date < Carbon::today() && $repayment->status != 'paid';
+                    $daysOverdue = $isOverdue ? Carbon::parse($repayment->due_date)->diffInDays(Carbon::today()) : 0;
+
+                    // Calculate overdue days for global summary
+                    if ($isOverdue) {
+                        $globalSummary['total_overdue_days'] += $daysOverdue;
+                        $globalSummary['overdue_count']++;
+                    }
+
+                    // Detect partial payment
+                    $isPartial = $repayment->status === 'partial' || ($totalPaid > 0 && $totalPaid < $totalDue);
+                    if ($isPartial) {
+                        $globalSummary['partial_count']++;
+                    }
+
+                    if ($repayment->status === 'paid') {
+                        $globalSummary['paid_count']++;
+                    }
+
+                    $globalSummary['total_penalties'] += $currentPenalty;
+                    $globalSummary['total_paid'] += $totalPaid;
+                    $globalSummary['total_due'] += $totalDue;
+                    $globalSummary['total_balance'] += $balance;
+                    $globalSummary['installments_count']++;
+
+                    // Store enriched data on repayment object
+                    $repayment->days_overdue = $daysOverdue;
+                    $repayment->is_overdue_flag = $isOverdue;
+                    $repayment->is_partial_flag = $isPartial;
+                    $repayment->effective_due = $effectiveDue;
+                    $repayment->current_penalty = $currentPenalty;
+                    $repayment->total_due_with_penalty = $totalDue;
+                    $repayment->total_paid_amount = $totalPaid;
+                    $repayment->balance_with_penalty = $balance;
+
+                    // Dynamic status badge
+                    if ($repayment->status === 'paid') {
+                        $repayment->badge_class = 'bg-success';
+                        $repayment->badge_label = __('paid');
+                        $repayment->badge_icon = 'fas fa-check-circle';
+                    } elseif ($isPartial) {
+                        $repayment->badge_class = 'bg-warning text-dark';
+                        $repayment->badge_label = __('partial');
+                        $repayment->badge_icon = 'fas fa-half';
+                    } elseif ($isOverdue) {
+                        $repayment->badge_class = 'bg-danger';
+                        $repayment->badge_label = __('overdue');
+                        $repayment->badge_icon = 'fas fa-exclamation-triangle';
+                    } else {
+                        $repayment->badge_class = 'bg-secondary';
+                        $repayment->badge_label = __('pending');
+                        $repayment->badge_icon = 'fas fa-clock';
+                    }
+
+                    // Progress percentage for this installment
+                    $repayment->progress_percentage = $totalDue > 0 ? min(100, round(($totalPaid / $totalDue) * 100, 1)) : 0;
+
+                    // Progress bar color
+                    if ($repayment->progress_percentage >= 100) {
+                        $repayment->progress_class = 'bg-success';
+                    } elseif ($isOverdue) {
+                        $repayment->progress_class = 'bg-danger';
+                    } elseif ($isPartial) {
+                        $repayment->progress_class = 'bg-warning';
+                    } else {
+                        $repayment->progress_class = 'bg-primary';
+                    }
+                }
+            }
+        }
+
+        // Calculate average overdue days
+        $globalSummary['avg_overdue_days'] = $globalSummary['overdue_count'] > 0
+            ? round($globalSummary['total_overdue_days'] / $globalSummary['overdue_count'], 1)
+            : 0;
+
         // Get all zones for the filter dropdown
         $zones = \App\Models\Zone::where('sacco_id', $saccoId)->get();
 
@@ -210,7 +323,8 @@ class CollectorController extends Controller
             'todayCollections',
             'monthlyCollections',
             'member',
-            'loans'
+            'loans',
+            'globalSummary'
         ));
     }
 
@@ -262,17 +376,80 @@ class CollectorController extends Controller
             ->where('sacco_id', $saccoId)
             ->where('status', 'disbursed')
             ->with(['repayments' => function ($q) {
-                $q->whereIn('status', ['pending', 'partial'])
+                $q->whereIn('status', ['pending', 'partial', 'paid'])
                   ->orderBy('due_date');
             }])
             ->get();
 
-        // Calculate totals for each loan
+        // Calculate totals for each loan and enrich repayments
         foreach ($loans as $loan) {
-            $loan->total_balance = $loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid');
-            $loan->total_penalty = $loan->repayments->sum('penalty_amount');
-            $loan->has_overdue = $loan->repayments->where('due_date', '<', Carbon::today())
-                ->where('status', '!=', 'paid')->count() > 0;
+            \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
+            $loan->refresh();
+            $loan->load('repayments');
+
+            $loan->total_balance = 0;
+            $loan->total_penalty = 0;
+            $loan->has_overdue = false;
+
+            foreach ($loan->repayments as $repayment) {
+                if (!in_array($repayment->status, ['pending', 'partial', 'paid'])) continue;
+
+                $effectiveDue = $repayment->effective_amount_due;
+                $currentPenalty = $repayment->calculated_penalty;
+                $totalDue = $effectiveDue + $currentPenalty;
+                $totalPaid = $repayment->total_paid;
+                $balance = max(0, $totalDue - $totalPaid);
+                $isOverdue = $repayment->due_date < Carbon::today() && $repayment->status != 'paid';
+                $daysOverdue = $isOverdue ? Carbon::parse($repayment->due_date)->diffInDays(Carbon::today()) : 0;
+                $isPartial = $repayment->status === 'partial' || ($totalPaid > 0 && $totalPaid < $totalDue);
+
+                $loan->total_balance += $balance;
+                $loan->total_penalty += $currentPenalty;
+                if ($isOverdue) {
+                    $loan->has_overdue = true;
+                }
+
+                // Enrich repayment object
+                $repayment->days_overdue = $daysOverdue;
+                $repayment->is_overdue_flag = $isOverdue;
+                $repayment->is_partial_flag = $isPartial;
+                $repayment->effective_due = $effectiveDue;
+                $repayment->current_penalty = $currentPenalty;
+                $repayment->total_due_with_penalty = $totalDue;
+                $repayment->total_paid_amount = $totalPaid;
+                $repayment->balance_with_penalty = $balance;
+                $repayment->progress_percentage = $totalDue > 0 ? min(100, round(($totalPaid / $totalDue) * 100, 1)) : 0;
+
+                // Dynamic status badge
+                if ($repayment->status === 'paid') {
+                    $repayment->badge_class = 'bg-success';
+                    $repayment->badge_label = __('paid');
+                    $repayment->badge_icon = 'fas fa-check-circle';
+                } elseif ($isPartial) {
+                    $repayment->badge_class = 'bg-warning text-dark';
+                    $repayment->badge_label = __('partial');
+                    $repayment->badge_icon = 'fas fa-half';
+                } elseif ($isOverdue) {
+                    $repayment->badge_class = 'bg-danger';
+                    $repayment->badge_label = __('overdue');
+                    $repayment->badge_icon = 'fas fa-exclamation-triangle';
+                } else {
+                    $repayment->badge_class = 'bg-secondary';
+                    $repayment->badge_label = __('pending');
+                    $repayment->badge_icon = 'fas fa-clock';
+                }
+
+                // Progress bar color
+                if ($repayment->progress_percentage >= 100) {
+                    $repayment->progress_class = 'bg-success';
+                } elseif ($isOverdue) {
+                    $repayment->progress_class = 'bg-danger';
+                } elseif ($isPartial) {
+                    $repayment->progress_class = 'bg-warning';
+                } else {
+                    $repayment->progress_class = 'bg-primary';
+                }
+            }
         }
 
         return response()->json([
@@ -726,7 +903,7 @@ class CollectorController extends Controller
             ->where('sacco_id', $saccoId)
             ->where('status', 'disbursed')
             ->with(['repayments' => function ($q) {
-                $q->whereIn('status', ['pending', 'partial'])
+                $q->whereIn('status', ['pending', 'partial', 'paid'])
                   ->orderBy('due_date');
             }])
             ->get();
@@ -741,18 +918,78 @@ class CollectorController extends Controller
             ->where('sacco_id', $saccoId)
             ->where('status', 'disbursed')
             ->with(['repayments' => function ($q) {
-                $q->whereIn('status', ['pending', 'partial'])
+                $q->whereIn('status', ['pending', 'partial', 'paid'])
                   ->orderBy('due_date');
             }])
             ->get();
 
-        // Calculate totals for each loan
+        // Calculate totals for each loan and enrich repayments
         foreach ($loans as $loan) {
-            $loan->total_balance = $loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid');
-            $loan->total_penalty = $loan->repayments->sum('penalty_amount');
-            $loan->total_due_with_penalty = $loan->total_balance + $loan->total_penalty;
-            $loan->has_overdue = $loan->repayments->where('due_date', '<', Carbon::today())
-                ->where('status', '!=', 'paid')->count() > 0;
+            $loan->total_balance = 0;
+            $loan->total_penalty = 0;
+            $loan->total_due_with_penalty = 0;
+            $loan->has_overdue = false;
+
+            foreach ($loan->repayments as $repayment) {
+                if (!in_array($repayment->status, ['pending', 'partial', 'paid'])) continue;
+
+                $effectiveDue = $repayment->effective_amount_due;
+                $currentPenalty = $repayment->calculated_penalty;
+                $totalDue = $effectiveDue + $currentPenalty;
+                $totalPaid = $repayment->total_paid;
+                $balance = max(0, $totalDue - $totalPaid);
+                $isOverdue = $repayment->due_date < Carbon::today() && $repayment->status != 'paid';
+                $daysOverdue = $isOverdue ? Carbon::parse($repayment->due_date)->diffInDays(Carbon::today()) : 0;
+                $isPartial = $repayment->status === 'partial' || ($totalPaid > 0 && $totalPaid < $totalDue);
+
+                $loan->total_balance += $balance;
+                $loan->total_penalty += $currentPenalty;
+                $loan->total_due_with_penalty += $totalDue;
+                if ($isOverdue) {
+                    $loan->has_overdue = true;
+                }
+
+                // Enrich repayment object
+                $repayment->days_overdue = $daysOverdue;
+                $repayment->is_overdue_flag = $isOverdue;
+                $repayment->is_partial_flag = $isPartial;
+                $repayment->effective_due = $effectiveDue;
+                $repayment->current_penalty = $currentPenalty;
+                $repayment->total_due_with_penalty = $totalDue;
+                $repayment->total_paid_amount = $totalPaid;
+                $repayment->balance_with_penalty = $balance;
+                $repayment->progress_percentage = $totalDue > 0 ? min(100, round(($totalPaid / $totalDue) * 100, 1)) : 0;
+
+                // Dynamic status badge
+                if ($repayment->status === 'paid') {
+                    $repayment->badge_class = 'bg-success';
+                    $repayment->badge_label = __('paid');
+                    $repayment->badge_icon = 'fas fa-check-circle';
+                } elseif ($isPartial) {
+                    $repayment->badge_class = 'bg-warning text-dark';
+                    $repayment->badge_label = __('partial');
+                    $repayment->badge_icon = 'fas fa-half';
+                } elseif ($isOverdue) {
+                    $repayment->badge_class = 'bg-danger';
+                    $repayment->badge_label = __('overdue');
+                    $repayment->badge_icon = 'fas fa-exclamation-triangle';
+                } else {
+                    $repayment->badge_class = 'bg-secondary';
+                    $repayment->badge_label = __('pending');
+                    $repayment->badge_icon = 'fas fa-clock';
+                }
+
+                // Progress bar color
+                if ($repayment->progress_percentage >= 100) {
+                    $repayment->progress_class = 'bg-success';
+                } elseif ($isOverdue) {
+                    $repayment->progress_class = 'bg-danger';
+                } elseif ($isPartial) {
+                    $repayment->progress_class = 'bg-warning';
+                } else {
+                    $repayment->progress_class = 'bg-primary';
+                }
+            }
         }
 
         return response()->json([

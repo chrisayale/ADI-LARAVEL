@@ -27,6 +27,92 @@
         pointer-events: none;
         z-index: 10;
     }
+
+    /* Progress bar styles */
+    .progress-sm {
+        border-radius: 4px;
+        background-color: #e2e8f0;
+        overflow: hidden;
+        height: 8px;
+    }
+
+    .progress-sm .progress-bar {
+        border-radius: 4px;
+        transition: width 0.6s ease;
+    }
+
+    /* Status badges */
+    .status-badge-dynamic {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: capitalize;
+    }
+
+    .status-badge-dynamic.paid { background: #dcfce7; color: #166534; }
+    .status-badge-dynamic.partial { background: #fef3c7; color: #9a3412; }
+    .status-badge-dynamic.overdue { background: #fee2e2; color: #991b1b; animation: pulse-alert 1.5s infinite; }
+    .status-badge-dynamic.pending { background: #f1f5f9; color: #475569; }
+
+    @keyframes pulse-alert {
+        0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); }
+        50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    /* Summary cards enhancement */
+    .summary-card {
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .summary-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+    .summary-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+    }
+
+    /* Overdue days badge */
+    .overdue-days-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 16px;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+    .overdue-days-badge.high { background: #fee2e2; color: #991b1b; }
+    .overdue-days-badge.medium { background: #fef3c7; color: #9a3412; }
+    .overdue-days-badge.low { background: #fef3c7; color: #9a3412; }
+    .overdue-days-badge.none { background: #dcfce7; color: #166534; }
+
+    /* Table enhancements */
+    .table-installments th, .table-installments td {
+        vertical-align: middle;
+    }
+    .amount-cell {
+        font-weight: 600;
+        color: #1e293b;
+        white-space: nowrap;
+    }
+    .amount-cell.overdue { color: #dc2626; }
+    .amount-cell.paid { color: #166534; }
+    .amount-cell.penalty { color: #dc2626; }
+
+    .progress-cell { min-width: 120px; }
 </style>
 @endsection
 
@@ -53,7 +139,7 @@
                 <div class="card-body">
                     <!-- Summary Cards -->
                     <div class="row mb-4">
-                        <div class="col-xl-4 col-md-6 mb-3">
+                        <div class="col-xl-3 col-md-6 mb-3">
                             <div class="card border-left-primary shadow h-100 py-2">
                                 <div class="card-body">
                                     <div class="row no-gutters align-items-center">
@@ -73,7 +159,7 @@
                             </div>
                         </div>
 
-                        <div class="col-xl-4 col-md-6 mb-3">
+                        <div class="col-xl-3 col-md-6 mb-3">
                             <div class="card border-left-success shadow h-100 py-2">
                                 <div class="card-body">
                                     <div class="row no-gutters align-items-center">
@@ -93,7 +179,7 @@
                             </div>
                         </div>
 
-                        <div class="col-xl-4 col-md-6 mb-3">
+                        <div class="col-xl-3 col-md-6 mb-3">
                             <div class="card border-left-warning shadow h-100 py-2">
                                 <div class="card-body">
                                     <div class="row no-gutters align-items-center">
@@ -112,7 +198,126 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div class="col-xl-3 col-md-6 mb-3">
+                            <div class="card border-left-info shadow h-100 py-2">
+                                <div class="card-body">
+                                    <div class="row no-gutters align-items-center">
+                                        <div class="col mr-2">
+                                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                                {{ __('total_overdue_amount') }}
+                                            </div>
+                                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                                {{ isset($globalSummary) ? number_format($globalSummary['total_balance'] ?? 0, 2) : '0.00' }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                            </div>
+                                        </div>
+                                        <div class="col-auto">
+                                            <i class="fas fa-exclamation-triangle fa-2x text-gray-300"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+
+                    <!-- Global Summary Cards (when member selected) -->
+                    @if(isset($member) && isset($globalSummary) && $globalSummary['installments_count'] > 0)
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="card shadow-sm border-0 mb-3">
+                                <div class="card-header bg-light border-bottom">
+                                    <h6 class="m-0 font-weight-bold text-primary">
+                                        <i class="fas fa-chart-bar me-2"></i> {{ __('collection_summary') }}
+                                    </h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                            <div class="summary-card bg-light p-3 text-center rounded">
+                                                <div class="summary-icon bg-primary bg-opacity-10 text-primary mx-auto mb-2">
+                                                    <i class="fas fa-list-ol"></i>
+                                                </div>
+                                                <div class="h4 mb-0 font-weight-bold text-gray-800">{{ $globalSummary['installments_count'] }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('total_installments') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                            <div class="summary-card bg-light p-3 text-center rounded">
+                                                <div class="summary-icon bg-success bg-opacity-10 text-success mx-auto mb-2">
+                                                    <i class="fas fa-check-circle"></i>
+                                                </div>
+                                                <div class="h4 mb-0 font-weight-bold text-success">{{ $globalSummary['paid_count'] }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('paid') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                            <div class="summary-card bg-light p-3 text-center rounded">
+                                                <div class="summary-icon bg-warning bg-opacity-10 text-warning mx-auto mb-2">
+                                                    <i class="fas fa-half"></i>
+                                                </div>
+                                                <div class="h4 mb-0 font-weight-bold text-warning">{{ $globalSummary['partial_count'] }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('partial') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                            <div class="summary-card bg-light p-3 text-center rounded">
+                                                <div class="summary-icon bg-danger bg-opacity-10 text-danger mx-auto mb-2">
+                                                    <i class="fas fa-exclamation-triangle"></i>
+                                                </div>
+                                                <div class="h4 mb-0 font-weight-bold text-danger">{{ $globalSummary['overdue_count'] }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('overdue') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                            <div class="summary-card bg-light p-3 text-center rounded">
+                                                <div class="summary-icon bg-danger bg-opacity-10 text-danger mx-auto mb-2">
+                                                    <i class="fas fa-clock"></i>
+                                                </div>
+                                                <div class="h4 mb-0 font-weight-bold text-danger">{{ $globalSummary['total_overdue_days'] }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('total_overdue_days') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                            <div class="summary-card bg-light p-3 text-center rounded">
+                                                <div class="summary-icon bg-secondary bg-opacity-10 text-secondary mx-auto mb-2">
+                                                    <i class="fas fa-calendar-alt"></i>
+                                                </div>
+                                                <div class="h4 mb-0 font-weight-bold text-secondary">{{ $globalSummary['avg_overdue_days'] }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('avg_overdue_days') }}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row mt-2">
+                                        <div class="col-xl-3 col-md-6 mb-2">
+                                            <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-danger">
+                                                <div class="h5 mb-0 font-weight-bold text-danger">{{ number_format($globalSummary['total_penalties'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('total_penalties') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-3 col-md-6 mb-2">
+                                            <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-success">
+                                                <div class="h5 mb-0 font-weight-bold text-success">{{ number_format($globalSummary['total_paid'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('total_paid') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-3 col-md-6 mb-2">
+                                            <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-primary">
+                                                <div class="h5 mb-0 font-weight-bold text-primary">{{ number_format($globalSummary['total_due'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('total_due') }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-xl-3 col-md-6 mb-2">
+                                            <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-warning">
+                                                <div class="h5 mb-0 font-weight-bold text-warning">{{ number_format($globalSummary['total_balance'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
+                                                <div class="text-xs text-muted text-uppercase">{{ __('total_outstanding') }}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @endif
 
                     <!-- Member Search -->
                     <div class="row mb-4">
@@ -141,6 +346,198 @@
                             </form>
                         </div>
                     </div>
+
+                    <!-- Member Portfolio Table (when no member searched) -->
+                    @if(!isset($member) && isset($membersWithLoans) && $membersWithLoans->isNotEmpty())
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header bg-light border-bottom d-flex justify-content-between align-items-center">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="fas fa-briefcase me-2"></i> {{ __('member_portfolio') }}
+                            </h6>
+                            <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2">
+                                {{ $membersWithLoans->count() }} {{ __('members_with_active_loans') }}
+                            </span>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0" id="memberPortfolioTable">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th width="50">#</th>
+                                            <th>{{ __('member') }}</th>
+                                            <th>{{ __('zone') }}</th>
+                                            <th class="text-end">{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-end">{{ __('total_balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-center" style="min-width: 150px;">{{ __('repayment_progress') }}</th>
+                                            <th>{{ __('status') }}</th>
+                                            <th class="text-end">{{ __('total_penalties') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th width="120">{{ __('actions') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($membersWithLoans as $index => $portfolioMember)
+                                            @php
+                                                // Calculate member portfolio data
+                                                $initials = collect(explode(' ', $portfolioMember->name))
+                                                    ->map(fn($w) => mb_substr($w, 0, 1))
+                                                    ->take(2)
+                                                    ->implode('');
+                                                $nameHash = crc32($portfolioMember->name);
+                                                $hue = $nameHash % 360;
+                                                $avatarBg = "hsl($hue, 65%, 45%)";
+
+                                                // Aggregate loan data
+                                                $totalAmountDue = 0;
+                                                $totalBalance = 0;
+                                                $totalPenalties = 0;
+                                                $totalInstallments = 0;
+                                                $paidInstallments = 0;
+                                                $hasOverdue = false;
+                                                $maxOverdueDays = 0;
+
+                                                foreach ($portfolioMember->activeLoans as $loanData) {
+                                                    $loan = $loanData['loan'];
+                                                    foreach ($loan->repayments as $repayment) {
+                                                        $effectiveDue = $repayment->effective_amount_due ?? $repayment->amount_due;
+                                                        $currentPenalty = $repayment->calculated_penalty ?? 0;
+                                                        $totalDue = $effectiveDue + $currentPenalty;
+                                                        $totalPaid = $repayment->total_paid ?? $repayment->amount_paid;
+                                                        $balance = max(0, $totalDue - $totalPaid);
+
+                                                        $totalAmountDue += $effectiveDue;
+                                                        $totalBalance += $balance;
+                                                        $totalPenalties += $currentPenalty;
+                                                        $totalInstallments++;
+
+                                                        if ($repayment->status === 'paid') {
+                                                            $paidInstallments++;
+                                                        }
+
+                                                        if ($repayment->due_date < now() && $repayment->status != 'paid') {
+                                                            $hasOverdue = true;
+                                                            $daysOverdue = \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now());
+                                                            if ($daysOverdue > $maxOverdueDays) {
+                                                                $maxOverdueDays = $daysOverdue;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                $progressPercentage = $totalInstallments > 0 ? round(($paidInstallments / $totalInstallments) * 100) : 0;
+
+                                                // Progress bar color
+                                                if ($progressPercentage >= 100) {
+                                                    $progressClass = 'bg-success';
+                                                } elseif ($hasOverdue) {
+                                                    $progressClass = 'bg-danger';
+                                                } elseif ($progressPercentage > 0) {
+                                                    $progressClass = 'bg-warning';
+                                                } else {
+                                                    $progressClass = 'bg-primary';
+                                                }
+
+                                                // Overdue days badge class
+                                                if ($maxOverdueDays > 30) {
+                                                    $overdueBadgeClass = 'high';
+                                                } elseif ($maxOverdueDays > 15) {
+                                                    $overdueBadgeClass = 'medium';
+                                                } elseif ($maxOverdueDays > 0) {
+                                                    $overdueBadgeClass = 'low';
+                                                } else {
+                                                    $overdueBadgeClass = 'none';
+                                                }
+
+                                                // Status badge
+                                                if ($progressPercentage >= 100) {
+                                                    $statusClass = 'status-badge-dynamic paid';
+                                                    $statusLabel = __('paid');
+                                                    $statusIcon = 'fas fa-check-circle';
+                                                } elseif ($hasOverdue) {
+                                                    $statusClass = 'status-badge-dynamic overdue';
+                                                    $statusLabel = __('overdue');
+                                                    $statusIcon = 'fas fa-exclamation-triangle';
+                                                } elseif ($progressPercentage > 0) {
+                                                    $statusClass = 'status-badge-dynamic partial';
+                                                    $statusLabel = __('partial');
+                                                    $statusIcon = 'fas fa-half';
+                                                } else {
+                                                    $statusClass = 'status-badge-dynamic pending';
+                                                    $statusLabel = __('pending');
+                                                    $statusIcon = 'fas fa-clock';
+                                                }
+                                            @endphp
+                                            <tr>
+                                                <td class="text-muted">{{ $index + 1 }}</td>
+                                                <td class="member-cell">
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="member-avatar me-3" style="background: {{ $avatarBg }};">
+                                                            {{ $initials }}
+                                                        </div>
+                                                        <div class="member-info">
+                                                            <span class="member-name">{{ $portfolioMember->name }}</span>
+                                                            <div class="member-meta">
+                                                                <span><i class="fas fa-id-card me-1"></i> {{ $portfolioMember->membership_number }}</span>
+                                                                <span><i class="fas fa-phone me-1"></i> {{ $portfolioMember->phone_number }}</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    @if($portfolioMember->zone)
+                                                        <span class="zone-badge-pill">
+                                                            <i class="fas fa-map-marker-alt"></i> {{ $portfolioMember->zone->name }}
+                                                        </span>
+                                                    @else
+                                                        <span class="zone-badge-pill" style="background: #fee2e2; color: #991b1b;">
+                                                            <i class="fas fa-map-marker-alt"></i> {{ __('no_zone') }}
+                                                        </span>
+                                                    @endif
+                                                </td>
+                                                <td class="text-end amount-cell font-weight-bold">{{ number_format($totalAmountDue, 2) }}</td>
+                                                <td class="text-end amount-cell font-weight-bold {{ $totalBalance > 0 ? 'text-danger' : 'text-success' }}">
+                                                    {{ number_format($totalBalance, 2) }}
+                                                </td>
+                                                <td class="text-center">
+                                                    <div class="d-flex flex-column align-items-center">
+                                                        <div class="progress progress-sm w-100" style="height: 8px; min-width: 120px;" title="{{ $progressPercentage }}% {{ __('repaid') }}">
+                                                            <div class="progress-bar {{ $progressClass }}"
+                                                                 role="progressbar"
+                                                                 style="width: {{ $progressPercentage }}%"
+                                                                 aria-valuenow="{{ $progressPercentage }}"
+                                                                 aria-valuemin="0"
+                                                                 aria-valuemax="100">
+                                                            </div>
+                                                        </div>
+                                                        <small class="text-muted text-center d-block mt-1">{{ $progressPercentage }}% {{ __('repaid') }}</small>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="{{ $statusClass }}">
+                                                        <i class="{{ $statusIcon }}"></i> {{ $statusLabel }}
+                                                    </span>
+                                                    @if($hasOverdue)
+                                                    <div class="mt-1">
+                                                        <span class="overdue-days-badge {{ $overdueBadgeClass }}">
+                                                            <i class="fas fa-clock"></i> {{ $maxOverdueDays }} {{ __('days_overdue') }}
+                                                        </span>
+                                                    </div>
+                                                    @endif
+                                                </td>
+                                                <td class="text-end amount-cell penalty font-weight-bold">{{ number_format($totalPenalties, 2) }}</td>
+                                                <td class="text-center">
+                                                    <a href="{{ route('collector.payments.collect') }}?search={{ $portfolioMember->membership_number }}"
+                                                       class="btn btn-sm btn-outline-success" title="{{ __('collect_from_member') }}">
+                                                        <i class="fas fa-hand-holding-usd me-1"></i> {{ __('collect') }}
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    @endif
 
                     @if(isset($member))
                         <!-- Member Info -->
@@ -201,7 +598,7 @@
                                         </div>
                                     </div>
                                     <div class="card-body">
-                                        <table class="table table-sm">
+                                        <table class="table table-sm table-installments">
                                             <thead>
                                                 <tr>
                                                     <th width="50">
@@ -211,62 +608,127 @@
                                                     </th>
                                                     <th>{{ __('installment') }}</th>
                                                     <th>{{ __('due_date') }}</th>
+                                                    <th>{{ __('overdue_days') }}</th>
                                                     <th>{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                                     <th>{{ __('amount_paid') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                                     <th>{{ __('penalty') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                                     <th>{{ __('total_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                                     <th>{{ __('balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th class="progress-cell">{{ __('progress') }}</th>
                                                     <th>{{ __('status') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach($loan->repayments as $repayment)
                                                     @php
-                                                        $effectiveDue = $repayment->effective_amount_due;
-                                                        $principalPaid = $repayment->amount_paid;
-                                                        $currentPenalty = $repayment->calculated_penalty;
-                                                        $totalDue = $effectiveDue + $currentPenalty;
-                                                        $totalPaid = $repayment->total_paid;
-                                                        $balance = max(0, $totalDue - $totalPaid);
-                                                        $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
+                                                        // Use enriched data from controller if available, otherwise calculate
+                                                        $effectiveDue = $repayment->effective_due ?? $repayment->effective_amount_due;
+                                                        $currentPenalty = $repayment->current_penalty ?? $repayment->calculated_penalty;
+                                                        $totalDue = $repayment->total_due_with_penalty ?? ($effectiveDue + $currentPenalty);
+                                                        $totalPaid = $repayment->total_paid_amount ?? $repayment->total_paid;
+                                                        $balance = $repayment->balance_with_penalty ?? max(0, $totalDue - $totalPaid);
+                                                        $isOverdue = $repayment->is_overdue_flag ?? ($repayment->due_date < now() && $repayment->status != 'paid');
+                                                        $daysOverdue = $repayment->days_overdue ?? ($isOverdue ? \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now()) : 0);
+                                                        $isPartial = $repayment->is_partial_flag ?? ($repayment->status === 'partial' || ($totalPaid > 0 && $totalPaid < $totalDue));
+                                                        $progressPercentage = $repayment->progress_percentage ?? ($totalDue > 0 ? min(100, round(($totalPaid / $totalDue) * 100, 1)) : 0);
+
+                                                        // Dynamic badge class
+                                                        if ($repayment->status === 'paid') {
+                                                            $badgeClass = 'bg-success';
+                                                            $badgeLabel = __('paid');
+                                                            $badgeIcon = 'fas fa-check-circle';
+                                                        } elseif ($isPartial) {
+                                                            $badgeClass = 'bg-warning text-dark';
+                                                            $badgeLabel = __('partial');
+                                                            $badgeIcon = 'fas fa-half';
+                                                        } elseif ($isOverdue) {
+                                                            $badgeClass = 'bg-danger';
+                                                            $badgeLabel = __('overdue');
+                                                            $badgeIcon = 'fas fa-exclamation-triangle';
+                                                        } else {
+                                                            $badgeClass = 'bg-secondary';
+                                                            $badgeLabel = __('pending');
+                                                            $badgeIcon = 'fas fa-clock';
+                                                        }
+
+                                                        // Progress bar color
+                                                        if ($progressPercentage >= 100) {
+                                                            $progressClass = 'bg-success';
+                                                        } elseif ($isOverdue) {
+                                                            $progressClass = 'bg-danger';
+                                                        } elseif ($isPartial) {
+                                                            $progressClass = 'bg-warning';
+                                                        } else {
+                                                            $progressClass = 'bg-primary';
+                                                        }
+
+                                                        // Overdue days badge class
+                                                        if ($daysOverdue > 30) {
+                                                            $overdueBadgeClass = 'high';
+                                                        } elseif ($daysOverdue > 15) {
+                                                            $overdueBadgeClass = 'medium';
+                                                        } elseif ($daysOverdue > 0) {
+                                                            $overdueBadgeClass = 'low';
+                                                        } else {
+                                                            $overdueBadgeClass = 'none';
+                                                        }
                                                     @endphp
-                                                    @if($balance > 0)
                                                     <tr class="{{ $isOverdue ? 'table-danger' : '' }}">
                                                         <td>
+                                                            @if($balance > 0)
                                                             <input type="checkbox"
                                                                    class="repayment-checkbox loan-{{ $loan->id }}"
                                                                    name="repayments[]"
                                                                    value="{{ $repayment->id }}"
                                                                    data-amount="{{ $balance }}"
                                                                    data-loan="{{ $loan->id }}">
+                                                            @endif
                                                         </td>
                                                         <td>{{ $repayment->installment_number }}</td>
                                                         <td>{{ $repayment->due_date->format('d/m/Y') }}</td>
-                                                        <td>{{ number_format($effectiveDue, 2) }}</td>
-                                                        <td>{{ number_format($principalPaid, 2) }}</td>
-                                                        <td class="text-danger font-weight-bold">
+                                                        <td>
+                                                            @if($daysOverdue > 0)
+                                                                <span class="overdue-days-badge {{ $overdueBadgeClass }}">
+                                                                    <i class="fas fa-clock"></i> {{ $daysOverdue }} {{ __('days') }}
+                                                                </span>
+                                                            @else
+                                                                <span class="overdue-days-badge none">
+                                                                    <i class="fas fa-check"></i> {{ __('on_time') }}
+                                                                </span>
+                                                            @endif
+                                                        </td>
+                                                        <td class="amount-cell">{{ number_format($effectiveDue, 2) }}</td>
+                                                        <td class="amount-cell">{{ number_format($totalPaid - min($totalPaid, $currentPenalty), 2) }}</td>
+                                                        <td class="amount-cell penalty">
                                                             @if($currentPenalty > 0)
                                                                 {{ number_format($currentPenalty, 2) }}
-                                                                <small class="text-muted">({{ __('penalty_applied') }})</small>
+                                                                <small class="text-muted d-block">({{ __('penalty_applied') }})</small>
                                                             @else
-                                                                -
+                                                                <span class="text-muted">-</span>
                                                             @endif
                                                         </td>
-                                                        <td class="font-weight-bold">{{ number_format($totalDue, 2) }}</td>
-                                                        <td class="font-weight-bold text-{{ $balance > 0 ? 'danger' : 'success' }}">{{ number_format($balance, 2) }}</td>
+                                                        <td class="amount-cell font-weight-bold">{{ number_format($totalDue, 2) }}</td>
+                                                        <td class="amount-cell font-weight-bold {{ $balance > 0 ? 'text-danger' : 'text-success' }}">
+                                                            {{ number_format($balance, 2) }}
+                                                        </td>
+                                                        <td class="progress-cell">
+                                                            <div class="progress progress-sm" title="{{ $progressPercentage }}% {{ __('repaid') }}">
+                                                                <div class="progress-bar {{ $progressClass }}"
+                                                                     role="progressbar"
+                                                                     style="width: {{ $progressPercentage }}%"
+                                                                     aria-valuenow="{{ $progressPercentage }}"
+                                                                     aria-valuemin="0"
+                                                                     aria-valuemax="100">
+                                                                </div>
+                                                            </div>
+                                                            <small class="text-muted d-block text-center mt-1">{{ $progressPercentage }}%</small>
+                                                        </td>
                                                         <td>
-                                                            @if($repayment->status == 'paid')
-                                                                <span class="badge badge-success">{{ __('paid') }}</span>
-                                                            @elseif($repayment->status == 'partial')
-                                                                <span class="badge badge-warning">{{ __('partial') }}</span>
-                                                            @elseif($isOverdue)
-                                                                <span class="badge badge-danger">{{ __('overdue') }}</span>
-                                                            @else
-                                                                <span class="badge badge-secondary">{{ __('pending') }}</span>
-                                                            @endif
+                                                            <span class="status-badge-dynamic {{ $repayment->status === 'paid' ? 'paid' : ($isPartial ? 'partial' : ($isOverdue ? 'overdue' : 'pending')) }}">
+                                                                <i class="{{ $badgeIcon }}"></i> {{ $badgeLabel }}
+                                                            </span>
                                                         </td>
                                                     </tr>
-                                                    @endif
                                                 @endforeach
                                             </tbody>
                                         </table>
