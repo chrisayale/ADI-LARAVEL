@@ -483,6 +483,28 @@
                 </li>
 
                 <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.members.*') ? 'active' : '' }}"
+                       href="{{ route('collector.members.index') }}">
+                        <i class="fas fa-users me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('members_management') }}</span>
+                        @php
+                            $collector = auth()->user();
+                            $zoneIds = $collector->zones()->pluck('zones.id')->toArray();
+                            $memberCount = \App\Models\User::where('sacco_id', $collector->sacco_id ?? 1)
+                                ->where('status', 'active')
+                                ->whereHas('roles', function ($q) { $q->where('name', 'member'); })
+                                ->when(!empty($zoneIds), function ($q) use ($zoneIds) {
+                                    $q->whereIn('zone_id', $zoneIds);
+                                })
+                                ->count();
+                        @endphp
+                        @if($memberCount > 0)
+                            <span class="sidebar-badge">{{ $memberCount }}</span>
+                        @endif
+                    </a>
+                </li>
+
+                <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.savings.create') ? 'active' : '' }}"
                        href="{{ route('collector.savings.create') }}">
                         <i class="fas fa-plus-circle me-2" style="width: 20px; font-size: 14px;"></i>

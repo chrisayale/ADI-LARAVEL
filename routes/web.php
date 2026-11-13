@@ -399,6 +399,14 @@ Route::middleware(['auth', 'role:collector'])->prefix('collector')->name('collec
     // Dashboard
     Route::get('/dashboard', [CollectorDashboardController::class, 'index'])->name('dashboard');
 
+    // Member Management
+    Route::prefix('members')->name('members.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Collector\CollectorMemberController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Collector\CollectorMemberController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\Collector\CollectorMemberController::class, 'store'])->name('store');
+        Route::get('/{member}', [\App\Http\Controllers\Collector\CollectorMemberController::class, 'show'])->name('show');
+    });
+
     // Payment Collection
     Route::prefix('payments')->name('payments.')->group(function () {
         Route::get('/collect', [\App\Http\Controllers\Collector\CollectorController::class, 'collect'])->name('collect');

@@ -34,7 +34,11 @@ class User extends Authenticatable
         'employment_date',
         'position',
         'collection_zone',
-        'zone_id'
+        'zone_id',
+        'birth_date',
+        'gender',
+        'id_document_type',
+        'id_document_number'
     ];
 
     protected $hidden = [
@@ -48,6 +52,7 @@ class User extends Authenticatable
         'password' => 'hashed',
         'membership_date' => 'date',
         'employment_date' => 'date',
+        'birth_date' => 'date',
     ];
 
     /**
