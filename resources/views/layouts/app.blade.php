@@ -58,8 +58,7 @@
         .main-content {
             min-height: calc(100vh - var(--header-height) - 60px);
             margin-top: var(--header-height);
-            /* padding: 2.6rem; */
-            padding: 2.6rem 0.1rem
+            padding: 1.5rem;
         }
 
         /* ========== OVERLAY ========== */
@@ -303,7 +302,7 @@
         }
 
         /* ========== RESPONSIVE ========== */
-        @media (max-width: 768px) {
+        @media (max-width: 991.98px) {
             .main-content {
                 padding: 1rem !important;
             }
@@ -317,17 +316,42 @@
             }
         }
 
+        @media (max-width: 575.98px) {
+            .main-content {
+                padding: 0.75rem !important;
+            }
+
+            .page-title {
+                font-size: 1.25rem;
+            }
+        }
+
+        /* Touch-friendly buttons */
+        @media (max-width: 767.98px) {
+            .btn {
+                min-height: 44px;
+            }
+
+            .btn-sm {
+                min-height: 36px;
+            }
+
+            .btn-lg {
+                min-height: 52px;
+            }
+        }
+
     </style>
 
     <!-- Page Specific Styles -->
     @stack('styles')
 </head>
 <body class="bg-light">
-    <!-- Overlay for mobile sidebar -->
-    <div class="overlay" id="overlay"></div>
-
     <!-- Sidebar -->
     @include('partials.sidebar')
+
+    <!-- Overlay for mobile sidebar -->
+    <div class="overlay" id="overlay"></div>
 
     <!-- Main Content Wrapper -->
     <div class="main-wrapper" id="mainWrapper">

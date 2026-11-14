@@ -3,25 +3,25 @@
 @section("title", __("collector_details", ["name" => $collector->name]))
 
 @section("content")
-<div class="container-fluid">
+<div class="container-fluid px-4 py-4">
     <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
         <h1 class="h3 mb-0 text-gray-800">
             <i class="fas fa-user me-2"></i> {{ __("collector_details") }}
         </h1>
-        <div>
-            <a href="{{ route("admin.collectors.edit", $collector) }}" class="btn btn-primary">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route("admin.collectors.edit", $collector) }}" class="btn btn-primary" style="min-height: 44px;">
                 <i class="fas fa-edit"></i> {{ __("edit") }}
             </a>
-            <a href="{{ route("admin.collectors.index") }}" class="btn btn-secondary">
+            <a href="{{ route("admin.collectors.index") }}" class="btn btn-secondary" style="min-height: 44px;">
                 <i class="fas fa-arrow-left"></i> {{ __("back_to_list") }}
             </a>
         </div>
     </div>
 
     <!-- Collector Info Card -->
-    <div class="row mb-4">
-        <div class="col-xl-4 col-md-6 mb-4">
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-xl-4 col-md-6">
             <div class="card shadow h-100">
                 <div class="card-header bg-primary text-white">
                     <h6 class="m-0 font-weight-bold">{{ __("profile") }}</h6>
@@ -43,102 +43,129 @@
             </div>
         </div>
 
-        <div class="col-xl-4 col-md-6 mb-4">
+        <div class="col-12 col-xl-4 col-md-6">
             <div class="card shadow h-100">
                 <div class="card-header bg-info text-white">
                     <h6 class="m-0 font-weight-bold">{{ __("employment_info") }}</h6>
                 </div>
                 <div class="card-body">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-4">{{ __("employee_id") }}</dt>
-                        <dd class="col-sm-8"><code>{{ $collector->employee_id }}</code></dd>
-
-                        <dt class="col-sm-4">{{ __("position_title") }}</dt>
-                        <dd class="col-sm-8">{{ $collector->position }}</dd>
-
-                        <dt class="col-sm-4">{{ __("collection_zone") }}</dt>
-                        <dd class="col-sm-8">
-                            @if($collector->zones->isNotEmpty())
-                                @foreach($collector->zones as $zone)
-                                    <span class="badge bg-info me-1">{{ $zone->name }}</span>
-                                @endforeach
-                            @elseif($collector->collection_zone)
-                                <span class="badge bg-info">{{ $collector->collection_zone }}</span>
-                            @else
-                                <span class="text-muted">{{ __("not_assigned") }}</span>
-                            @endif
-                        </dd>
-
-                        <dt class="col-sm-4">{{ __("employment_date") }}</dt>
-                        <dd class="col-sm-8">{{ $collector->employment_date ? $collector->employment_date->format("d M Y") : $collector->created_at->format("d M Y") }}</dd>
-
-                        <dt class="col-sm-4">{{ __("sacco") }}</dt>
-                        <dd class="col-sm-8">
-                            @if($collector->sacco)
-                                {{ $collector->sacco->name }} @if($collector->sacco->code) ({{ $collector->sacco->code }}) @endif
-                            @else
-                                <span class="text-muted">{{ __("not_assigned") }}</span>
-                            @endif
-                        </dd>
-                    </dl>
+                    <div class="table-responsive table-responsive-custom">
+                        <table class="table table-borderless mb-0">
+                            <tbody>
+                                <tr>
+                                    <td data-label="{{ __("employee_id") }}"><strong>{{ __("employee_id") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}"><code>{{ $collector->employee_id }}</code></td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("position_title") }}"><strong>{{ __("position_title") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->position }}</td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("collection_zone") }}"><strong>{{ __("collection_zone") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">
+                                        @if($collector->zones->isNotEmpty())
+                                            @foreach($collector->zones as $zone)
+                                                <span class="badge bg-info me-1">{{ $zone->name }}</span>
+                                            @endforeach
+                                        @elseif($collector->collection_zone)
+                                            <span class="badge bg-info">{{ $collector->collection_zone }}</span>
+                                        @else
+                                            <span class="text-muted">{{ __("not_assigned") }}</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("employment_date") }}"><strong>{{ __("employment_date") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->employment_date ? $collector->employment_date->format("d M Y") : $collector->created_at->format("d M Y") }}</td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("sacco") }}"><strong>{{ __("sacco") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">
+                                        @if($collector->sacco)
+                                            {{ $collector->sacco->name }} @if($collector->sacco->code) ({{ $collector->sacco->code }}) @endif
+                                        @else
+                                            <span class="text-muted">{{ __("not_assigned") }}</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="col-xl-4 col-md-6 mb-4">
+        <div class="col-12 col-xl-4 col-md-6">
             <div class="card shadow h-100">
                 <div class="card-header bg-success text-white">
                     <h6 class="m-0 font-weight-bold">{{ __("status_info") }}</h6>
                 </div>
                 <div class="card-body">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-4">{{ __("account_status") }}</dt>
-                        <dd class="col-sm-8">
-                            <span class="badge bg-{{ $collector->status === "active" ? "success" : ($collector->status === "inactive" ? "warning" : ($collector->status === "suspended" ? "danger" : "secondary")) }} px-3 py-2">
-                                {{ translate_status($collector->status) }}
-                            </span>
-                        </dd>
-
-                        <dt class="col-sm-4">{{ __("phone_number") }}</dt>
-                        <dd class="col-sm-8">{{ $collector->phone_number }}</dd>
-
-                        <dt class="col-sm-4">{{ __("address") }}</dt>
-                        <dd class="col-sm-8">{{ $collector->address }}</dd>
-
-                        <dt class="col-sm-4">{{ __("national_id_passport") }}</dt>
-                        <dd class="col-sm-8">{{ $collector->national_id }}</dd>
-                    </dl>
+                    <div class="table-responsive table-responsive-custom">
+                        <table class="table table-borderless mb-0">
+                            <tbody>
+                                <tr>
+                                    <td data-label="{{ __("account_status") }}"><strong>{{ __("account_status") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">
+                                        <span class="badge bg-{{ $collector->status === "active" ? "success" : ($collector->status === "inactive" ? "warning" : ($collector->status === "suspended" ? "danger" : "secondary")) }} px-3 py-2">
+                                            {{ translate_status($collector->status) }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("phone_number") }}"><strong>{{ __("phone_number") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->phone_number }}</td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("address") }}"><strong>{{ __("address") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->address }}</td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("national_id_passport") }}"><strong>{{ __("national_id_passport") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->national_id }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Next of Kin Info -->
-    <div class="row mb-4">
+    <div class="row g-3 mb-4">
         <div class="col-12">
-            <div class="card shadow">
+            <div class="card shadow h-100">
                 <div class="card-header bg-secondary text-white">
                     <h6 class="m-0 font-weight-bold">{{ __("next_of_kin_information") }}</h6>
                 </div>
                 <div class="card-body">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-3">{{ __("next_of_kin_name") }}</dt>
-                        <dd class="col-sm-9">{{ $collector->next_of_kin_name }}</dd>
-
-                        <dt class="col-sm-3">{{ __("next_of_kin_phone") }}</dt>
-                        <dd class="col-sm-9">{{ $collector->next_of_kin_phone }}</dd>
-
-                        <dt class="col-sm-3">{{ __("relationship") }}</dt>
-                        <dd class="col-sm-9">{{ $collector->next_of_kin_relationship }}</dd>
-                    </dl>
+                    <div class="table-responsive table-responsive-custom">
+                        <table class="table table-borderless mb-0">
+                            <tbody>
+                                <tr>
+                                    <td data-label="{{ __("next_of_kin_name") }}"><strong>{{ __("next_of_kin_name") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->next_of_kin_name }}</td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("next_of_kin_phone") }}"><strong>{{ __("next_of_kin_phone") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->next_of_kin_phone }}</td>
+                                </tr>
+                                <tr>
+                                    <td data-label="{{ __("relationship") }}"><strong>{{ __("relationship") }}:</strong></td>
+                                    <td data-label="{{ __("value") }}">{{ $collector->next_of_kin_relationship }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Statistics Cards -->
-    <div class="row mb-4">
-        <div class="col-xl-4 col-md-6 mb-4">
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-4 col-md-6">
             <div class="card border-left-primary shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -158,7 +185,7 @@
             </div>
         </div>
 
-        <div class="col-xl-4 col-md-6 mb-4">
+        <div class="col-6 col-xl-4 col-md-6">
             <div class="card border-left-warning shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -178,7 +205,7 @@
             </div>
         </div>
 
-        <div class="col-xl-4 col-md-6 mb-4">
+        <div class="col-6 col-xl-4 col-md-6">
             <div class="card border-left-success shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -199,9 +226,9 @@
 
     <!-- Recent Transactions -->
     <div class="card shadow">
-        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h6 class="m-0 font-weight-bold text-primary">{{ __("recent_transactions") }}</h6>
-            <a href="{{ route("collector.transactions.index") }}" class="btn btn-sm btn-outline-primary" target="_blank">
+            <a href="{{ route("collector.transactions.index") }}" class="btn btn-sm btn-outline-primary" target="_blank" style="min-height: 44px;">
                 <i class="fas fa-external-link-alt"></i> {{ __("view_all") }}
             </a>
         </div>
@@ -212,46 +239,46 @@
                     <p class="text-muted">{{ __("no_transactions_found") }}</p>
                 </div>
             @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover" width="100%" cellspacing="0">
-                        <thead class="thead-light">
+                <div class="table-responsive table-responsive-custom">
+                    <table class="table table-bordered table-hover mb-0">
+                        <thead class="table-light">
                             <tr>
-                                <th>{{ __("date") }}</th>
-                                <th>{{ __("member") }}</th>
-                                <th>{{ __("type") }}</th>
-                                <th>{{ __("amount") }}</th>
-                                <th>{{ __("balance_after") }}</th>
-                                <th>{{ __("payment_method") }}</th>
-                                <th>{{ __("reference") }}</th>
-                                <th>{{ __("status") }}</th>
+                                <th data-label="{{ __("date") }}">{{ __("date") }}</th>
+                                <th data-label="{{ __("member") }}">{{ __("member") }}</th>
+                                <th data-label="{{ __("type") }}">{{ __("type") }}</th>
+                                <th data-label="{{ __("amount") }}">{{ __("amount") }}</th>
+                                <th data-label="{{ __("balance_after") }}">{{ __("balance_after") }}</th>
+                                <th data-label="{{ __("payment_method") }}">{{ __("payment_method") }}</th>
+                                <th data-label="{{ __("reference") }}">{{ __("reference") }}</th>
+                                <th data-label="{{ __("status") }}">{{ __("status") }}</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($recentTransactions as $transaction)
                             <tr>
-                                <td>{{ $transaction->transaction_date->format("d/m/Y H:i") }}</td>
-                                <td>
+                                <td data-label="{{ __("date") }}">{{ $transaction->transaction_date->format("d/m/Y H:i") }}</td>
+                                <td data-label="{{ __("member") }}">
                                     <strong>{{ $transaction->member->name }}</strong><br>
                                     <small class="text-muted">{{ $transaction->member->membership_number }}</small>
                                 </td>
-                                <td>
-                                    <span class="badge badge-{{ $transaction->transaction_type === "deposit" ? "success" : "warning" }}">
+                                <td data-label="{{ __("type") }}">
+                                    <span class="badge bg-{{ $transaction->transaction_type === "deposit" ? "success" : "warning" }} px-3 py-2">
                                         <i class="fas fa-{{ $transaction->transaction_type === "deposit" ? "arrow-down" : "arrow-up" }}"></i>
                                         {{ ucfirst($transaction->transaction_type) }}
                                     </span>
                                 </td>
-                                <td class="font-weight-bold {{ $transaction->transaction_type === "deposit" ? "text-success" : "text-warning" }}">
+                                <td data-label="{{ __("amount") }}" class="font-weight-bold {{ $transaction->transaction_type === "deposit" ? "text-success" : "text-warning" }}">
                                     {{ number_format($transaction->amount, 2) }} CDF
                                 </td>
-                                <td>{{ number_format($transaction->balance_after, 2) }} CDF</td>
-                                <td>
-                                    <span class="badge badge-{{ $transaction->payment_method === "cash" ? "success" : ($transaction->payment_method === "mpesa" ? "info" : "secondary") }}">
+                                <td data-label="{{ __("balance_after") }}">{{ number_format($transaction->balance_after, 2) }} CDF</td>
+                                <td data-label="{{ __("payment_method") }}">
+                                    <span class="badge bg-{{ $transaction->payment_method === "cash" ? "success" : ($transaction->payment_method === "mpesa" ? "info" : "secondary") }} px-3 py-2">
                                         {{ ucfirst(str_replace("_", " ", $transaction->payment_method)) }}
                                     </span>
                                 </td>
-                                <td>{{ $transaction->transaction_reference ?? "-" }}</td>
-                                <td>
-                                    <span class="badge badge-{{ $transaction->status === "completed" ? "success" : "warning" }}">
+                                <td data-label="{{ __("reference") }}">{{ $transaction->transaction_reference ?? "-" }}</td>
+                                <td data-label="{{ __("status") }}">
+                                    <span class="badge bg-{{ $transaction->status === "completed" ? "success" : "warning" }} px-3 py-2">
                                         {{ ucfirst($transaction->status) }}
                                     </span>
                                 </td>
@@ -265,3 +292,65 @@
     </div>
 </div>
 @endsection
+
+@push('styles')
+<style>
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+        .form-check-input {
+            min-height: 20px;
+            min-width: 20px;
+        }
+    }
+</style>
+@endpush

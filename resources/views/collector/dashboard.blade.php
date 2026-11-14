@@ -2,10 +2,49 @@
 
 @section('title', 'Tableau de bord Collecteur')
 
+@section('styles')
+<style>
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+</style>
+@endsection
+
 @section('content')
-<div class="container-fluid py-4">
+<div class="container-fluid px-4 py-4">
     <div class="row mb-4">
-        <div class="col-md-8">
+        <div class="col-12 col-md-8">
             <h1 class="h3 mb-0">Tableau de bord Collecteur</h1>
             <p class="text-muted">
                 Bienvenue, <strong>{{ $collector->name }}</strong> |
@@ -13,7 +52,7 @@
                 Zones: {{ $zoneNames ?: 'Aucune zone assignée' }}
             </p>
         </div>
-        <div class="col-md-4 text-md-end">
+        <div class="col-12 col-md-4 text-md-end mt-3 mt-md-0">
             <span class="badge bg-primary fs-6 px-3 py-2">
                 <i class="bi bi-person-badge me-1"></i> Rôle: Collecteur
             </span>
@@ -23,7 +62,7 @@
     <!-- KPI Cards Row -->
     <div class="row g-3 mb-4">
         <!-- Zones Count -->
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -40,7 +79,7 @@
         </div>
 
         <!-- Members in Zones Count -->
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -57,7 +96,7 @@
         </div>
 
         <!-- Late Members Count -->
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -74,7 +113,7 @@
         </div>
 
         <!-- Members Assigned (Legacy) -->
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -94,7 +133,7 @@
     <!-- Stats Cards -->
     <div class="row g-3 mb-4">
         <!-- Today's Loan Collections -->
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -113,7 +152,7 @@
         </div>
 
         <!-- Today's Deposits -->
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -132,7 +171,7 @@
         </div>
 
         <!-- Today's Withdrawals -->
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -151,12 +190,12 @@
         </div>
 
         <!-- Empty placeholder for grid alignment -->
-        <div class="col-xl-3 col-md-6 d-none d-xl-block"></div>
+        <div class="col-6 col-xl-3 d-none d-xl-block"></div>
     </div>
 
     <!-- Monthly Stats -->
     <div class="row g-3 mb-4">
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -174,7 +213,7 @@
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -192,7 +231,7 @@
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -210,7 +249,7 @@
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6">
+        <div class="col-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
@@ -232,7 +271,7 @@
     <!-- Quick Actions & Recent Transactions -->
     <div class="row">
         <!-- Quick Actions -->
-        <div class="col-lg-4 mb-4">
+        <div class="col-12 col-lg-4 mb-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white border-0">
                     <h5 class="mb-0">Actions rapides</h5>
@@ -254,7 +293,7 @@
         </div>
 
         <!-- Recent Transactions -->
-        <div class="col-lg-8 mb-4">
+        <div class="col-12 col-lg-8 mb-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">Transactions récentes</h5>
@@ -267,22 +306,22 @@
                             <p class="text-muted mt-2">Aucune transaction récente</p>
                         </div>
                     @else
-                        <div class="table-responsive">
+                        <div class="table-responsive table-responsive-custom">
                             <table class="table table-hover mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Type</th>
-                                        <th>Membre</th>
-                                        <th class="text-end">Montant</th>
-                                        <th>Référence</th>
+                                        <th data-label="Date">Date</th>
+                                        <th data-label="Type">Type</th>
+                                        <th data-label="Membre">Membre</th>
+                                        <th class="text-end" data-label="Montant">Montant</th>
+                                        <th data-label="Référence">Référence</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($recentTransactions as $txn)
                                     <tr>
-                                        <td class="small">{{ $txn['date'] }}</td>
-                                        <td>
+                                        <td class="small" data-label="Date">{{ $txn['date'] }}</td>
+                                        <td data-label="Type">
                                             @if($txn['type'] === 'loan_repayment')
                                                 <span class="badge bg-success">Remboursement</span>
                                             @elseif($txn['type'] === 'deposit')
@@ -291,11 +330,11 @@
                                                 <span class="badge bg-warning text-dark">Retrait</span>
                                             @endif
                                         </td>
-                                        <td>{{ $txn['member'] }}</td>
-                                        <td class="text-end fw-bold">
+                                        <td data-label="Membre">{{ $txn['member'] }}</td>
+                                        <td class="text-end fw-bold" data-label="Montant">
                                             {{ number_format($txn['amount'], 0, ',', ' ') }} {{ $txn['currency'] }}
                                         </td>
-                                        <td class="small text-muted">{{ $txn['reference'] }}</td>
+                                        <td class="small text-muted" data-label="Référence">{{ $txn['reference'] }}</td>
                                     </tr>
                                     @endforeach
                                 </tbody>

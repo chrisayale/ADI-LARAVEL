@@ -4,34 +4,34 @@
 @section('title', __('financial_summary'))
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid px-4 py-4">
     <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
         <h1 class="h3 mb-0 text-gray-800">{{ __('financial_summary') }} - {{ $year }}</h1>
-        <div>
-            <a href="{{ route('admin.reports.savings') }}" class="btn btn-info">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('admin.reports.savings') }}" class="btn btn-info" style="min-height: 44px;">
                 <i class="fas fa-piggy-bank"></i> {{ __('savings_report') }}
             </a>
-            <a href="{{ route('admin.reports.loans') }}" class="btn btn-primary">
+            <a href="{{ route('admin.reports.loans') }}" class="btn btn-primary" style="min-height: 44px;">
                 <i class="fas fa-hand-holding-usd"></i> {{ __('loans_report') }}
             </a>
         </div>
     </div>
 
     <!-- Year Selection -->
-    <div class="card shadow mb-4">
+    <div class="card shadow-sm border-0 mb-4">
         <div class="card-body">
-            <form method="GET" action="{{ route('admin.reports.financial-summary') }}" class="row align-items-center">
-                <div class="col-md-3">
-                    <label for="year">{{ __('select_year') }}</label>
-                    <select class="form-control" id="year" name="year" onchange="this.form.submit()">
+            <form method="GET" action="{{ route('admin.reports.financial-summary') }}" class="row g-3 align-items-center">
+                <div class="col-12 col-md-3">
+                    <label for="year" class="form-label visually-hidden">{{ __('select_year') }}</label>
+                    <select class="form-select" id="year" name="year" onchange="this.form.submit()" style="min-height: 44px;">
                         @for($y = now()->year; $y >= 2020; $y--)
                             <option value="{{ $y }}" {{ $year == $y ? 'selected' : '' }}>{{ $y }}</option>
                         @endfor
                     </select>
                 </div>
-                <div class="col-md-9 text-right">
-                    <a href="{{ route('admin.reports.export') }}?type=financial&year={{ $year }}" class="btn btn-success">
+                <div class="col-12 col-md-9 d-flex justify-content-md-end gap-2">
+                    <a href="{{ route('admin.reports.export') }}?type=financial&year={{ $year }}" class="btn btn-success" style="min-height: 44px;">
                         <i class="fas fa-download"></i> {{ __('export_report') }}
                     </a>
                 </div>
@@ -40,8 +40,8 @@
     </div>
 
     <!-- Key Metrics Cards -->
-    <div class="row mb-4">
-        <div class="col-xl-3 col-md-6 mb-4">
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
             <div class="card border-left-primary shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -59,7 +59,7 @@
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6 mb-4">
+        <div class="col-6 col-xl-3">
             <div class="card border-left-success shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -78,7 +78,7 @@
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6 mb-4">
+        <div class="col-6 col-xl-3">
             <div class="card border-left-info shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -97,7 +97,7 @@
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6 mb-4">
+        <div class="col-6 col-xl-3">
             <div class="card border-left-warning shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -118,8 +118,8 @@
     </div>
 
     <!-- Loan Metrics Cards -->
-    <div class="row mb-4">
-        <div class="col-xl-4 col-md-6 mb-4">
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6 col-xl-4">
             <div class="card border-left-primary shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -139,7 +139,7 @@
             </div>
         </div>
 
-        <div class="col-xl-4 col-md-6 mb-4">
+        <div class="col-12 col-md-6 col-xl-4">
             <div class="card border-left-success shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -157,7 +157,7 @@
             </div>
         </div>
 
-        <div class="col-xl-4 col-md-6 mb-4">
+        <div class="col-12 col-md-6 col-xl-4">
             <div class="card border-left-info shadow h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -179,8 +179,8 @@
 
     <!-- Charts Row -->
     <div class="row">
-        <div class="col-xl-6 col-lg-6">
-            <div class="card shadow mb-4">
+        <div class="col-12 col-xl-6 col-lg-6 mb-4">
+            <div class="card shadow h-100">
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('monthly_savings_overview') }}</h6>
                 </div>
@@ -190,8 +190,8 @@
             </div>
         </div>
 
-        <div class="col-xl-6 col-lg-6">
-            <div class="card shadow mb-4">
+        <div class="col-12 col-xl-6 col-lg-6 mb-4">
+            <div class="card shadow h-100">
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('monthly_loans_approved') }}</h6>
                 </div>
@@ -203,36 +203,36 @@
     </div>
 
     <!-- Summary Table -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white border-0 py-3">
             <h6 class="m-0 font-weight-bold text-primary">{{ __('monthly_summary') }} - {{ $year }}</h6>
         </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead>
+        <div class="card-body p-4">
+            <div class="table-responsive table-responsive-custom">
+                <table class="table table-bordered mb-0">
+                    <thead class="table-light">
                         <tr>
-                            <th>{{ __('month') }}</th>
-                            <th class="text-right">{{ __('deposits_ugx') }}</th>
-                            <th class="text-right">{{ __('withdrawals_ugx') }}</th>
-                            <th class="text-right">{{ __('net_savings_ugx') }}</th>
-                            <th class="text-right">{{ __('loans_approved_ugx') }}</th>
+                            <th data-label="{{ __('month') }}">{{ __('month') }}</th>
+                            <th data-label="{{ __('deposits_ugx') }}" class="text-end">{{ __('deposits_ugx') }}</th>
+                            <th data-label="{{ __('withdrawals_ugx') }}" class="text-end">{{ __('withdrawals_ugx') }}</th>
+                            <th data-label="{{ __('net_savings_ugx') }}" class="text-end">{{ __('net_savings_ugx') }}</th>
+                            <th data-label="{{ __('loans_approved_ugx') }}" class="text-end">{{ __('loans_approved_ugx') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($months as $index => $month)
                         <tr>
-                            <td><strong>{{ $month }}</strong></td>
-                            <td class="text-right text-success">
+                            <td data-label="{{ __('month') }}"><strong>{{ $month }}</strong></td>
+                            <td data-label="{{ __('deposits_ugx') }}" class="text-end text-success">
                                 {{ number_format($savingsData['deposits'][$index], 2) }}
                             </td>
-                            <td class="text-right text-info">
+                            <td data-label="{{ __('withdrawals_ugx') }}" class="text-end text-info">
                                 {{ number_format($savingsData['withdrawals'][$index], 2) }}
                             </td>
-                            <td class="text-right {{ $savingsData['deposits'][$index] - $savingsData['withdrawals'][$index] >= 0 ? 'text-success' : 'text-danger' }}">
+                            <td data-label="{{ __('net_savings_ugx') }}" class="text-end {{ $savingsData['deposits'][$index] - $savingsData['withdrawals'][$index] >= 0 ? 'text-success' : 'text-danger' }}">
                                 {{ number_format($savingsData['deposits'][$index] - $savingsData['withdrawals'][$index], 2) }}
                             </td>
-                            <td class="text-right text-primary">
+                            <td data-label="{{ __('loans_approved_ugx') }}" class="text-end text-primary">
                                 {{ number_format($loansData['approved'][$index], 2) }}
                             </td>
                         </tr>
@@ -240,17 +240,17 @@
                     </tbody>
                     <tfoot class="bg-light">
                         <tr>
-                            <th><strong>{{ __('total') }}</strong></th>
-                            <th class="text-right text-success">
+                            <th data-label="{{ __('total') }}"><strong>{{ __('total') }}</strong></th>
+                            <th data-label="{{ __('deposits_ugx') }}" class="text-end text-success">
                                 <strong>{{ number_format(array_sum($savingsData['deposits']), 2) }}</strong>
                             </th>
-                            <th class="text-right text-info">
+                            <th data-label="{{ __('withdrawals_ugx') }}" class="text-end text-info">
                                 <strong>{{ number_format(array_sum($savingsData['withdrawals']), 2) }}</strong>
                             </th>
-                            <th class="text-right {{ array_sum($savingsData['deposits']) - array_sum($savingsData['withdrawals']) >= 0 ? 'text-success' : 'text-danger' }}">
+                            <th data-label="{{ __('net_savings_ugx') }}" class="text-end {{ array_sum($savingsData['deposits']) - array_sum($savingsData['withdrawals']) >= 0 ? 'text-success' : 'text-danger' }}">
                                 <strong>{{ number_format(array_sum($savingsData['deposits']) - array_sum($savingsData['withdrawals']), 2) }}</strong>
                             </th>
-                            <th class="text-right text-primary">
+                            <th data-label="{{ __('loans_approved_ugx') }}" class="text-end text-primary">
                                 <strong>{{ number_format(array_sum($loansData['approved']), 2) }}</strong>
                             </th>
                         </tr>
@@ -360,4 +360,62 @@
         });
     });
 </script>
+@endpush
+
+@push('styles')
+<style>
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+    }
+</style>
 @endpush

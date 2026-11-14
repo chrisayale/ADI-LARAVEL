@@ -4,6 +4,41 @@
 
 @section('styles')
 <style>
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
     .member-avatar-lg {
         width: 80px;
         height: 80px;
@@ -136,20 +171,20 @@
         <div class="col-12">
             <!-- Header with Back Button -->
             <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
-                <div>
+                <div class="col-12 col-md-auto">
                     <h5 class="m-0 font-weight-bold text-primary d-flex align-items-center gap-2">
                         <i class="fas fa-user"></i> {{ $member->name }}
                     </h5>
                     <p class="text-muted mb-0">{{ __('membership_number') }}: {{ $member->membership_number }}</p>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="{{ route('collector.members.index') }}" class="btn btn-outline-secondary">
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('collector.members.index') }}" class="btn btn-outline-secondary" style="min-height: 44px;">
                         <i class="fas fa-arrow-left me-2"></i> {{ __('back_to_list') }}
                     </a>
-                    <a href="{{ route('collector.payments.collect') }}?search={{ $member->membership_number }}" class="btn btn-success">
+                    <a href="{{ route('collector.payments.collect') }}?search={{ $member->membership_number }}" class="btn btn-success" style="min-height: 44px;">
                         <i class="fas fa-hand-holding-usd me-2"></i> {{ __('collect_payment') }}
                     </a>
-                    <a href="{{ route('collector.savings.create') }}?member={{ $member->id }}" class="btn btn-info text-white">
+                    <a href="{{ route('collector.savings.create') }}?member={{ $member->id }}" class="btn btn-info text-white" style="min-height: 44px;">
                         <i class="fas fa-piggy-bank me-2"></i> {{ __('make_deposit_withdrawal') }}
                     </a>
                 </div>
@@ -157,7 +192,7 @@
 
             <div class="row g-4">
                 <!-- Member Info Card -->
-                <div class="col-xl-4">
+                <div class="col-12 col-xl-4">
                     <div class="card shadow-sm border-0 h-100">
                         <div class="card-body text-center p-4">
                             @php
@@ -209,7 +244,7 @@
                 </div>
 
                 <!-- Details Card -->
-                <div class="col-xl-8">
+                <div class="col-12 col-xl-8">
                     <div class="card shadow-sm border-0 h-100">
                         <div class="card-header bg-white border-0">
                             <h6 class="m-0 font-weight-bold text-primary d-flex align-items-center gap-2">
@@ -381,15 +416,15 @@
                                         </div>
                                         <div class="loan-body">
                                             <div class="row g-4">
-                                                <div class="col-md-4">
+                                                <div class="col-12 col-md-4">
                                                     <div class="info-label">{{ __('total_due') }}</div>
                                                     <div class="info-value fw-bold text-primary">{{ number_format($loan->total_due, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
                                                 </div>
-                                                <div class="col-md-4">
+                                                <div class="col-12 col-md-4">
                                                     <div class="info-label">{{ __('amount_paid') }}</div>
                                                     <div class="info-value fw-bold text-success">{{ number_format($loan->paid_amount, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
                                                 </div>
-                                                <div class="col-md-4">
+                                                <div class="col-12 col-md-4">
                                                     <div class="info-label">{{ __('remaining_balance') }}</div>
                                                     <div class="info-value fw-bold {{ $loan->remaining_balance > 0 ? 'text-danger' : 'text-success' }}">{{ number_format($loan->remaining_balance, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
                                                 </div>
@@ -427,18 +462,18 @@
                                             @if($loan->repayments->isNotEmpty())
                                             <div class="mt-4">
                                                 <h6 class="mb-3">{{ __('repayment_schedule') }}</h6>
-                                                <div class="table-responsive">
+                                                <div class="table-responsive table-responsive-custom">
                                                     <table class="table table-sm table-hover mb-0">
                                                         <thead class="table-light">
                                                             <tr>
-                                                                <th>{{ __('installment') }}</th>
-                                                                <th>{{ __('due_date') }}</th>
-                                                                <th>{{ __('amount_due') }}</th>
-                                                                <th>{{ __('penalty') }}</th>
-                                                                <th>{{ __('total_due') }}</th>
-                                                                <th>{{ __('amount_paid') }}</th>
-                                                                <th>{{ __('balance') }}</th>
-                                                                <th>{{ __('status') }}</th>
+                                                                <th data-label="{{ __('installment') }}">{{ __('installment') }}</th>
+                                                                <th data-label="{{ __('due_date') }}">{{ __('due_date') }}</th>
+                                                                <th data-label="{{ __('amount_due') }}">{{ __('amount_due') }}</th>
+                                                                <th data-label="{{ __('penalty') }}">{{ __('penalty') }}</th>
+                                                                <th data-label="{{ __('total_due') }}">{{ __('total_due') }}</th>
+                                                                <th data-label="{{ __('amount_paid') }}">{{ __('amount_paid') }}</th>
+                                                                <th data-label="{{ __('balance') }}">{{ __('balance') }}</th>
+                                                                <th data-label="{{ __('status') }}">{{ __('status') }}</th>
                                                             </tr>
                                                         </thead>
                                                         <tbody>
@@ -453,20 +488,20 @@
                                                                     $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
                                                                 @endphp
                                                                 <tr class="{{ $isOverdue ? 'table-danger' : '' }}">
-                                                                    <td>{{ $repayment->installment_number }}</td>
-                                                                    <td>{{ $repayment->due_date->format('d/m/Y') }}</td>
-                                                                    <td>{{ number_format($effectiveDue, 2) }}</td>
-                                                                    <td class="{{ $currentPenalty > 0 ? 'text-warning fw-bold' : '' }}">
+                                                                    <td data-label="{{ __('installment') }}">{{ $repayment->installment_number }}</td>
+                                                                    <td data-label="{{ __('due_date') }}">{{ $repayment->due_date->format('d/m/Y') }}</td>
+                                                                    <td data-label="{{ __('amount_due') }}">{{ number_format($effectiveDue, 2) }}</td>
+                                                                    <td class="{{ $currentPenalty > 0 ? 'text-warning fw-bold' : '' }}" data-label="{{ __('penalty') }}">
                                                                         @if($currentPenalty > 0)
                                                                             {{ number_format($currentPenalty, 2) }}
                                                                         @else
                                                                             -
                                                                         @endif
                                                                     </td>
-                                                                    <td class="fw-bold">{{ number_format($totalDue, 2) }}</td>
-                                                                    <td>{{ number_format($totalPaid, 2) }}</td>
-                                                                    <td class="{{ $balance > 0 ? 'text-danger fw-bold' : 'text-success' }}">{{ number_format($balance, 2) }}</td>
-                                                                    <td>
+                                                                    <td class="fw-bold" data-label="{{ __('total_due') }}">{{ number_format($totalDue, 2) }}</td>
+                                                                    <td data-label="{{ __('amount_paid') }}">{{ number_format($totalPaid, 2) }}</td>
+                                                                    <td class="{{ $balance > 0 ? 'text-danger fw-bold' : 'text-success' }}" data-label="{{ __('balance') }}">{{ number_format($balance, 2) }}</td>
+                                                                    <td data-label="{{ __('status') }}">
                                                                         @if($repayment->status == 'paid')
                                                                             <span class="badge bg-success">{{ __('paid') }}</span>
                                                                         @elseif($repayment->status == 'partial')
@@ -518,8 +553,8 @@
                             </h6>
                         </div>
                         <div class="card-body">
-                            <div class="row g-4">
-                                <div class="col-md-4">
+                            <div class="row g-3">
+                                <div class="col-12 col-md-4">
                                     <div class="savings-card text-center">
                                         <div class="d-flex align-items-center justify-content-center mb-2">
                                             <i class="fas fa-arrow-down text-success fs-3"></i>
@@ -528,7 +563,7 @@
                                         <div class="info-value text-success fs-4">{{ number_format($totalDeposits, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-12 col-md-4">
                                     <div class="savings-card text-center" style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);">
                                         <div class="d-flex align-items-center justify-content-center mb-2">
                                             <i class="fas fa-arrow-up text-danger fs-3"></i>
@@ -537,7 +572,7 @@
                                         <div class="info-value text-danger fs-4">{{ number_format($totalWithdrawals, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-12 col-md-4">
                                     <div class="savings-card text-center" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);">
                                         <div class="d-flex align-items-center justify-content-center mb-2">
                                             <i class="fas fa-wallet text-primary fs-3"></i>

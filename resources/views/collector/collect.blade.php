@@ -113,6 +113,88 @@
     .amount-cell.penalty { color: #dc2626; }
 
     .progress-cell { min-width: 120px; }
+
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+        .form-check-input {
+            min-height: 20px;
+            min-width: 20px;
+        }
+    }
+
+    /* Better spacing for stats cards on mobile */
+    @media (max-width: 767.98px) {
+        .row.g-3 > [class*="col-"] {
+            padding-left: 8px;
+            padding-right: 8px;
+        }
+        .card-body {
+            padding: 1rem;
+        }
+    }
+
+    /* Select2 custom styles for mobile */
+    .select2-container--default .select2-selection--single {
+        height: 44px;
+        border: 1px solid #d1d3e2;
+        border-radius: 0.35rem;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 42px;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 42px;
+    }
 </style>
 @endsection
 
@@ -138,8 +220,8 @@
                 </div>
                 <div class="card-body">
                     <!-- Summary Cards -->
-                    <div class="row mb-4">
-                        <div class="col-xl-3 col-md-6 mb-3">
+                    <div class="row mb-4 g-3">
+                        <div class="col-12 col-md-6 col-xl-3">
                             <div class="card border-left-primary shadow h-100 py-2">
                                 <div class="card-body">
                                     <div class="row no-gutters align-items-center">
@@ -159,7 +241,7 @@
                             </div>
                         </div>
 
-                        <div class="col-xl-3 col-md-6 mb-3">
+                        <div class="col-12 col-md-6 col-xl-3">
                             <div class="card border-left-success shadow h-100 py-2">
                                 <div class="card-body">
                                     <div class="row no-gutters align-items-center">
@@ -179,7 +261,7 @@
                             </div>
                         </div>
 
-                        <div class="col-xl-3 col-md-6 mb-3">
+                        <div class="col-12 col-md-6 col-xl-3">
                             <div class="card border-left-warning shadow h-100 py-2">
                                 <div class="card-body">
                                     <div class="row no-gutters align-items-center">
@@ -199,7 +281,7 @@
                             </div>
                         </div>
 
-                        <div class="col-xl-3 col-md-6 mb-3">
+                        <div class="col-12 col-md-6 col-xl-3">
                             <div class="card border-left-info shadow h-100 py-2">
                                 <div class="card-body">
                                     <div class="row no-gutters align-items-center">
@@ -231,8 +313,8 @@
                                     </h6>
                                 </div>
                                 <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                    <div class="row g-3">
+                                        <div class="col-6 col-md-4 col-xl-2 mb-3">
                                             <div class="summary-card bg-light p-3 text-center rounded">
                                                 <div class="summary-icon bg-primary bg-opacity-10 text-primary mx-auto mb-2">
                                                     <i class="fas fa-list-ol"></i>
@@ -241,7 +323,7 @@
                                                 <div class="text-xs text-muted text-uppercase">{{ __('total_installments') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                        <div class="col-6 col-md-4 col-xl-2 mb-3">
                                             <div class="summary-card bg-light p-3 text-center rounded">
                                                 <div class="summary-icon bg-success bg-opacity-10 text-success mx-auto mb-2">
                                                     <i class="fas fa-check-circle"></i>
@@ -250,7 +332,7 @@
                                                 <div class="text-xs text-muted text-uppercase">{{ __('paid') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                        <div class="col-6 col-md-4 col-xl-2 mb-3">
                                             <div class="summary-card bg-light p-3 text-center rounded">
                                                 <div class="summary-icon bg-warning bg-opacity-10 text-warning mx-auto mb-2">
                                                     <i class="fas fa-half"></i>
@@ -259,7 +341,7 @@
                                                 <div class="text-xs text-muted text-uppercase">{{ __('partial') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                        <div class="col-6 col-md-4 col-xl-2 mb-3">
                                             <div class="summary-card bg-light p-3 text-center rounded">
                                                 <div class="summary-icon bg-danger bg-opacity-10 text-danger mx-auto mb-2">
                                                     <i class="fas fa-exclamation-triangle"></i>
@@ -268,7 +350,7 @@
                                                 <div class="text-xs text-muted text-uppercase">{{ __('overdue') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                        <div class="col-6 col-md-4 col-xl-2 mb-3">
                                             <div class="summary-card bg-light p-3 text-center rounded">
                                                 <div class="summary-icon bg-danger bg-opacity-10 text-danger mx-auto mb-2">
                                                     <i class="fas fa-clock"></i>
@@ -277,7 +359,7 @@
                                                 <div class="text-xs text-muted text-uppercase">{{ __('total_overdue_days') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-2 col-md-4 col-6 mb-3">
+                                        <div class="col-6 col-md-4 col-xl-2 mb-3">
                                             <div class="summary-card bg-light p-3 text-center rounded">
                                                 <div class="summary-icon bg-secondary bg-opacity-10 text-secondary mx-auto mb-2">
                                                     <i class="fas fa-calendar-alt"></i>
@@ -287,26 +369,26 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="row mt-2">
-                                        <div class="col-xl-3 col-md-6 mb-2">
+                                    <div class="row g-3 mt-2">
+                                        <div class="col-6 col-md-3 mb-2">
                                             <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-danger">
                                                 <div class="h5 mb-0 font-weight-bold text-danger">{{ number_format($globalSummary['total_penalties'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
                                                 <div class="text-xs text-muted text-uppercase">{{ __('total_penalties') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-3 col-md-6 mb-2">
+                                        <div class="col-6 col-md-3 mb-2">
                                             <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-success">
                                                 <div class="h5 mb-0 font-weight-bold text-success">{{ number_format($globalSummary['total_paid'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
                                                 <div class="text-xs text-muted text-uppercase">{{ __('total_paid') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-3 col-md-6 mb-2">
+                                        <div class="col-6 col-md-3 mb-2">
                                             <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-primary">
                                                 <div class="h5 mb-0 font-weight-bold text-primary">{{ number_format($globalSummary['total_due'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
                                                 <div class="text-xs text-muted text-uppercase">{{ __('total_due') }}</div>
                                             </div>
                                         </div>
-                                        <div class="col-xl-3 col-md-6 mb-2">
+                                        <div class="col-6 col-md-3 mb-2">
                                             <div class="summary-card bg-light p-3 text-center rounded border-start border-3 border-warning">
                                                 <div class="h5 mb-0 font-weight-bold text-warning">{{ number_format($globalSummary['total_balance'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</div>
                                                 <div class="text-xs text-muted text-uppercase">{{ __('total_outstanding') }}</div>
@@ -321,24 +403,25 @@
 
                     <!-- Member Search -->
                     <div class="row mb-4">
-                        <div class="col-md-8 offset-md-2">
+                        <div class="col-12">
                             <form method="GET" action="{{ route('collector.payments.collect') }}" class="mb-4" id="memberSearchForm">
-                                <div class="input-group input-group-lg">
+                                <div class="d-flex flex-column gap-2">
                                     <input type="text"
                                            name="search"
                                            id="search-input"
-                                           class="form-control"
+                                           class="form-control form-control-lg w-100"
                                            placeholder="{{ __('search_payment_member_placeholder') }}"
                                            value="{{ $search }}"
-                                           autofocus>
-                                    <div class="input-group-append">
-                                        <button type="button" class="btn btn-outline-primary d-flex align-items-center justify-content-center px-4" id="btn-qr-scanner"
+                                           autofocus
+                                           style="min-height: 44px;">
+                                    <div class="d-flex flex-column flex-md-row gap-2 w-100">
+                                        <button type="button" class="btn btn-outline-primary d-flex align-items-center justify-content-center px-4 w-100" id="btn-qr-scanner"
                                                 title="{{ __('scan_member_qr_code') }}" data-toggle="tooltip"
-                                                style="min-width: 56px; height: 100%;">
+                                                style="min-width: 56px; min-height: 44px;">
                                             <i class="fas fa-qrcode fa-lg"></i>
                                         </button>
-                                        <button class="btn btn-success d-flex align-items-center px-4" type="submit"
-                                                style="height: 100%;">
+                                        <button class="btn btn-success d-flex align-items-center justify-content-center px-4 w-100 flex-grow-1" type="submit"
+                                                style="min-height: 44px;">
                                             <i class="fas fa-search mr-2"></i> {{ __('find_member') }}
                                         </button>
                                     </div>
@@ -359,19 +442,19 @@
                             </span>
                         </div>
                         <div class="card-body p-0">
-                            <div class="table-responsive">
+                            <div class="table-responsive table-responsive-custom">
                                 <table class="table table-hover mb-0" id="memberPortfolioTable">
                                     <thead class="table-light">
                                         <tr>
-                                            <th width="50">#</th>
-                                            <th>{{ __('member') }}</th>
-                                            <th>{{ __('zone') }}</th>
-                                            <th class="text-end">{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                            <th class="text-end">{{ __('total_balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                            <th class="text-center" style="min-width: 150px;">{{ __('repayment_progress') }}</th>
-                                            <th>{{ __('status') }}</th>
-                                            <th class="text-end">{{ __('total_penalties') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                            <th width="120">{{ __('actions') }}</th>
+                                            <th width="50" data-label="#">#</th>
+                                            <th data-label="{{ __('member') }}">{{ __('member') }}</th>
+                                            <th data-label="{{ __('zone') }}">{{ __('zone') }}</th>
+                                            <th class="text-end" data-label="{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-end" data-label="{{ __('total_balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('total_balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-center" style="min-width: 150px;" data-label="{{ __('repayment_progress') }}">{{ __('repayment_progress') }}</th>
+                                            <th data-label="{{ __('status') }}">{{ __('status') }}</th>
+                                            <th class="text-end" data-label="{{ __('total_penalties') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('total_penalties') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th width="120" data-label="{{ __('actions') }}">{{ __('actions') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -467,8 +550,8 @@
                                                 }
                                             @endphp
                                             <tr>
-                                                <td class="text-muted">{{ $index + 1 }}</td>
-                                                <td class="member-cell">
+                                                <td class="text-muted" data-label="#">{{ $index + 1 }}</td>
+                                                <td class="member-cell" data-label="{{ __('member') }}">
                                                     <div class="d-flex align-items-center">
                                                         <div class="member-avatar me-3" style="background: {{ $avatarBg }};">
                                                             {{ $initials }}
@@ -482,7 +565,7 @@
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td data-label="{{ __('zone') }}">
                                                     @if($portfolioMember->zone)
                                                         <span class="zone-badge-pill">
                                                             <i class="fas fa-map-marker-alt"></i> {{ $portfolioMember->zone->name }}
@@ -493,11 +576,11 @@
                                                         </span>
                                                     @endif
                                                 </td>
-                                                <td class="text-end amount-cell font-weight-bold">{{ number_format($totalAmountDue, 2) }}</td>
-                                                <td class="text-end amount-cell font-weight-bold {{ $totalBalance > 0 ? 'text-danger' : 'text-success' }}">
+                                                <td class="text-end amount-cell font-weight-bold" data-label="{{ __('amount_due') }}">{{ number_format($totalAmountDue, 2) }}</td>
+                                                <td class="text-end amount-cell font-weight-bold {{ $totalBalance > 0 ? 'text-danger' : 'text-success' }}" data-label="{{ __('total_balance') }}">
                                                     {{ number_format($totalBalance, 2) }}
                                                 </td>
-                                                <td class="text-center">
+                                                <td class="text-center" data-label="{{ __('repayment_progress') }}">
                                                     <div class="d-flex flex-column align-items-center">
                                                         <div class="progress progress-sm w-100" style="height: 8px; min-width: 120px;" title="{{ $progressPercentage }}% {{ __('repaid') }}">
                                                             <div class="progress-bar {{ $progressClass }}"
@@ -511,7 +594,7 @@
                                                         <small class="text-muted text-center d-block mt-1">{{ $progressPercentage }}% {{ __('repaid') }}</small>
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td data-label="{{ __('status') }}">
                                                     <span class="{{ $statusClass }}">
                                                         <i class="{{ $statusIcon }}"></i> {{ $statusLabel }}
                                                     </span>
@@ -523,10 +606,10 @@
                                                     </div>
                                                     @endif
                                                 </td>
-                                                <td class="text-end amount-cell penalty font-weight-bold">{{ number_format($totalPenalties, 2) }}</td>
-                                                <td class="text-center">
+                                                <td class="text-end amount-cell penalty font-weight-bold" data-label="{{ __('total_penalties') }}">{{ number_format($totalPenalties, 2) }}</td>
+                                                <td class="text-center" data-label="{{ __('actions') }}">
                                                     <a href="{{ route('collector.payments.collect') }}?search={{ $portfolioMember->membership_number }}"
-                                                       class="btn btn-sm btn-outline-success" title="{{ __('collect_from_member') }}">
+                                                       class="btn btn-sm btn-outline-success w-100 w-md-auto" title="{{ __('collect_from_member') }}" style="min-height: 44px;">
                                                         <i class="fas fa-hand-holding-usd me-1"></i> {{ __('collect') }}
                                                     </a>
                                                 </td>
@@ -543,17 +626,17 @@
                         <!-- Member Info -->
                         <div class="alert alert-info">
                             <div class="row">
-                                <div class="col-md-6">
+                                <div class="col-12 col-md-6">
                                     <h5><i class="fas fa-user"></i> {{ $member->name }}</h5>
                                     <p class="mb-1"><strong>{{ __('membership_number') }}:</strong> {{ $member->membership_number }}</p>
                                     <p class="mb-1"><strong>{{ __('phone') }}:</strong> {{ $member->phone_number }}</p>
                                     <p class="mb-1"><strong>{{ __('zone') }}:</strong> {{ $member->collection_zone ?? 'N/A' }}</p>
                                 </div>
-                                <div class="col-md-6 text-md-right">
-                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="refreshMemberSummary({{ $member->id }})">
+                                <div class="col-12 col-md-6 d-flex flex-column flex-md-row justify-content-md-end gap-2 mt-3 mt-md-0">
+                                    <button type="button" class="btn btn-sm btn-outline-primary w-100 w-md-auto" onclick="refreshMemberSummary({{ $member->id }})" style="min-height: 44px;">
                                         <i class="fas fa-sync-alt"></i> {{ __('refresh') }}
                                     </button>
-                                    <a href="{{ route('collector.payments.collect') }}" class="btn btn-sm btn-outline-secondary ml-2">
+                                    <a href="{{ route('collector.payments.collect') }}" class="btn btn-sm btn-outline-secondary w-100 w-md-auto" style="min-height: 44px;">
                                         <i class="fas fa-times"></i> {{ __('clear_search') }}
                                     </a>
                                 </div>
@@ -598,24 +681,26 @@
                                         </div>
                                     </div>
                                     <div class="card-body">
-                                        <table class="table table-sm table-installments">
+                                        <div class="table-responsive table-responsive-custom">
+                                            <table class="table table-sm table-installments">
                                             <thead>
                                                 <tr>
-                                                    <th width="50">
+                                                    <th width="50" data-label="{{ __('select') }}">
                                                         <input type="checkbox"
                                                                class="select-all"
-                                                               data-loan="{{ $loan->id }}">
+                                                               data-loan="{{ $loan->id }}"
+                                                               style="min-width: 20px; min-height: 20px;">
                                                     </th>
-                                                    <th>{{ __('installment') }}</th>
-                                                    <th>{{ __('due_date') }}</th>
-                                                    <th>{{ __('overdue_days') }}</th>
-                                                    <th>{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                                    <th>{{ __('amount_paid') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                                    <th>{{ __('penalty') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                                    <th>{{ __('total_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                                    <th>{{ __('balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                                    <th class="progress-cell">{{ __('progress') }}</th>
-                                                    <th>{{ __('status') }}</th>
+                                                    <th data-label="{{ __('installment') }}">{{ __('installment') }}</th>
+                                                    <th data-label="{{ __('due_date') }}">{{ __('due_date') }}</th>
+                                                    <th data-label="{{ __('overdue_days') }}">{{ __('overdue_days') }}</th>
+                                                    <th data-label="{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th data-label="{{ __('amount_paid') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('amount_paid') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th data-label="{{ __('penalty') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('penalty') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th data-label="{{ __('total_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('total_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th data-label="{{ __('balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                                    <th class="progress-cell" data-label="{{ __('progress') }}">{{ __('progress') }}</th>
+                                                    <th data-label="{{ __('status') }}">{{ __('status') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -674,19 +759,20 @@
                                                         }
                                                     @endphp
                                                     <tr class="{{ $isOverdue ? 'table-danger' : '' }}">
-                                                        <td>
+                                                        <td data-label="{{ __('select') }}">
                                                             @if($balance > 0)
                                                             <input type="checkbox"
                                                                    class="repayment-checkbox loan-{{ $loan->id }}"
                                                                    name="repayments[]"
                                                                    value="{{ $repayment->id }}"
                                                                    data-amount="{{ $balance }}"
-                                                                   data-loan="{{ $loan->id }}">
+                                                                   data-loan="{{ $loan->id }}"
+                                                                   style="min-width: 20px; min-height: 20px;">
                                                             @endif
                                                         </td>
-                                                        <td>{{ $repayment->installment_number }}</td>
-                                                        <td>{{ $repayment->due_date->format('d/m/Y') }}</td>
-                                                        <td>
+                                                        <td data-label="{{ __('installment') }}">{{ $repayment->installment_number }}</td>
+                                                        <td data-label="{{ __('due_date') }}">{{ $repayment->due_date->format('d/m/Y') }}</td>
+                                                        <td data-label="{{ __('overdue_days') }}">
                                                             @if($daysOverdue > 0)
                                                                 <span class="overdue-days-badge {{ $overdueBadgeClass }}">
                                                                     <i class="fas fa-clock"></i> {{ $daysOverdue }} {{ __('days') }}
@@ -697,9 +783,9 @@
                                                                 </span>
                                                             @endif
                                                         </td>
-                                                        <td class="amount-cell">{{ number_format($effectiveDue, 2) }}</td>
-                                                        <td class="amount-cell">{{ number_format($totalPaid - min($totalPaid, $currentPenalty), 2) }}</td>
-                                                        <td class="amount-cell penalty">
+                                                        <td class="amount-cell" data-label="{{ __('amount_due') }}">{{ number_format($effectiveDue, 2) }}</td>
+                                                        <td class="amount-cell" data-label="{{ __('amount_paid') }}">{{ number_format($totalPaid - min($totalPaid, $currentPenalty), 2) }}</td>
+                                                        <td class="amount-cell penalty" data-label="{{ __('penalty') }}">
                                                             @if($currentPenalty > 0)
                                                                 {{ number_format($currentPenalty, 2) }}
                                                                 <small class="text-muted d-block">({{ __('penalty_applied') }})</small>
@@ -707,11 +793,11 @@
                                                                 <span class="text-muted">-</span>
                                                             @endif
                                                         </td>
-                                                        <td class="amount-cell font-weight-bold">{{ number_format($totalDue, 2) }}</td>
-                                                        <td class="amount-cell font-weight-bold {{ $balance > 0 ? 'text-danger' : 'text-success' }}">
+                                                        <td class="amount-cell font-weight-bold" data-label="{{ __('total_due') }}">{{ number_format($totalDue, 2) }}</td>
+                                                        <td class="amount-cell font-weight-bold {{ $balance > 0 ? 'text-danger' : 'text-success' }}" data-label="{{ __('balance') }}">
                                                             {{ number_format($balance, 2) }}
                                                         </td>
-                                                        <td class="progress-cell">
+                                                        <td class="progress-cell" data-label="{{ __('progress') }}">
                                                             <div class="progress progress-sm" title="{{ $progressPercentage }}% {{ __('repaid') }}">
                                                                 <div class="progress-bar {{ $progressClass }}"
                                                                      role="progressbar"
@@ -723,7 +809,7 @@
                                                             </div>
                                                             <small class="text-muted d-block text-center mt-1">{{ $progressPercentage }}%</small>
                                                         </td>
-                                                        <td>
+                                                        <td data-label="{{ __('status') }}">
                                                             <span class="status-badge-dynamic {{ $repayment->status === 'paid' ? 'paid' : ($isPartial ? 'partial' : ($isOverdue ? 'overdue' : 'pending')) }}">
                                                                 <i class="{{ $badgeIcon }}"></i> {{ $badgeLabel }}
                                                             </span>
@@ -762,8 +848,8 @@
                                             </div>
                                         </div>
 
-                                        <div class="row">
-                                            <div class="col-md-6">
+                                        <div class="row g-3">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="amount">{{ __('payment_amount') }} <span class="text-danger">*</span></label>
                                                     <div class="input-group">
@@ -776,14 +862,15 @@
                                                                class="form-control form-control-lg"
                                                                required
                                                                step="0.01"
-                                                               min="0.01">
+                                                               min="0.01"
+                                                               style="min-height: 44px;">
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div class="col-md-6">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="payment_method">{{ __('payment_method') }} <span class="text-danger">*</span></label>
-                                                    <select name="payment_method" id="payment_method" class="form-control form-control-lg" required>
+                                                    <select name="payment_method" id="payment_method" class="form-control form-control-lg" required style="min-height: 44px;">
                                                         <option value="cash">{{ __('cash') }}</option>
                                                         <option value="mpesa">{{ __('mpesa') }}</option>
                                                         <option value="airtel_money">{{ __('airtel_money') }}</option>
@@ -794,32 +881,34 @@
                                             </div>
                                         </div>
 
-                                        <div class="row">
-                                            <div class="col-md-6">
+                                        <div class="row g-3">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="reference_number">{{ __('reference_number') }} ({{ __('optional') }})</label>
                                                     <input type="text"
                                                            name="reference_number"
                                                            id="reference_number"
                                                            class="form-control"
-                                                           placeholder="e.g., Transaction ID, Cheque Number">
+                                                           placeholder="e.g., Transaction ID, Cheque Number"
+                                                           style="min-height: 44px;">
                                                 </div>
                                             </div>
-                                            <div class="col-md-6">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="notes">{{ __('notes') }} ({{ __('optional') }})</label>
                                                     <input type="text"
                                                            name="notes"
                                                            id="notes"
                                                            class="form-control"
-                                                           placeholder="{{ __('any_additional_notes') }}">
+                                                           placeholder="{{ __('any_additional_notes') }}"
+                                                           style="min-height: 44px;">
                                                 </div>
                                             </div>
                                         </div>
 
                                         <div class="row mt-3">
                                             <div class="col-12">
-                                                <button type="submit" class="btn btn-success btn-lg btn-block" id="submitBtn" disabled>
+                                                <button type="submit" class="btn btn-success btn-lg w-100" id="submitBtn" disabled style="min-height: 52px;">
                                                     <i class="fas fa-check-circle"></i> {{ __('process_payment') }}
                                                 </button>
                                             </div>

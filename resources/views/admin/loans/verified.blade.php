@@ -3,82 +3,84 @@
 @section('title', __('verified_loan_applications_ready'))
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid px-4 py-4">
     <div class="row">
         <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">{{ __('verified_loan_applications_ready') }}</h3>
-                    <div class="card-tools">
-                        <a href="{{ route('admin.loans.index') }}" class="btn btn-default btn-sm">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h3 class="card-title mb-0">{{ __('verified_loan_applications_ready') }}</h3>
+                    <div class="card-tools d-flex flex-wrap gap-2">
+                        <a href="{{ route('admin.loans.index') }}" class="btn btn-secondary" style="min-height: 44px;">
                             <i class="fas fa-arrow-left"></i> {{ __('back_to_all_loans') }}
                         </a>
                     </div>
                 </div>
                 <div class="card-body">
                     <!-- Summary Info -->
-                    <div class="row mb-4">
-                        <div class="col-md-4">
-                            <div class="small-box bg-success">
-                                <div class="inner">
-                                    <h3>{{ $loans->total() }}</h3>
-                                    <p>{{ __('total_verified_applications') }}</p>
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-4">
+                            <div class="small-box bg-success text-white shadow-sm rounded">
+                                <div class="inner p-3">
+                                    <h3 class="mb-1">{{ $loans->total() }}</h3>
+                                    <p class="mb-0">{{ __('total_verified_applications') }}</p>
                                 </div>
-                                <div class="icon">
-                                    <i class="fas fa-check-circle"></i>
+                                <div class="icon d-flex align-items-center justify-content-center">
+                                    <i class="fas fa-check-circle fa-2x"></i>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="small-box bg-info">
-                                <div class="inner">
+                        <div class="col-12 col-md-4">
+                            <div class="small-box bg-info text-white shadow-sm rounded">
+                                <div class="inner p-3">
                                     @php
                                         $totalAmount = $loans->sum('amount_applied');
                                     @endphp
-                                    <h3>{{ number_format($totalAmount, 2) }}</h3>
-                                    <p>{{ __('total_amount_applied') }}</p>
+                                    <h3 class="mb-1">{{ number_format($totalAmount, 2) }}</h3>
+                                    <p class="mb-0">{{ __('total_amount_applied') }}</p>
                                 </div>
-                                <div class="icon">
-                                    <i class="fas fa-money-bill-wave"></i>
+                                <div class="icon d-flex align-items-center justify-content-center">
+                                    <i class="fas fa-money-bill-wave fa-2x"></i>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="small-box bg-warning">
-                                <div class="inner">
+                        <div class="col-12 col-md-4">
+                            <div class="small-box bg-warning text-white shadow-sm rounded">
+                                <div class="inner p-3">
                                     @php
                                         $avgAmount = $loans->count() > 0 ? $totalAmount / $loans->count() : 0;
                                     @endphp
-                                    <h3>{{ number_format($avgAmount, 2) }}</h3>
-                                    <p>{{ __('average_loan_amount') }}</p>
+                                    <h3 class="mb-1">{{ number_format($avgAmount, 2) }}</h3>
+                                    <p class="mb-0">{{ __('average_loan_amount') }}</p>
                                 </div>
-                                <div class="icon">
-                                    <i class="fas fa-chart-line"></i>
+                                <div class="icon d-flex align-items-center justify-content-center">
+                                    <i class="fas fa-chart-line fa-2x"></i>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Search and Filter -->
-                    <div class="row mb-4">
-                        <div class="col-md-12">
-                            <form method="GET" action="{{ route('admin.loans.verified') }}" class="form-inline">
-                                <div class="input-group w-100">
+                    <div class="row g-3 mb-4">
+                        <div class="col-12">
+                            <form method="GET" action="{{ route('admin.loans.verified') }}" class="row g-3 align-items-end">
+                                <div class="col-12 col-md-4">
+                                    <label for="search" class="form-label visually-hidden">{{ __('search_verified_placeholder') }}</label>
                                     <input type="text"
                                            name="search"
+                                           id="search"
                                            class="form-control"
                                            placeholder="{{ __('search_verified_placeholder') }}"
-                                           value="{{ request('search') }}">
-                                    <div class="input-group-append">
-                                        <button class="btn btn-outline-secondary" type="submit">
-                                            <i class="fas fa-search"></i> {{ __('search') }}
-                                        </button>
-                                        @if(request('search') || request('treasurer_id') || request('date_from') || request('date_to'))
-                                            <a href="{{ route('admin.loans.verified') }}" class="btn btn-outline-danger">
-                                                <i class="fas fa-times"></i> {{ __('clear_filters') }}
-                                            </a>
-                                        @endif
-                                    </div>
+                                           value="{{ request('search') }}" style="min-height: 44px;">
+                                </div>
+                                <div class="col-12 col-md-8 d-flex flex-wrap gap-2">
+                                    <button class="btn btn-outline-secondary" type="submit" style="min-height: 44px;">
+                                        <i class="fas fa-search"></i> {{ __('search') }}
+                                    </button>
+                                    @if(request('search') || request('treasurer_id') || request('date_from') || request('date_to'))
+                                        <a href="{{ route('admin.loans.verified') }}" class="btn btn-outline-danger" style="min-height: 44px;">
+                                            <i class="fas fa-times"></i> {{ __('clear_filters') }}
+                                        </a>
+                                    @endif
                                 </div>
                             </form>
                         </div>
@@ -86,7 +88,7 @@
 
                     <!-- Advanced Filters (Collapsible) -->
                     <div class="mb-4">
-                        <button class="btn btn-sm btn-link" type="button" data-toggle="collapse" data-target="#advancedFilters">
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#advancedFilters" style="min-height: 44px;">
                             <i class="fas fa-filter"></i> {{ __('advanced_filters') }}
                         </button>
                         <div class="collapse {{ request('date_from') || request('date_to') || request('treasurer_id') ? 'show' : '' }}" id="advancedFilters">
@@ -96,49 +98,45 @@
                                         <input type="hidden" name="search" value="{{ request('search') }}">
                                     @endif
 
-                                    <div class="row">
-                                        <div class="col-md-3">
-                                            <div class="form-group">
-                                                <label>{{ __('date_from') }}</label>
-                                                <input type="date"
-                                                       name="date_from"
-                                                       class="form-control"
-                                                       value="{{ request('date_from') }}">
-                                            </div>
+                                    <div class="row g-3">
+                                        <div class="col-12 col-md-3">
+                                            <label for="date_from" class="form-label">{{ __('date_from') }}</label>
+                                            <input type="date"
+                                                   name="date_from"
+                                                   id="date_from"
+                                                   class="form-control"
+                                                   value="{{ request('date_from') }}" style="min-height: 44px;">
                                         </div>
-                                        <div class="col-md-3">
-                                            <div class="form-group">
-                                                <label>{{ __('date_to') }}</label>
-                                                <input type="date"
-                                                       name="date_to"
-                                                       class="form-control"
-                                                       value="{{ request('date_to') }}">
-                                            </div>
+                                        <div class="col-12 col-md-3">
+                                            <label for="date_to" class="form-label">{{ __('date_to') }}</label>
+                                            <input type="date"
+                                                   name="date_to"
+                                                   id="date_to"
+                                                   class="form-control"
+                                                   value="{{ request('date_to') }}" style="min-height: 44px;">
                                         </div>
-                                        <div class="col-md-3">
-                                            <div class="form-group">
-                                                <label>{{ __('min_amount') }}</label>
-                                                <input type="number"
-                                                       name="min_amount"
-                                                       class="form-control"
-                                                       value="{{ request('min_amount') }}"
-                                                       step="0.01">
-                                            </div>
+                                        <div class="col-12 col-md-3">
+                                            <label for="min_amount" class="form-label">{{ __('min_amount') }}</label>
+                                            <input type="number"
+                                                   name="min_amount"
+                                                   id="min_amount"
+                                                   class="form-control"
+                                                   value="{{ request('min_amount') }}"
+                                                   step="0.01" style="min-height: 44px;">
                                         </div>
-                                        <div class="col-md-3">
-                                            <div class="form-group">
-                                                <label>{{ __('max_amount') }}</label>
-                                                <input type="number"
-                                                       name="max_amount"
-                                                       class="form-control"
-                                                       value="{{ request('max_amount') }}"
-                                                       step="0.01">
-                                            </div>
+                                        <div class="col-12 col-md-3">
+                                            <label for="max_amount" class="form-label">{{ __('max_amount') }}</label>
+                                            <input type="number"
+                                                   name="max_amount"
+                                                   id="max_amount"
+                                                   class="form-control"
+                                                   value="{{ request('max_amount') }}"
+                                                   step="0.01" style="min-height: 44px;">
                                         </div>
                                     </div>
-                                    <div class="row mt-2">
-                                        <div class="col-md-12 text-right">
-                                            <button type="submit" class="btn btn-primary btn-sm">
+                                    <div class="row g-3 mt-2">
+                                        <div class="col-12 text-md-end">
+                                            <button type="submit" class="btn btn-primary" style="min-height: 44px;">
                                                 <i class="fas fa-filter"></i> {{ __('apply_filters') }}
                                             </button>
                                         </div>
@@ -149,30 +147,30 @@
                     </div>
 
                     <!-- Loans Table -->
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-striped table-hover">
+                    <div class="table-responsive table-responsive-custom">
+                        <table class="table table-bordered table-striped table-hover mb-0">
                             <thead class="bg-success text-white">
                                 <tr>
-                                    <th width="50">#</th>
-                                    <th>{{ __('application_number') }}</th>
-                                    <th>{{ __('member_details') }}</th>
-                                    <th>{{ __('loan_details') }}</th>
-                                    <th>{{ __('verification_info') }}</th>
-                                    <th>{{ __('guarantors') }}</th>
-                                    <th>{{ __('documents') }}</th>
-                                    <th width="150">{{ __('actions') }}</th>
+                                    <th data-label="#">#</th>
+                                    <th data-label="{{ __('application_number') }}">{{ __('application_number') }}</th>
+                                    <th data-label="{{ __('member_details') }}">{{ __('member_details') }}</th>
+                                    <th data-label="{{ __('loan_details') }}">{{ __('loan_details') }}</th>
+                                    <th data-label="{{ __('verification_info') }}">{{ __('verification_info') }}</th>
+                                    <th data-label="{{ __('guarantors') }}">{{ __('guarantors') }}</th>
+                                    <th data-label="{{ __('documents') }}">{{ __('documents') }}</th>
+                                    <th data-label="{{ __('actions') }}">{{ __('actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($loans as $index => $loan)
                                 <tr>
-                                    <td>{{ $loans->firstItem() + $index }}</td>
-                                    <td>
+                                    <td data-label="#">{{ $loans->firstItem() + $index }}</td>
+                                    <td data-label="{{ __('application_number') }}">
                                         <strong>{{ $loan->application_number }}</strong>
                                         <br>
                                         <small class="text-muted">{{ __('applied') }}: {{ $loan->created_at->format('d/m/Y') }}</small>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('member_details') }}">
                                         <strong>{{ $loan->user->name }}</strong>
                                         <br>
                                         <small class="text-muted">
@@ -181,7 +179,7 @@
                                             <i class="fas fa-phone"></i> {{ $loan->user->phone ?? __('n_a') }}
                                         </small>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('loan_details') }}">
                                         <strong class="text-primary">{{ number_format($loan->amount_applied, 2) }}</strong>
                                         <br>
                                         <small class="text-muted">
@@ -194,10 +192,10 @@
                                                 {{ __('n_a') }}
                                             @endif
                                             <br>
-                                            <span class="badge bg-success">{{ __('verified') }}</span>
+                                            <span class="badge bg-success px-3 py-2">{{ __('verified') }}</span>
                                         </small>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('verification_info') }}">
                                         <strong>{{ __('verified_by') }}: {{ $loan->verifier->name ?? $loan->treasurer->name ?? __('n_a') }}</strong>
                                         <br>
                                         <small class="text-muted">
@@ -205,18 +203,18 @@
                                         </small>
                                         @if($loan->verification_notes)
                                             <br>
-                                            <span class="badge bg-info" title="{{ $loan->verification_notes }}">
+                                            <span class="badge bg-info px-3 py-2" title="{{ $loan->verification_notes }}">
                                                 <i class="fas fa-sticky-note"></i> {{ __('notes') }}
                                             </span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('guarantors') }}">
                                         @php
                                             $verifiedCount = $loan->guarantors->where('status', 'verified')->count();
                                             $totalCount = $loan->guarantors->count();
                                             $allVerified = $totalCount > 0 && $verifiedCount == $totalCount;
                                         @endphp
-                                        <span class="badge bg-{{ $allVerified ? 'success' : 'warning' }}">
+                                        <span class="badge bg-{{ $allVerified ? 'success' : 'warning' }} px-3 py-2">
                                             {{ $verifiedCount }}/{{ $totalCount }} {{ \Illuminate\Support\Str::plural(__('verified'), $verifiedCount) }}
                                         </span>
                                         <br>
@@ -231,12 +229,12 @@
                                             @endif
                                         </small>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('documents') }}">
                                         @php
                                             $docCount = $loan->documents->count();
                                             $verifiedDocCount = $loan->documents->where('verification_status', 'verified')->count();
                                         @endphp
-                                        <span class="badge bg-{{ $docCount > 0 ? 'success' : 'secondary' }}">
+                                        <span class="badge bg-{{ $docCount > 0 ? 'success' : 'secondary' }} px-3 py-2">
                                             {{ $docCount }} {{ \Illuminate\Support\Str::plural(__('file'), $docCount) }}
                                         </span>
                                         @if($docCount > 0)
@@ -246,37 +244,36 @@
                                             </small>
                                         @endif
                                     </td>
-                                   <td>
-                                    <div class="btn-group">
-                                        <a href="{{ route('admin.loans.show', $loan) }}"
-                                           class="btn btn-sm btn-info"
-                                           title="{{ __('view_details') }}">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                        <button type="button"
-                                                class="btn btn-sm btn-success dropdown-toggle dropdown-toggle-split"
-                                                data-bs-toggle="dropdown"
-                                                aria-expanded="false"
-                                                title="{{ __('actions') }}">
-                                            <span class="sr-only">Toggle Dropdown</span>
-                                        </button>
-                                        <div class="dropdown-menu">
-                                            <a class="dropdown-item" href="{{ route('admin.loans.show', $loan) }}">
-                                                <i class="fas fa-eye text-info"></i> {{ __('view_details') }}
+                                   <td data-label="{{ __('actions') }}">
+                                        <div class="btn-group btn-group-sm d-flex flex-wrap gap-2" role="group">
+                                            <a href="{{ route('admin.loans.show', $loan) }}"
+                                               class="btn btn-outline-info" title="{{ __('view_details') }}" style="min-height: 44px; min-width: 44px;">
+                                                <i class="fas fa-eye"></i>
                                             </a>
-                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#approveModal{{ $loan->id }}">
-                                                <i class="fas fa-check-circle text-success"></i> {{ __('approve_loan') }}
-                                            </a>
-                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#rejectModal{{ $loan->id }}">
-                                                <i class="fas fa-times-circle text-danger"></i> {{ __('reject_loan') }}
-                                            </a>
-                                            <div class="dropdown-divider"></div>
-                                            <a class="dropdown-item" href="{{ route('admin.loans.show', $loan) }}#documents">
-                                                <i class="fas fa-file-alt text-warning"></i> {{ __('view_documents') }}
-                                            </a>
+                                            <button type="button"
+                                                    class="btn btn-outline-success dropdown-toggle dropdown-toggle-split"
+                                                    data-bs-toggle="dropdown"
+                                                    aria-expanded="false"
+                                                    title="{{ __('actions') }}" style="min-height: 44px; min-width: 44px;">
+                                                <span class="visually-hidden">Toggle Dropdown</span>
+                                            </button>
+                                            <div class="dropdown-menu">
+                                                <a class="dropdown-item" href="{{ route('admin.loans.show', $loan) }}">
+                                                    <i class="fas fa-eye text-info"></i> {{ __('view_details') }}
+                                                </a>
+                                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#approveModal{{ $loan->id }}">
+                                                    <i class="fas fa-check-circle text-success"></i> {{ __('approve_loan') }}
+                                                </a>
+                                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#rejectModal{{ $loan->id }}">
+                                                    <i class="fas fa-times-circle text-danger"></i> {{ __('reject_loan') }}
+                                                </a>
+                                                <div class="dropdown-divider"></div>
+                                                <a class="dropdown-item" href="{{ route('admin.loans.show', $loan) }}#documents">
+                                                    <i class="fas fa-file-alt text-warning"></i> {{ __('view_documents') }}
+                                                </a>
+                                            </div>
                                         </div>
-                                    </div>
-                                </td>
+                                    </td>
                                 </tr>
                                 @empty
                                 <tr>
@@ -292,18 +289,15 @@
                     </div>
 
                     <!-- Pagination -->
-                    <div class="row mt-4">
-                        <div class="col-md-12">
-                            <div class="d-flex justify-content-center">
-                                {{ $loans->appends(request()->query())->links() }}
-                            </div>
-                        </div>
+                    <div class="d-flex justify-content-center mt-4">
+                        {{ $loans->appends(request()->query())->links() }}
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+@endsection
 
 <!-- Approve Modals -->
 @foreach($loans as $loan)
@@ -327,8 +321,8 @@
                     </div>
 
                     <!-- Approved Amount -->
-                    <div class="form-group">
-                        <label for="amount_approved{{ $loan->id }}">{{ __('approved_amount') }} *</label>
+                    <div class="form-group mb-3">
+                        <label for="amount_approved{{ $loan->id }}" class="form-label">{{ __('approved_amount') }} *</label>
                         <div class="input-group">
                             <div class="input-group-prepend">
                                 <span class="input-group-text">CDF</span>
@@ -341,14 +335,14 @@
                                    step="0.01"
                                    min="1"
                                    max="{{ $loan->amount_applied }}"
-                                   value="{{ $loan->amount_applied }}">
+                                   value="{{ $loan->amount_applied }}" style="min-height: 44px;">
                         </div>
                         <small class="text-muted">{{ __('maximum_amount') }}: {{ number_format($loan->amount_applied, 2) }}</small>
                     </div>
 
                     <!-- Interest Rate -->
-                    <div class="form-group">
-                        <label for="interest_rate{{ $loan->id }}">{{ __('interest_rate') }} (%) *</label>
+                    <div class="form-group mb-3">
+                        <label for="interest_rate{{ $loan->id }}" class="form-label">{{ __('interest_rate') }} (%) *</label>
                         <div class="input-group">
                             <input type="number"
                                    name="interest_rate"
@@ -358,7 +352,7 @@
                                    step="0.1"
                                    min="0"
                                    max="100"
-                                   value="{{ $loan->interest_rate ?? 12 }}">
+                                   value="{{ $loan->interest_rate ?? 12 }}" style="min-height: 44px;">
                             <div class="input-group-append">
                                 <span class="input-group-text">%</span>
                             </div>
@@ -367,10 +361,10 @@
                     </div>
 
                     <!-- Duration & Frequency & Amortization Method -->
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="duration_value{{ $loan->id }}">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <div class="form-group mb-3">
+                                <label for="duration_value{{ $loan->id }}" class="form-label">
                                     {{ __('duration') }} ({{ $loan->repayment_frequency == 'daily' ? __('days') : ($loan->repayment_frequency == 'weekly' ? __('weeks') : __('months')) }})
                                 </label>
                                 <input type="number"
@@ -380,39 +374,39 @@
                                    required
                                    min="1"
                                    max="365"
-                                   value="{{ $loan->duration_value ?? ($loan->duration_months ?? 12) }}">
+                                   value="{{ $loan->duration_value ?? ($loan->duration_months ?? 12) }}" style="min-height: 44px;">
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="repayment_frequency{{ $loan->id }}">{{ __('repayment_frequency') }} *</label>
+                        <div class="col-12 col-md-4">
+                            <div class="form-group mb-3">
+                                <label for="repayment_frequency{{ $loan->id }}" class="form-label">{{ __('repayment_frequency') }} *</label>
                                 <select name="repayment_frequency"
                                         id="repayment_frequency{{ $loan->id }}"
-                                        class="form-control"
+                                        class="form-select"
                                         required
                                         data-days="{{ __('days') }}"
                                         data-weeks="{{ __('weeks') }}"
                                         data-months="{{ __('months') }}"
                                         data-per30days="{{ __('per_30_days') }}"
                                         data-perannum="{{ __('per_annum') }}"
-                                        data-duration="{{ __('duration') }}">
+                                        data-duration="{{ __('duration') }}" style="min-height: 44px;">
                                     <option value="daily" {{ ($loan->repayment_frequency ?? 'daily') == 'daily' ? 'selected' : '' }}>{{ __('daily') }}</option>
                                     <option value="weekly" {{ ($loan->repayment_frequency ?? 'daily') == 'weekly' ? 'selected' : '' }}>{{ __('weekly') }}</option>
                                     <option value="monthly" {{ ($loan->repayment_frequency ?? 'daily') == 'monthly' ? 'selected' : '' }}>{{ __('monthly') }}</option>
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="amortization_method{{ $loan->id }}">{{ __('amortization_method') }} *</label>
+                        <div class="col-12 col-md-4">
+                            <div class="form-group mb-3">
+                                <label for="amortization_method{{ $loan->id }}" class="form-label">{{ __('amortization_method') }} *</label>
                                 <select name="amortization_method"
                                         id="amortization_method{{ $loan->id }}"
-                                        class="form-control"
+                                        class="form-select"
                                         required
                                         data-pato-ndogo="{{ __('pato_ndogo_method') }}"
                                         data-french="{{ __('french_method') }}"
                                         data-flat-rate="{{ __('flat_rate_method') }}"
-                                        data-constant-capital="{{ __('constant_capital_method') }}">
+                                        data-constant-capital="{{ __('constant_capital_method') }}" style="min-height: 44px;">
                                     <option value="pato_ndogo" {{ ($loan->amortization_method ?? 'pato_ndogo') == 'pato_ndogo' ? 'selected' : '' }}>{{ __('pato_ndogo_method') }}</option>
                                     <option value="french" {{ ($loan->amortization_method ?? 'pato_ndogo') == 'french' ? 'selected' : '' }}>{{ __('french_method') }}</option>
                                     <option value="flat_rate" {{ ($loan->amortization_method ?? 'pato_ndogo') == 'flat_rate' ? 'selected' : '' }}>{{ __('flat_rate_method') }}</option>
@@ -423,8 +417,8 @@
                     </div>
 
                     <!-- Adjusted Amount (Pato Ndogo Daily) -->
-                    <div class="form-group" id="adjustedAmountRow{{ $loan->id }}" style="display: none;">
-                        <label for="adjusted_daily_amount{{ $loan->id }}">{{ __('adjusted_periodic_amount') }} <span class="text-info">*</span></label>
+                    <div class="form-group mb-3" id="adjustedAmountRow{{ $loan->id }}" style="display: none;">
+                        <label for="adjusted_daily_amount{{ $loan->id }}" class="form-label">{{ __('adjusted_periodic_amount') }} <span class="text-info">*</span></label>
                         <input type="number"
                                name="adjusted_daily_amount"
                                id="adjusted_daily_amount{{ $loan->id }}"
@@ -432,7 +426,7 @@
                                step="0.01"
                                min="1"
                                value="{{ $loan->adjusted_daily_amount ?? '' }}"
-                               placeholder="{{ __('enter_adjusted_amount_placeholder') }}">
+                               placeholder="{{ __('enter_adjusted_amount_placeholder') }}" style="min-height: 44px;">
                         <small class="text-muted">{{ __('adjust_periodic_amount_hint') }}</small>
                         <!-- Hidden fields for form submission -->
                         <input type="hidden" id="theoretical_daily_amount{{ $loan->id }}" name="theoretical_daily_amount" value="{{ $loan->theoretical_daily_amount ?? '' }}">
@@ -441,25 +435,25 @@
                     </div>
 
                     <!-- Late Penalty Settings -->
-                    <div class="form-group" id="latePenaltyRow{{ $loan->id }}" style="display: none;">
+                    <div class="form-group mb-3" id="latePenaltyRow{{ $loan->id }}" style="display: none;">
                         <div class="card border-warning">
                             <div class="card-header bg-warning text-dark py-2">
                                 <h6 class="m-0 font-weight-bold"><i class="fas fa-exclamation-triangle"></i> {{ __('late_penalty_settings') }}</h6>
                             </div>
                             <div class="card-body">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="custom-control custom-checkbox">
-                                            <input type="checkbox" class="custom-control-input" id="apply_late_penalty{{ $loan->id }}" name="apply_late_penalty" value="1" {{ old('apply_late_penalty', true) ? 'checked' : '' }}>
-                                            <label class="custom-control-label" for="apply_late_penalty{{ $loan->id }}">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="form-check-input" id="apply_late_penalty{{ $loan->id }}" name="apply_late_penalty" value="1" {{ old('apply_late_penalty', true) ? 'checked' : '' }} style="min-height: 20px; min-width: 20px;">
+                                            <label class="form-check-label" for="apply_late_penalty{{ $loan->id }}">
                                                 <strong>{{ __('apply_late_penalty') }}</strong>
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label for="late_penalty_amount{{ $loan->id }}">{{ __('late_penalty_amount') }} (CDF)</label>
-                                            <input type="number" step="1" class="form-control" id="late_penalty_amount{{ $loan->id }}" name="late_penalty_amount" value="{{ $loan->late_penalty_amount ?? 2000 }}" min="0">
+                                    <div class="col-12 col-md-6">
+                                        <div class="form-group mb-3">
+                                            <label for="late_penalty_amount{{ $loan->id }}" class="form-label">{{ __('late_penalty_amount') }} (CDF)</label>
+                                            <input type="number" step="1" class="form-control" id="late_penalty_amount{{ $loan->id }}" name="late_penalty_amount" value="{{ $loan->late_penalty_amount ?? 2000 }}" min="0" style="min-height: 44px;">
                                             <small class="text-muted">{{ __('late_penalty_hint') }}</small>
                                         </div>
                                     </div>
@@ -468,71 +462,71 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label for="approval_notes{{ $loan->id }}">{{ __('approval_notes') }}</label>
+                    <div class="form-group mb-3">
+                        <label for="approval_notes{{ $loan->id }}" class="form-label">{{ __('approval_notes') }}</label>
                         <textarea name="approval_notes"
                                   id="approval_notes{{ $loan->id }}"
                                   class="form-control"
                                   rows="3"
-                                  placeholder="{{ __('approval_notes_placeholder') }}"></textarea>
+                                  placeholder="{{ __('approval_notes_placeholder') }}" style="min-height: 44px;"></textarea>
                     </div>
 
                     <!-- Calculated Summary -->
                     <div class="card bg-light mt-3">
                         <div class="card-body">
                             <h6>{{ __('loan_summary_calculated') }}</h6>
-                            <div class="row">
+                            <div class="row g-2">
                                 <div class="col-6">
                                     <span id="durationLabel{{ $loan->id }}">{{ __('duration') }}:</span>
                                 </div>
-                                <div class="col-6 text-right">
+                                <div class="col-6 text-end">
                                     <strong id="durationDisplay{{ $loan->id }}">-</strong>
                                 </div>
                                 <div class="col-6">
                                     <span id="paymentLabel{{ $loan->id }}">{{ __('periodic_payment') }}:</span>
                                 </div>
-                                <div class="col-6 text-right">
+                                <div class="col-6 text-end">
                                     <strong id="periodicPaymentDisplay{{ $loan->id }}">-</strong>
                                 </div>
                                 <div class="col-6">{{ __('total_interest') }}:</div>
-                                <div class="col-6 text-right">
+                                <div class="col-6 text-end">
                                     <strong id="interest{{ $loan->id }}">-</strong>
                                 </div>
                                 <div class="col-6">{{ __('total_repayable') }}:</div>
-                                <div class="col-6 text-right">
+                                <div class="col-6 text-end">
                                     <strong id="total{{ $loan->id }}">-</strong>
                                 </div>
                                 <div class="col-6">{{ __('interest_rate_label') }}:</div>
-                                <div class="col-6 text-right">
+                                <div class="col-6 text-end">
                                     <strong id="rateDisplay{{ $loan->id }}">-</strong>
                                 </div>
                                 <div class="col-6">{{ __('amortization_method_label') }}:</div>
-                                <div class="col-6 text-right">
+                                <div class="col-6 text-end">
                                     <strong id="methodDisplay{{ $loan->id }}">-</strong>
                                 </div>
                             </div>
 
                             <!-- Adjusted Amount & Gap (Pato Ndogo Daily) -->
-                            <div class="row mt-2" id="adjustedSummaryRow{{ $loan->id }}" style="display: none;">
+                            <div class="row g-2 mt-2" id="adjustedSummaryRow{{ $loan->id }}" style="display: none;">
                                 <div class="col-12">
                                     <hr class="my-2">
-                                    <div class="row">
+                                    <div class="row g-2">
                                         <div class="col-6">{{ __('adjusted_periodic_amount') }}:</div>
-                                        <div class="col-6 text-right">
+                                        <div class="col-6 text-end">
                                             <strong id="adjustedDisplay{{ $loan->id }}">-</strong>
                                         </div>
                                         <div class="col-6">{{ __('theoretical_periodic_amount') }}:</div>
-                                        <div class="col-6 text-right">
+                                        <div class="col-6 text-end">
                                             <strong id="theoreticalDisplay{{ $loan->id }}">-</strong>
                                         </div>
                                         <div class="col-6">
                                             <span class="text-muted" id="gapLabel{{ $loan->id }}">{{ __('gap') }}:</span>
                                         </div>
-                                        <div class="col-6 text-right">
+                                        <div class="col-6 text-end">
                                             <strong class="text-info" id="gapDisplay{{ $loan->id }}">-</strong>
                                         </div>
                                         <div class="col-6">{{ __('total_gap_amount') }}:</div>
-                                        <div class="col-6 text-right">
+                                        <div class="col-6 text-end">
                                             <strong class="text-info" id="totalGapDisplay{{ $loan->id }}">-</strong>
                                         </div>
                                     </div>
@@ -542,10 +536,10 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">
                         <i class="fas fa-times"></i> {{ __('cancel') }}
                     </button>
-                    <button type="submit" class="btn btn-success">
+                    <button type="submit" class="btn btn-success" style="min-height: 44px;">
                         <i class="fas fa-check-circle"></i> {{ __('approve_loan') }}
                     </button>
                 </div>
@@ -572,21 +566,21 @@
                         {{ __('reject_action_warning') }}
                     </div>
 
-                    <div class="form-group">
-                        <label for="rejection_reason{{ $loan->id }}">{{ __('rejection_reason') }} *</label>
+                    <div class="form-group mb-3">
+                        <label for="rejection_reason{{ $loan->id }}" class="form-label">{{ __('rejection_reason') }} *</label>
                         <textarea name="rejection_reason"
                                   id="rejection_reason{{ $loan->id }}"
                                   class="form-control"
                                   rows="4"
                                   required
-                                  placeholder="{{ __('rejection_reason_placeholder') }}"></textarea>
+                                  placeholder="{{ __('rejection_reason_placeholder') }}" style="min-height: 44px;"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">
                         <i class="fas fa-times"></i> {{ __('cancel') }}
                     </button>
-                    <button type="submit" class="btn btn-danger">
+                    <button type="submit" class="btn btn-danger" style="min-height: 44px;">
                         <i class="fas fa-times-circle"></i> {{ __('reject_loan') }}
                     </button>
                 </div>
@@ -596,229 +590,225 @@
 </div>
 @endforeach
 
-@endsection
-
 @push('scripts')
 <script>
-$(document).ready(function() {
-    // Auto-calculate loan summary for each modal
-    @foreach($loans as $loan)
-    (function(loanId, maxAmount) {
-        // Get translation strings from data attributes
-        const translations = {
-            days: $('#repayment_frequency' + loanId).data('days'),
-            weeks: $('#repayment_frequency' + loanId).data('weeks'),
-            months: $('#repayment_frequency' + loanId).data('months'),
-            per30days: $('#repayment_frequency' + loanId).data('per30days'),
-            perAnnum: $('#repayment_frequency' + loanId).data('perannum'),
-            duration: $('#repayment_frequency' + loanId).data('duration'),
-            patoNdogoMethod: $('#amortization_method' + loanId).data('pato-ndogo'),
-            frenchMethod: $('#amortization_method' + loanId).data('french'),
-            flatRateMethod: $('#amortization_method' + loanId).data('flat-rate'),
-            constantCapitalMethod: $('#amortization_method' + loanId).data('constant-capital')
+// Auto-calculate loan summary for each modal
+@foreach($loans as $loan)
+(function(loanId, maxAmount) {
+    // Get translation strings from data attributes
+    const translations = {
+        days: $('#repayment_frequency' + loanId).data('days'),
+        weeks: $('#repayment_frequency' + loanId).data('weeks'),
+        months: $('#repayment_frequency' + loanId).data('months'),
+        per30days: $('#repayment_frequency' + loanId).data('per30days'),
+        perAnnum: $('#repayment_frequency' + loanId).data('perannum'),
+        duration: $('#repayment_frequency' + loanId).data('duration'),
+        patoNdogoMethod: $('#amortization_method' + loanId).data('pato-ndogo'),
+        frenchMethod: $('#amortization_method' + loanId).data('french'),
+        flatRateMethod: $('#amortization_method' + loanId).data('flat-rate'),
+        constantCapitalMethod: $('#amortization_method' + loanId).data('constant-capital')
+    };
+
+    $('#amount_approved' + loanId + ', #interest_rate' + loanId + ', #duration_value' + loanId + ', #repayment_frequency' + loanId + ', #amortization_method' + loanId).on('input change', function() {
+        calculateLoan(loanId);
+    });
+
+    // Handle adjusted amount change
+    $('#adjusted_daily_amount' + loanId).on('input', function() {
+        calculateLoan(loanId);
+    });
+
+    function calculateLoan(loanId) {
+        let principal = parseFloat($('#amount_approved' + loanId).val()) || 0;
+        let rate = parseFloat($('#interest_rate' + loanId).val()) || 0;
+        let duration = parseInt($('#duration_value' + loanId).val()) || 1;
+        let frequency = $('#repayment_frequency' + loanId).val() || 'monthly';
+        let method = $('#amortization_method' + loanId).val() || 'pato_ndogo';
+
+        // Validate amount doesn't exceed max
+        if (principal > maxAmount) {
+            $('#amount_approved' + loanId).val(maxAmount);
+            principal = maxAmount;
+        }
+
+        // Number formatting helper - French format with CDF
+        function formatCDF(value) {
+            if (isNaN(value)) return '-';
+            return value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' CDF';
+        }
+
+        // Update duration label and display
+        const freqLabels = {
+            'daily': translations.days,
+            'weekly': translations.weeks,
+            'monthly': translations.months
         };
+        const paymentLabels = {
+            'daily': translations.daily_payment,
+            'weekly': translations.weekly_payment,
+            'monthly': translations.monthly_payment
+        };
+        $('#durationLabel' + loanId).text(translations.duration + ':');
+        $('#durationDisplay' + loanId).text(duration + ' ' + freqLabels[frequency]);
+        $('#paymentLabel' + loanId).text(paymentLabels[frequency] + ' :');
 
-        $('#amount_approved' + loanId + ', #interest_rate' + loanId + ', #duration_value' + loanId + ', #repayment_frequency' + loanId + ', #amortization_method' + loanId).on('input change', function() {
-            calculateLoan(loanId);
-        });
+        // Update rate period label - show full rate description
+        const ratePeriodLabels = {
+            'daily': translations.per30days,
+            'weekly': translations.per30days,
+            'monthly': translations.perAnnum
+        };
+        $('#ratePeriodLabel' + loanId).text(ratePeriodLabels[frequency]);
+        $('#rateDisplay' + loanId).text(rate + ' % ' + ratePeriodLabels[frequency].toLowerCase());
 
-        // Handle adjusted amount change
-        $('#adjusted_daily_amount' + loanId).on('input', function() {
-            calculateLoan(loanId);
-        });
+        // Update amortization method display
+        const methodLabels = {
+            'pato_ndogo': translations.patoNdogoMethod,
+            'french': translations.frenchMethod,
+            'flat_rate': translations.flatRateMethod,
+            'constant_capital': translations.constantCapitalMethod
+        };
+        $('#methodDisplay' + loanId).text(methodLabels[method]);
 
-        function calculateLoan(loanId) {
-            let principal = parseFloat($('#amount_approved' + loanId).val()) || 0;
-            let rate = parseFloat($('#interest_rate' + loanId).val()) || 0;
-            let duration = parseInt($('#duration_value' + loanId).val()) || 1;
-            let frequency = $('#repayment_frequency' + loanId).val() || 'monthly';
-            let method = $('#amortization_method' + loanId).val() || 'pato_ndogo';
+        // Calculate based on method and frequency
+        let totalInterest = 0;
+        let totalRepayable = 0;
+        let periodicPayment = 0;
 
-            // Validate amount doesn't exceed max
-            if (principal > maxAmount) {
-                $('#amount_approved' + loanId).val(maxAmount);
-                principal = maxAmount;
-            }
-
-            // Number formatting helper - French format with CDF
-            function formatCDF(value) {
-                if (isNaN(value)) return '-';
-                return value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' CDF';
-            }
-
-            // Update duration label and display
-            const freqLabels = {
-                'daily': translations.days,
-                'weekly': translations.weeks,
-                'monthly': translations.months
+        // Pato Ndogo daily exact theoretical calculation (matches PHP model)
+        function calculatePatoNdogoTheoretical(principal, duration) {
+            // Theoretical rate = (duration / 30) * 10%
+            const theoreticalRate = (duration / 30) * 0.10;
+            const theoreticalTotalInterest = principal * theoreticalRate;
+            const theoreticalTotalRepayable = principal + theoreticalTotalInterest;
+            const theoreticalPeriodicPayment = theoreticalTotalRepayable / duration;
+            return {
+                periodicPayment: theoreticalPeriodicPayment,
+                totalInterest: theoreticalTotalInterest,
+                totalRepayable: theoreticalTotalRepayable,
+                theoreticalRate: theoreticalRate
             };
-            const paymentLabels = {
-                'daily': translations.daily_payment,
-                'weekly': translations.weekly_payment,
-                'monthly': translations.monthly_payment
-            };
-            $('#durationLabel' + loanId).text(translations.duration + ':');
-            $('#durationDisplay' + loanId).text(duration + ' ' + freqLabels[frequency]);
-            $('#paymentLabel' + loanId).text(paymentLabels[frequency] + ' :');
+        }
 
-            // Update rate period label - show full rate description
-            const ratePeriodLabels = {
-                'daily': translations.per30days,
-                'weekly': translations.per30days,
-                'monthly': translations.perAnnum
-            };
-            $('#ratePeriodLabel' + loanId).text(ratePeriodLabels[frequency]);
-            $('#rateDisplay' + loanId).text(rate + ' % ' + ratePeriodLabels[frequency].toLowerCase());
+        if (frequency === 'daily' && (method === 'flat_rate' || method === 'pato_ndogo')) {
+            // For daily flat rate / pato_ndogo: rate is per 30 days
+            // Check if adjusted amount is provided
+            const adjustedAmount = parseFloat($('#adjusted_daily_amount' + loanId).val());
 
-            // Update amortization method display
-            const methodLabels = {
-                'pato_ndogo': translations.patoNdogoMethod,
-                'french': translations.frenchMethod,
-                'flat_rate': translations.flatRateMethod,
-                'constant_capital': translations.constantCapitalMethod
-            };
-            $('#methodDisplay' + loanId).text(methodLabels[method]);
+            if (!isNaN(adjustedAmount) && adjustedAmount > 0) {
+                // Use adjusted daily amount
+                periodicPayment = adjustedAmount;
+                totalRepayable = periodicPayment * duration;
+                totalInterest = totalRepayable - principal;
 
-            // Calculate based on method and frequency
-            let totalInterest = 0;
-            let totalRepayable = 0;
-            let periodicPayment = 0;
+                // Calculate EXACT theoretical amount (Pato Ndogo formula)
+                const theoretical = calculatePatoNdogoTheoretical(principal, duration);
+                const theoreticalDaily = theoretical.periodicPayment;
+                $('#theoretical_daily_amount' + loanId).val(theoreticalDaily.toFixed(6));
 
-            // Pato Ndogo daily exact theoretical calculation (matches PHP model)
-            function calculatePatoNdogoTheoretical(principal, duration) {
-                // Theoretical rate = (duration / 30) * 10%
-                const theoreticalRate = (duration / 30) * 0.10;
-                const theoreticalTotalInterest = principal * theoreticalRate;
-                const theoreticalTotalRepayable = principal + theoreticalTotalInterest;
-                const theoreticalPeriodicPayment = theoreticalTotalRepayable / duration;
-                return {
-                    periodicPayment: theoreticalPeriodicPayment,
-                    totalInterest: theoreticalTotalInterest,
-                    totalRepayable: theoreticalTotalRepayable,
-                    theoreticalRate: theoreticalRate
-                };
-            }
-
-            if (frequency === 'daily' && (method === 'flat_rate' || method === 'pato_ndogo')) {
-                // For daily flat rate / pato_ndogo: rate is per 30 days
-                // Check if adjusted amount is provided
-                const adjustedAmount = parseFloat($('#adjusted_daily_amount' + loanId).val());
-
-                if (!isNaN(adjustedAmount) && adjustedAmount > 0) {
-                    // Use adjusted daily amount
-                    periodicPayment = adjustedAmount;
-                    totalRepayable = periodicPayment * duration;
-                    totalInterest = totalRepayable - principal;
-
-                    // Calculate EXACT theoretical amount (Pato Ndogo formula)
-                    const theoretical = calculatePatoNdogoTheoretical(principal, duration);
-                    const theoreticalDaily = theoretical.periodicPayment;
-                    $('#theoretical_daily_amount' + loanId).val(theoreticalDaily.toFixed(6));
-
-                    // Calculate surplus/shortfall
-                    const difference = adjustedAmount - theoreticalDaily;
-                    const totalSurplus = difference * duration;
-                    $('#total_surplus_amount' + loanId).val(Math.abs(totalSurplus).toFixed(2));
-                    $('#surplus_type' + loanId).val(difference >= 0 ? 'surplus' : 'shortfall');
-                } else {
-                    // Auto-calculate with EXACT Pato Ndogo theoretical formula
-                    const theoretical = calculatePatoNdogoTheoretical(principal, duration);
-                    periodicPayment = theoretical.periodicPayment;
-                    totalInterest = theoretical.totalInterest;
-                    totalRepayable = theoretical.totalRepayable;
-
-                    $('#theoretical_daily_amount' + loanId).val(periodicPayment.toFixed(6));
-                    $('#total_surplus_amount' + loanId).val('0');
-                    $('#surplus_type' + loanId).val('none');
-                }
+                // Calculate surplus/shortfall
+                const difference = adjustedAmount - theoreticalDaily;
+                const totalSurplus = difference * duration;
+                $('#total_surplus_amount' + loanId).val(Math.abs(totalSurplus).toFixed(2));
+                $('#surplus_type' + loanId).val(difference >= 0 ? 'surplus' : 'shortfall');
             } else {
-                // For weekly/monthly or French method
-                let periodsPerYear = frequency === 'monthly' ? 12 : (frequency === 'weekly' ? 52 : 365);
-                let ratePerPeriod = rate / 100 / (periodsPerYear / 12); // Convert to per period
-                let totalPeriods = frequency === 'monthly' ? duration : (frequency === 'weekly' ? duration : duration);
+                // Auto-calculate with EXACT Pato Ndogo theoretical formula
+                const theoretical = calculatePatoNdogoTheoretical(principal, duration);
+                periodicPayment = theoretical.periodicPayment;
+                totalInterest = theoretical.totalInterest;
+                totalRepayable = theoretical.totalRepayable;
 
-                if (method === 'french') {
-                    // French method (amortizing)
-                    if (ratePerPeriod > 0) {
-                        periodicPayment = principal * (ratePerPeriod * Math.pow(1 + ratePerPeriod, totalPeriods)) / (Math.pow(1 + ratePerPeriod, totalPeriods) - 1);
-                    } else {
-                        periodicPayment = principal / totalPeriods;
-                    }
-                    totalRepayable = periodicPayment * totalPeriods;
-                    totalInterest = totalRepayable - principal;
-                } else if (method === 'flat_rate') {
-                    // Flat rate
-                    totalInterest = principal * (rate / 100) * (totalPeriods / periodsPerYear);
-                    totalRepayable = principal + totalInterest;
-                    periodicPayment = totalRepayable / totalPeriods;
-                } else if (method === 'constant_capital') {
-                    // Constant capital (decreasing payments)
-                    const capitalPerPeriod = principal / totalPeriods;
-                    // Average payment for display
-                    const firstPayment = capitalPerPeriod + principal * ratePerPeriod;
-                    const lastPayment = capitalPerPeriod + capitalPerPeriod * ratePerPeriod;
-                    periodicPayment = (firstPayment + lastPayment) / 2;
-                    totalRepayable = (firstPayment + lastPayment) * totalPeriods / 2;
-                    totalInterest = totalRepayable - principal;
-                } else {
-                    // Default: pato_ndogo for non-daily
-                    if (ratePerPeriod > 0) {
-                        periodicPayment = principal * (ratePerPeriod * Math.pow(1 + ratePerPeriod, totalPeriods)) / (Math.pow(1 + ratePerPeriod, totalPeriods) - 1);
-                    } else {
-                        periodicPayment = principal / totalPeriods;
-                    }
-                    totalRepayable = periodicPayment * totalPeriods;
-                    totalInterest = totalRepayable - principal;
-                }
+                $('#theoretical_daily_amount' + loanId).val(periodicPayment.toFixed(6));
+                $('#total_surplus_amount' + loanId).val('0');
+                $('#surplus_type' + loanId).val('none');
             }
+        } else {
+            // For weekly/monthly or French method
+            let periodsPerYear = frequency === 'monthly' ? 12 : (frequency === 'weekly' ? 52 : 365);
+            let ratePerPeriod = rate / 100 / (periodsPerYear / 12); // Convert to per period
+            let totalPeriods = frequency === 'monthly' ? duration : (frequency === 'weekly' ? duration : duration);
 
-            // Update display
-            $('#durationDisplay' + loanId).text(duration + ' ' + freqLabels[frequency]);
-            $('#periodicPaymentDisplay' + loanId).text(formatCDF(periodicPayment));
-            $('#interest' + loanId).text(formatCDF(totalInterest));
-            $('#total' + loanId).text(formatCDF(totalRepayable));
-            $('#rateDisplay' + loanId).text(rate + ' % ' + ratePeriodLabels[frequency].toLowerCase());
-
-            // Show/hide adjusted amount row for pato_ndogo daily
-            if (frequency === 'daily' && method === 'pato_ndogo') {
-                $('#adjustedAmountRow' + loanId).show();
-
-                // Update adjusted amount summary
-                const adjustedAmount = parseFloat($('#adjusted_daily_amount' + loanId).val());
-                const theoreticalAmount = parseFloat($('#theoretical_daily_amount' + loanId).val());
-
-                if (!isNaN(adjustedAmount) && adjustedAmount > 0 && !isNaN(theoreticalAmount)) {
-                    $('#adjustedDisplay' + loanId).text(formatCDF(adjustedAmount));
-                    $('#theoreticalDisplay' + loanId).text(formatCDF(theoreticalAmount));
-
-                    const difference = adjustedAmount - theoreticalAmount;
-                    const totalSurplus = difference * duration;
-                    const gapLabel = difference >= 0 ? '(+) ' : '(-) ';
-                    $('#gapDisplay' + loanId).text(gapLabel + formatCDF(Math.abs(totalSurplus)).replace(' CDF', ''));
-                    $('#totalGapDisplay' + loanId).text(formatCDF(Math.abs(totalSurplus)));
-                    $('#gapLabel' + loanId).text(difference >= 0 ? '{{ __('surplus') }}:' : '{{ __('shortfall') }}:');
-                    $('#adjustedSummaryRow' + loanId).show();
+            if (method === 'french') {
+                // French method (amortizing)
+                if (ratePerPeriod > 0) {
+                    periodicPayment = principal * (ratePerPeriod * Math.pow(1 + ratePerPeriod, totalPeriods)) / (Math.pow(1 + ratePerPeriod, totalPeriods) - 1);
                 } else {
-                    $('#adjustedSummaryRow' + loanId).hide();
+                    periodicPayment = principal / totalPeriods;
                 }
+                totalRepayable = periodicPayment * totalPeriods;
+                totalInterest = totalRepayable - principal;
+            } else if (method === 'flat_rate') {
+                // Flat rate
+                totalInterest = principal * (rate / 100) * (totalPeriods / periodsPerYear);
+                totalRepayable = principal + totalInterest;
+                periodicPayment = totalRepayable / totalPeriods;
+            } else if (method === 'constant_capital') {
+                // Constant capital (decreasing payments)
+                const capitalPerPeriod = principal / totalPeriods;
+                // Average payment for display
+                const firstPayment = capitalPerPeriod + principal * ratePerPeriod;
+                const lastPayment = capitalPerPeriod + capitalPerPeriod * ratePerPeriod;
+                periodicPayment = (firstPayment + lastPayment) / 2;
+                totalRepayable = (firstPayment + lastPayment) * totalPeriods / 2;
+                totalInterest = totalRepayable - principal;
             } else {
-                $('#adjustedAmountRow' + loanId).hide();
-                $('#adjustedSummaryRow' + loanId).hide();
-            }
-
-            // Show/hide late penalty row for daily flat_rate or pato_ndogo
-            if (frequency === 'daily' && (method === 'flat_rate' || method === 'pato_ndogo')) {
-                $('#latePenaltyRow' + loanId).show();
-            } else {
-                $('#latePenaltyRow' + loanId).hide();
+                // Default: pato_ndogo for non-daily
+                if (ratePerPeriod > 0) {
+                    periodicPayment = principal * (ratePerPeriod * Math.pow(1 + ratePerPeriod, totalPeriods)) / (Math.pow(1 + ratePerPeriod, totalPeriods) - 1);
+                } else {
+                    periodicPayment = principal / totalPeriods;
+                }
+                totalRepayable = periodicPayment * totalPeriods;
+                totalInterest = totalRepayable - principal;
             }
         }
 
-        // Initial calculation
-        calculateLoan(loanId);
-    })({{ $loan->id }}, {{ $loan->amount_applied }});
-    @endforeach
-});
+        // Update display
+        $('#durationDisplay' + loanId).text(duration + ' ' + freqLabels[frequency]);
+        $('#periodicPaymentDisplay' + loanId).text(formatCDF(periodicPayment));
+        $('#interest' + loanId).text(formatCDF(totalInterest));
+        $('#total' + loanId).text(formatCDF(totalRepayable));
+        $('#rateDisplay' + loanId).text(rate + ' % ' + ratePeriodLabels[frequency].toLowerCase());
+
+        // Show/hide adjusted amount row for pato_ndogo daily
+        if (frequency === 'daily' && method === 'pato_ndogo') {
+            $('#adjustedAmountRow' + loanId).show();
+
+            // Update adjusted amount summary
+            const adjustedAmount = parseFloat($('#adjusted_daily_amount' + loanId).val());
+            const theoreticalAmount = parseFloat($('#theoretical_daily_amount' + loanId).val());
+
+            if (!isNaN(adjustedAmount) && adjustedAmount > 0 && !isNaN(theoreticalAmount)) {
+                $('#adjustedDisplay' + loanId).text(formatCDF(adjustedAmount));
+                $('#theoreticalDisplay' + loanId).text(formatCDF(theoreticalAmount));
+
+                const difference = adjustedAmount - theoreticalAmount;
+                const totalSurplus = difference * duration;
+                const gapLabel = difference >= 0 ? '(+) ' : '(-) ';
+                $('#gapDisplay' + loanId).text(gapLabel + formatCDF(Math.abs(totalSurplus)).replace(' CDF', ''));
+                $('#totalGapDisplay' + loanId).text(formatCDF(Math.abs(totalSurplus)));
+                $('#gapLabel' + loanId).text(difference >= 0 ? '{{ __('surplus') }}:' : '{{ __('shortfall') }}:');
+                $('#adjustedSummaryRow' + loanId).show();
+            } else {
+                $('#adjustedSummaryRow' + loanId).hide();
+            }
+        } else {
+            $('#adjustedAmountRow' + loanId).hide();
+            $('#adjustedSummaryRow' + loanId).hide();
+        }
+
+        // Show/hide late penalty row for daily flat_rate or pato_ndogo
+        if (frequency === 'daily' && (method === 'flat_rate' || method === 'pato_ndogo')) {
+            $('#latePenaltyRow' + loanId).show();
+        } else {
+            $('#latePenaltyRow' + loanId).hide();
+        }
+    }
+
+    // Initial calculation
+    calculateLoan(loanId);
+})({{ $loan->id }}, {{ $loan->amount_applied }});
+@endforeach
 </script>
 @endpush
 
@@ -859,6 +849,64 @@ $(document).ready(function() {
     }
     .btn-group .btn {
         margin-right: 2px;
+    }
+
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+        .form-check-input {
+            min-height: 20px;
+            min-width: 20px;
+        }
     }
 </style>
 @endpush

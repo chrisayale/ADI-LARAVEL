@@ -3,49 +3,56 @@
 @section('title', __('loan_application_details'))
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid px-4 py-4">
     <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
         <h1 class="h3 mb-0 text-gray-800">{{ __('loan_application_details') }}</h1>
-        <div>
-            <a href="{{ route('admin.loans.index') }}" class="btn btn-secondary">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('admin.loans.index') }}" class="btn btn-secondary" style="min-height: 44px;">
                 <i class="fas fa-arrow-left"></i> {{ __('back_to_list') }}
             </a>
 
             @if($loan->status == 'pending')
                 @if(auth()->user()->hasRole('admin'))
-                    <button type="button" class="btn btn-primary" onclick="openAssignTreasurerModal({{ $loan->id }})">
+                    <button type="button" class="btn btn-primary" onclick="openAssignTreasurerModal({{ $loan->id }})"
+                            style="min-height: 44px;">
                         <i class="fas fa-user-tie"></i> {{ __('assign_treasurer') }}
                     </button>
                 @endif
             @endif
 
             @if($loan->status == 'under_verification' && auth()->user()->hasRole('treasurer') && auth()->id() == $loan->treasurer_id)
-                <button type="button" class="btn btn-info" data-toggle="modal" data-target="#verifyLoanModal">
+                <button type="button" class="btn btn-info" data-bs-toggle="modal" data-bs-target="#verifyLoanModal"
+                        style="min-height: 44px;">
                     <i class="fas fa-check-circle"></i> {{ __('verify_loan') }}
                 </button>
-                <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#rejectLoanModal">
+                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectLoanModal"
+                        style="min-height: 44px;">
                     <i class="fas fa-times"></i> {{ __('reject_loan') }}
                 </button>
             @endif
 
             @if($loan->status == 'verified' && auth()->user()->hasRole('admin'))
-                <button type="button" class="btn btn-success" data-toggle="modal" data-target="#approveLoanModal">
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#approveLoanModal"
+                        style="min-height: 44px;">
                     <i class="fas fa-check"></i> {{ __('approve_loan') }}
                 </button>
-                <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#rejectLoanModal">
+                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectLoanModal"
+                        style="min-height: 44px;">
                     <i class="fas fa-times"></i> {{ __('reject_loan') }}
                 </button>
             @endif
 
             @if($loan->status == 'approved' && auth()->user()->hasRole('admin'))
-                <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#disburseLoanModal">
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#disburseLoanModal"
+                        style="min-height: 44px;">
                     <i class="fas fa-money-bill-wave"></i> {{ __('disburse_loan') }}
                 </button>
             @endif
 
             @if($loan->status == 'disbursed' && auth()->user()->hasRole('admin'))
-                <button type="button" class="btn btn-success" data-toggle="modal" data-target="#markCompletedModal">
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#markCompletedModal"
+                        style="min-height: 44px;">
                     <i class="fas fa-check-double"></i> {{ __('mark_completed') }}
                 </button>
             @endif
@@ -106,7 +113,7 @@
                 <div class="card-body">
                     @if($loan->user)
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-12 col-md-6 mb-4 mb-md-0">
                             <table class="table table-borderless">
                                 <tr>
                                     <th width="40%">{{ __('name') }}:</th>
@@ -131,7 +138,7 @@
                                 </tr>
                             </table>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-12 col-md-6">
                             <table class="table table-borderless">
                                 <tr>
                                     <th width="40%">{{ __('member_since') }}:</th>
@@ -140,7 +147,7 @@
                                 <tr>
                                     <th>{{ __('status') }}:</th>
                                     <td>
-                                        <span class="badge badge-{{ $loan->user->status === 'active' ? 'success' : 'warning' }}">
+                                        <span class="badge bg-{{ $loan->user->status === 'active' ? 'success' : 'warning' }} px-3 py-2">
                                             {{ __($loan->user->status ?? 'active') }}
                                         </span>
                                     </td>
@@ -150,10 +157,10 @@
                                     <td>
                                         @if($loan->user->roles && $loan->user->roles->count() > 0)
                                             @foreach($loan->user->roles as $role)
-                                                <span class="badge badge-info">{{ __($role->name) }}</span>
+                                                <span class="badge bg-info px-3 py-2 me-1">{{ __($role->name) }}</span>
                                             @endforeach
                                         @else
-                                            <span class="badge badge-secondary">{{ __('member') }}</span>
+                                            <span class="badge bg-secondary px-3 py-2">{{ __('member') }}</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -173,7 +180,7 @@
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-12 col-md-6 mb-4 mb-md-0">
                             <table class="table table-borderless">
                                 <tr>
                                     <th width="45%">{{ __('application_number') }}:</th>
@@ -199,7 +206,7 @@
                                 @endif
                             </table>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-12 col-md-6">
                             <table class="table table-borderless">
                                 @if($loan->interest_rate)
                                 <tr>
@@ -217,7 +224,7 @@
                                 <tr>
                                     <th>{{ __('amortization_method') }}:</th>
                                     <td>
-                                        <span class="badge badge-info">
+                                        <span class="badge bg-info px-3 py-2">
                                             @if($loan->amortization_method == 'pato_ndogo')
                                                 {{ __('pato_ndogo_method') }}
                                             @elseif($loan->amortization_method == 'french')
@@ -237,7 +244,7 @@
                                 <tr>
                                     <th>{{ __('repayment_frequency') }}:</th>
                                     <td>
-                                        <span class="badge badge-info">
+                                        <span class="badge bg-info px-3 py-2">
                                             @if($loan->repayment_frequency == 'daily')
                                                 {{ __('daily') }}
                                             @elseif($loan->repayment_frequency == 'weekly')
@@ -274,7 +281,7 @@
                                     <th>{{ __('periodic_payment') }}:</th>
                                     <td><strong>CDF {{ number_format($loan->monthly_repayment, 2) }}</strong>
                                         @if($loan->repayment_frequency)
-                                            <small class="text-muted ml-2">
+                                            <small class="text-muted ms-2">
                                                 ({{ $loan->repayment_frequency == 'daily' ? __('daily') : ($loan->repayment_frequency == 'weekly' ? __('weekly') : __('monthly')) }})
                                             </small>
                                         @endif
@@ -291,7 +298,7 @@
                                 <tr>
                                     <th>{{ __('apply_late_penalty') }}:</th>
                                     <td>
-                                        <span class="badge badge-{{ $loan->apply_late_penalty ? 'success' : 'secondary' }}">
+                                        <span class="badge bg-{{ $loan->apply_late_penalty ? 'success' : 'secondary' }} px-3 py-2">
                                             {{ $loan->apply_late_penalty ? __('yes') : __('no') }}
                                         </span>
                                     </td>
@@ -361,28 +368,28 @@
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('guarantors') }}</h6>
                 </div>
                 <div class="card-body">
-                    <div class="table-responsive">
+                    <div class="table-responsive table-responsive-custom">
                         <table class="table table-bordered">
-                            <thead>
+                            <thead class="table-light">
                                 <tr>
-                                    <th>{{ __('name') }}</th>
-                                    <th>{{ __('id_number') }}</th>
-                                    <th>{{ __('phone') }}</th>
-                                    <th>{{ __('email') }}</th>
-                                    <th>{{ __('relationship') }}</th>
-                                    <th>{{ __('status') }}</th>
-                                    <th>{{ __('documents') }}</th>
+                                    <th data-label="{{ __('name') }}">{{ __('name') }}</th>
+                                    <th data-label="{{ __('id_number') }}">{{ __('id_number') }}</th>
+                                    <th data-label="{{ __('phone') }}">{{ __('phone') }}</th>
+                                    <th data-label="{{ __('email') }}">{{ __('email') }}</th>
+                                    <th data-label="{{ __('relationship') }}">{{ __('relationship') }}</th>
+                                    <th data-label="{{ __('status') }}">{{ __('status') }}</th>
+                                    <th data-label="{{ __('documents') }}">{{ __('documents') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($loan->guarantors as $index => $guarantor)
                                 <tr>
-                                    <td>{{ $guarantor->name }}</td>
-                                    <td>{{ $guarantor->id_number ?? __('n_a') }}</td>
-                                    <td>{{ $guarantor->phone ?? __('n_a') }}</td>
-                                    <td>{{ $guarantor->email ?? __('n_a') }}</td>
-                                    <td>{{ $guarantor->relationship ?? __('n_a') }}</td>
-                                    <td>
+                                    <td data-label="{{ __('name') }}">{{ $guarantor->name }}</td>
+                                    <td data-label="{{ __('id_number') }}">{{ $guarantor->id_number ?? __('n_a') }}</td>
+                                    <td data-label="{{ __('phone') }}">{{ $guarantor->phone ?? __('n_a') }}</td>
+                                    <td data-label="{{ __('email') }}">{{ $guarantor->email ?? __('n_a') }}</td>
+                                    <td data-label="{{ __('relationship') }}">{{ $guarantor->relationship ?? __('n_a') }}</td>
+                                    <td data-label="{{ __('status') }}">
                                         @php
                                             $statusColors = [
                                                 'pending' => 'warning',
@@ -391,21 +398,21 @@
                                             ];
                                             $statusColor = $statusColors[$guarantor->status] ?? 'secondary';
                                         @endphp
-                                        <span class="badge badge-{{ $statusColor }}">
+                                        <span class="badge bg-{{ $statusColor }} px-3 py-2">
                                             {{ __($guarantor->status ?? 'pending') }}
                                         </span>
                                         @if($guarantor->verified_at)
                                             <br><small class="text-muted">{{ __('verified') }}: {{ $guarantor->verified_at->format('d M Y') }}</small>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('documents') }}">
                                         @php
                                             $guarantorDocs = $loan->documents ? $loan->documents->where('guarantor_id', $guarantor->id) : collect();
                                         @endphp
                                         @if($guarantorDocs->count() > 0)
-                                            <span class="badge badge-info">{{ $guarantorDocs->count() }} {{ \Illuminate\Support\Str::plural(__('file'), $guarantorDocs->count()) }}</span>
+                                            <span class="badge bg-info px-3 py-2">{{ $guarantorDocs->count() }} {{ \Illuminate\Support\Str::plural(__('file'), $guarantorDocs->count()) }}</span>
                                         @else
-                                            <span class="badge badge-secondary">{{ __('no_docs') }}</span>
+                                            <span class="badge bg-secondary px-3 py-2">{{ __('no_docs') }}</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -425,13 +432,13 @@
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-12 col-md-4 mb-3 mb-md-0">
                             <strong>{{ __('type') }}:</strong> {{ __('collateral_type_' . $loan->collateral_type) }}
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-12 col-md-4 mb-3 mb-md-0">
                             <strong>{{ __('value') }}:</strong> CDF {{ number_format($loan->collateral_value, 2) }}
                         </div>
-                        <div class="col-md-12 mt-3">
+                        <div class="col-12 mt-3">
                             <strong>{{ __('description') }}:</strong>
                             <p class="mb-0">{{ $loan->collateral_description }}</p>
                         </div>
@@ -442,42 +449,42 @@
 
             <!-- Documents Section with Detailed View -->
             <div class="card shadow mb-4">
-                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('supporting_documents') }}</h6>
                     @if($loan->documents && $loan->documents->count() > 0)
-                        <span class="badge badge-info">{{ $loan->documents->count() }} {{ \Illuminate\Support\Str::plural(__('file'), $loan->documents->count()) }}</span>
+                        <span class="badge bg-info px-3 py-2">{{ $loan->documents->count() }} {{ \Illuminate\Support\Str::plural(__('file'), $loan->documents->count()) }}</span>
                     @endif
                 </div>
                 <div class="card-body">
                     @if($loan->documents && $loan->documents->count() > 0)
-                        <div class="table-responsive">
+                        <div class="table-responsive table-responsive-custom">
                             <table class="table table-sm table-bordered">
-                                <thead class="thead-light">
+                                <thead class="table-light">
                                     <tr>
-                                        <th>{{ __('document') }}</th>
-                                        <th>{{ __('category') }}</th>
-                                        <th>{{ __('size') }}</th>
-                                        <th>{{ __('status') }}</th>
-                                        <th>{{ __('linked_to') }}</th>
-                                        <th>{{ __('uploaded') }}</th>
-                                        <th>{{ __('action') }}</th>
+                                        <th data-label="{{ __('document') }}">{{ __('document') }}</th>
+                                        <th data-label="{{ __('category') }}">{{ __('category') }}</th>
+                                        <th data-label="{{ __('size') }}">{{ __('size') }}</th>
+                                        <th data-label="{{ __('status') }}">{{ __('status') }}</th>
+                                        <th data-label="{{ __('linked_to') }}">{{ __('linked_to') }}</th>
+                                        <th data-label="{{ __('uploaded') }}">{{ __('uploaded') }}</th>
+                                        <th data-label="{{ __('action') }}">{{ __('action') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($loan->documents as $document)
                                     <tr>
-                                        <td>
-                                            <i class="fas {{ $document->file_icon }} mr-2"></i>
+                                        <td data-label="{{ __('document') }}">
+                                            <i class="fas {{ $document->file_icon }} me-2"></i>
                                             {{ Str::limit($document->document_name, 30) }}
                                             @if($document->description)
                                                 <br><small class="text-muted">{{ $document->description }}</small>
                                             @endif
                                         </td>
-                                        <td>
-                                            <span class="badge badge-info">{{ __('document_category.' . $document->category) }}</span>
+                                        <td data-label="{{ __('category') }}">
+                                            <span class="badge bg-info px-3 py-2">{{ __('document_category.' . $document->category) }}</span>
                                         </td>
-                                        <td>{{ $document->formatted_size }}</td>
-                                        <td>
+                                        <td data-label="{{ __('size') }}">{{ $document->formatted_size }}</td>
+                                        <td data-label="{{ __('status') }}">
                                             @php
                                                 $docStatusColors = [
                                                     'pending' => 'warning',
@@ -486,28 +493,28 @@
                                                 ];
                                                 $docStatusColor = $docStatusColors[$document->verification_status] ?? 'secondary';
                                             @endphp
-                                            <span class="badge badge-{{ $docStatusColor }}">
+                                            <span class="badge bg-{{ $docStatusColor }} px-3 py-2">
                                                 {{ __($document->verification_status) }}
                                             </span>
                                             @if($document->verified_at)
                                                 <br><small>{{ $document->verified_at->format('d M Y') }}</small>
                                             @endif
                                         </td>
-                                        <td>
+                                        <td data-label="{{ __('linked_to') }}">
                                             @if($document->guarantor)
                                                 {{ $document->guarantor->name }}
                                             @else
                                                 <span class="text-muted">{{ __('loan_document') }}</span>
                                             @endif
                                         </td>
-                                        <td>
+                                        <td data-label="{{ __('uploaded') }}">
                                             <small>{{ $document->created_at->format('d M Y') }}</small><br>
                                             <small class="text-muted">{{ __('by') }} {{ $document->uploader->name ?? __('n_a') }}</small>
                                         </td>
-                                        <td>
+                                        <td data-label="{{ __('action') }}">
                                             <a href="{{ route('admin.loans.download-document', $document) }}"
                                                target="_blank"
-                                               class="btn btn-sm btn-primary">
+                                               class="btn btn-sm btn-primary" style="min-height: 44px;">
                                                 <i class="fas fa-download"></i> {{ __('view') }}
                                             </a>
                                         </td>
@@ -518,8 +525,8 @@
                         </div>
 
                         <!-- Document Summary Cards -->
-                        <div class="row mt-3">
-                            <div class="col-md-3">
+                        <div class="row g-3 mt-3">
+                            <div class="col-6 col-md-3">
                                 <div class="card bg-success text-white">
                                     <div class="card-body py-2">
                                         <small>{{ __('verified') }}</small>
@@ -527,7 +534,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-6 col-md-3">
                                 <div class="card bg-warning text-white">
                                     <div class="card-body py-2">
                                         <small>{{ __('pending') }}</small>
@@ -535,7 +542,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-6 col-md-3">
                                 <div class="card bg-danger text-white">
                                     <div class="card-body py-2">
                                         <small>{{ __('rejected') }}</small>
@@ -543,7 +550,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-6 col-md-3">
                                 <div class="card bg-info text-white">
                                     <div class="card-body py-2">
                                         <small>{{ __('total_size') }}</small>
@@ -572,7 +579,7 @@
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-12 col-md-6 mb-4 mb-md-0">
                             <table class="table table-borderless">
                                 <tr>
                                     <th width="40%">{{ __('created_by') }}:</th>
@@ -600,7 +607,7 @@
                                 </tr>
                             </table>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-12 col-md-6">
                             <table class="table table-borderless">
                                 @if($loan->verified_by)
                                 <tr>
@@ -648,7 +655,7 @@
                     <div class="list-group list-group-flush">
                         @foreach($loan->activities as $activity)
                         <div class="list-group-item">
-                            <div class="d-flex w-100 justify-content-between">
+                            <div class="d-flex w-100 justify-content-between flex-wrap gap-2">
                                 <small class="text-muted">{{ $activity->created_at->format('d M Y H:i') }}</small>
                             </div>
                             <p class="mb-1">{{ $activity->description }}</p>
@@ -673,14 +680,12 @@
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">{{ __('assign_treasurer') }}</h5>
-                    <button type="button" class="close" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label for="modal_treasurer_id">{{ __('select_treasurer') }}</label>
-                        <select class="form-control" id="modal_treasurer_id" name="treasurer_id" required>
+                    <div class="form-group mb-3">
+                        <label for="modal_treasurer_id" class="form-label">{{ __('select_treasurer') }}</label>
+                        <select class="form-select" id="modal_treasurer_id" name="treasurer_id" required style="min-height: 44px;">
                             <option value="">{{ __('choose_treasurer') }}</option>
                             @foreach($treasurers ?? [] as $treasurer)
                                 <option value="{{ $treasurer->id }}">{{ $treasurer->name }}</option>
@@ -693,8 +698,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">{{ __('cancel') }}</button>
-                    <button type="submit" class="btn btn-primary">{{ __('assign') }}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">{{ __('cancel') }}</button>
+                    <button type="submit" class="btn btn-primary" style="min-height: 44px;">{{ __('assign') }}</button>
                 </div>
             </form>
         </div>
@@ -709,9 +714,7 @@
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">{{ __('verify_loan_application') }}</h5>
-                    <button type="button" class="close" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info">
@@ -719,42 +722,43 @@
                         {{ __('please_verify_all_guarantors_collateral_documents') }}
                     </div>
 
-                    <div class="form-group">
-                        <div class="custom-control custom-checkbox mb-3">
-                            <input type="checkbox" class="custom-control-input" id="guarantors_verified" name="guarantors_verified" value="1" required>
-                            <label class="custom-control-label" for="guarantors_verified">
+                    <div class="form-group mb-3">
+                        <div class="form-check mb-3">
+                            <input type="checkbox" class="form-check-input" id="guarantors_verified" name="guarantors_verified" value="1" required>
+                            <label class="form-check-label" for="guarantors_verified">
                                 {{ __('i_confirm_all_guarantors_verified_valid') }}
                             </label>
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <div class="custom-control custom-checkbox mb-3">
-                            <input type="checkbox" class="custom-control-input" id="collateral_verified" name="collateral_verified" value="1" required>
-                            <label class="custom-control-label" for="collateral_verified">
+                    <div class="form-group mb-3">
+                        <div class="form-check mb-3">
+                            <input type="checkbox" class="form-check-input" id="collateral_verified" name="collateral_verified" value="1" required>
+                            <label class="form-check-label" for="collateral_verified">
                                 {{ __('i_confirm_collateral_verified_valued_correctly') }}
                             </label>
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <div class="custom-control custom-checkbox mb-3">
-                            <input type="checkbox" class="custom-control-input" id="documents_verified" name="documents_verified" value="1" required>
-                            <label class="custom-control-label" for="documents_verified">
+                    <div class="form-group mb-3">
+                        <div class="form-check mb-3">
+                            <input type="checkbox" class="form-check-input" id="documents_verified" name="documents_verified" value="1" required>
+                            <label class="form-check-label" for="documents_verified">
                                 {{ __('i_confirm_all_documents_reviewed_valid') }}
                             </label>
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label for="verification_notes">{{ __('verification_notes') }}</label>
+                    <div class="form-group mb-3">
+                        <label for="verification_notes" class="form-label">{{ __('verification_notes') }}</label>
                         <textarea class="form-control" id="verification_notes" name="verification_notes"
-                                  rows="4" required placeholder="{{ __('please_provide_details_of_verification') }}"></textarea>
+                                  rows="4" required placeholder="{{ __('please_provide_details_of_verification') }}"
+                                  style="min-height: 44px;"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">{{ __('cancel') }}</button>
-                    <button type="submit" class="btn btn-info">{{ __('verify_loan') }}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">{{ __('cancel') }}</button>
+                    <button type="submit" class="btn btn-info" style="min-height: 44px;">{{ __('verify_loan') }}</button>
                 </div>
             </form>
         </div>
@@ -769,52 +773,50 @@
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">{{ __('approve_loan_application') }}</h5>
-                    <button type="button" class="close" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="amount_approved">{{ __('amount_to_approve_ugx') }}</label>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <div class="form-group mb-3">
+                                <label for="amount_approved" class="form-label">{{ __('amount_to_approve_ugx') }}</label>
                                 <input type="number" step="0.01" class="form-control" id="amount_approved"
                                        name="amount_approved" value="{{ $loan->amount_applied }}" required
-                                       max="{{ $loan->amount_applied }}" min="1">
+                                       max="{{ $loan->amount_applied }}" min="1" style="min-height: 44px;">
                                 <small class="text-muted">{{ __('maximum_amount') }}: CDF {{ number_format($loan->amount_applied, 2) }}</small>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="interest_rate">{{ __('interest_rate_percent') }}</label>
+                        <div class="col-12 col-md-6">
+                            <div class="form-group mb-3">
+                                <label for="interest_rate" class="form-label">{{ __('interest_rate_percent') }}</label>
                                 <input type="number" step="0.1" class="form-control" id="interest_rate"
-                                       name="interest_rate" value="12" required min="0" max="100">
+                                       name="interest_rate" value="12" required min="0" max="100" style="min-height: 44px;">
                             </div>
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="duration_value">{{ __('duration') }}</label>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <div class="form-group mb-3">
+                                <label for="duration_value" class="form-label">{{ __('duration') }}</label>
                                 <input type="number" class="form-control" id="duration_value"
-                                       name="duration_value" value="12" required min="1" max="365">
+                                       name="duration_value" value="12" required min="1" max="365" style="min-height: 44px;">
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="repayment_frequency">{{ __('repayment_frequency') }}</label>
-                                <select class="form-control" id="repayment_frequency" name="repayment_frequency" required>
+                        <div class="col-12 col-md-4">
+                            <div class="form-group mb-3">
+                                <label for="repayment_frequency" class="form-label">{{ __('repayment_frequency') }}</label>
+                                <select class="form-select" id="repayment_frequency" name="repayment_frequency" required style="min-height: 44px;">
                                     <option value="daily">{{ __('daily') }}</option>
                                     <option value="weekly">{{ __('weekly') }}</option>
                                     <option value="monthly">{{ __('monthly') }}</option>
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="amortization_method">{{ __('amortization_method') }}</label>
-                                <select class="form-control" id="amortization_method" name="amortization_method" required>
+                        <div class="col-12 col-md-4">
+                            <div class="form-group mb-3">
+                                <label for="amortization_method" class="form-label">{{ __('amortization_method') }}</label>
+                                <select class="form-select" id="amortization_method" name="amortization_method" required style="min-height: 44px;">
                                     <option value="pato_ndogo" selected>{{ __('pato_ndogo_method') }}</option>
                                     <option value="french">{{ __('french_method') }}</option>
                                     <option value="flat_rate">{{ __('flat_rate_method') }}</option>
@@ -822,25 +824,26 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="approval_notes">{{ __('approval_notes') }}</label>
-                                <textarea class="form-control" id="approval_notes" name="approval_notes" rows="3"></textarea>
+                        <div class="col-12 col-md-4">
+                            <div class="form-group mb-3">
+                                <label for="approval_notes" class="form-label">{{ __('approval_notes') }}</label>
+                                <textarea class="form-control" id="approval_notes" name="approval_notes" rows="3"
+                                          style="min-height: 44px;"></textarea>
                             </div>
                         </div>
                     </div>
 
                     <div class="alert alert-info mt-3">
-                        <div class="row">
-                            <div class="col-md-4">
+                        <div class="row text-center">
+                            <div class="col-12 col-md-4 mb-3 mb-md-0">
                                 <strong><span id="paymentLabel2">{{ __('periodic_payment') }}:</span></strong><br>
                                 <span id="estimatedMonthly">CDF 0</span>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12 col-md-4 mb-3 mb-md-0">
                                 <strong>{{ __('total_interest') }}:</strong><br>
                                 <span id="estimatedInterest">CDF 0</span>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12 col-md-4">
                                 <strong>{{ __('total_repayable') }}:</strong><br>
                                 <span id="estimatedTotal">CDF 0</span>
                             </div>
@@ -848,19 +851,19 @@
                     </div>
 
                     <!-- Adjusted Amount Field (Pato Ndogo Daily only) -->
-                    <div class="row mt-3" id="adjustedAmountRow2" style="display: none;">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="adjusted_daily_amount2">Montant ajusté / Arrondi (CDF) <span class="text-info">*</span></label>
+                    <div class="row g-3 mt-3" id="adjustedAmountRow2" style="display: none;">
+                        <div class="col-12 col-md-6">
+                            <div class="form-group mb-3">
+                                <label for="adjusted_daily_amount2" class="form-label">Montant ajusté / Arrondi (CDF) <span class="text-info">*</span></label>
                                 <input type="number" step="0.01" class="form-control" id="adjusted_daily_amount2"
-                                       name="adjusted_daily_amount" placeholder="Entrez le montant journalier arrondi" min="1">
+                                       name="adjusted_daily_amount" placeholder="Entrez le montant journalier arrondi" min="1" style="min-height: 44px;">
                                 <small class="text-muted">Modifiez le montant journalier théorique pour un arrondi pratique. L'écart sera suivi comme surplus/manquant.</small>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="surplus_amount2">Écart (Surplus / Manquant)</label>
-                                <input type="text" class="form-control" id="surplus_amount2" readonly>
+                        <div class="col-12 col-md-6">
+                            <div class="form-group mb-3">
+                                <label for="surplus_amount2" class="form-label">Écart (Surplus / Manquant)</label>
+                                <input type="text" class="form-control" id="surplus_amount2" readonly style="min-height: 44px;">
                                 <small class="text-muted" id="surplus_description2"></small>
                             </div>
                         </div>
@@ -871,28 +874,28 @@
                     </div>
 
                     <!-- Late Penalty Settings -->
-                    <div class="row mt-3" id="latePenaltyRow2" style="display: none;">
-                        <div class="col-md-12">
+                    <div class="row g-3 mt-3" id="latePenaltyRow2" style="display: none;">
+                        <div class="col-12">
                             <div class="card border-warning">
                                 <div class="card-header bg-warning text-dark py-2">
                                     <h6 class="m-0 font-weight-bold"><i class="fas fa-exclamation-triangle"></i> Paramètres de Pénalité de Retard</h6>
                                 </div>
                                 <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <div class="custom-control custom-checkbox">
-                                                    <input type="checkbox" class="custom-control-input" id="apply_late_penalty2" name="apply_late_penalty" value="1" {{ old('apply_late_penalty', true) ? 'checked' : '' }}>
-                                                    <label class="custom-control-label" for="apply_late_penalty2">
+                                    <div class="row g-3">
+                                        <div class="col-12 col-md-6">
+                                            <div class="form-group mb-3">
+                                                <div class="form-check">
+                                                    <input type="checkbox" class="form-check-input" id="apply_late_penalty2" name="apply_late_penalty" value="1" {{ old('apply_late_penalty', true) ? 'checked' : '' }}>
+                                                    <label class="form-check-label" for="apply_late_penalty2">
                                                         <strong>Appliquer une pénalité de retard</strong>
                                                     </label>
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label for="late_penalty_amount2">Montant de la pénalité (CDF)</label>
-                                                <input type="number" step="1" class="form-control" id="late_penalty_amount2" name="late_penalty_amount" value="{{ old('late_penalty_amount', 2000) }}" min="0">
+                                        <div class="col-12 col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label for="late_penalty_amount2" class="form-label">Montant de la pénalité (CDF)</label>
+                                                <input type="number" step="1" class="form-control" id="late_penalty_amount2" name="late_penalty_amount" value="{{ old('late_penalty_amount', 2000) }}" min="0" style="min-height: 44px;">
                                                 <small class="text-muted">Montant fixe appliqué par paiement en retard. Par défaut : 2 000 CDF (modifiable manuellement)</small>
                                             </div>
                                         </div>
@@ -903,8 +906,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">{{ __('cancel') }}</button>
-                    <button type="submit" class="btn btn-success">{{ __('approve_loan') }}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">{{ __('cancel') }}</button>
+                    <button type="submit" class="btn btn-success" style="min-height: 44px;">{{ __('approve_loan') }}</button>
                 </div>
             </form>
         </div>
@@ -919,9 +922,7 @@
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">{{ __('disburse_loan') }}</h5>
-                    <button type="button" class="close" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info">
@@ -931,23 +932,24 @@
                         {{ __('disbursement_date') }}: {{ now()->format('d M Y') }}
                     </div>
 
-                    <div class="form-group">
-                        <label for="disbursement_method">{{ __('disbursement_method') }}</label>
-                        <select class="form-control" id="disbursement_method" name="disbursement_method" required>
+                    <div class="form-group mb-3">
+                        <label for="disbursement_method" class="form-label">{{ __('disbursement_method') }}</label>
+                        <select class="form-select" id="disbursement_method" name="disbursement_method" required style="min-height: 44px;">
                             <option value="cash">{{ __('cash') }}</option>
                             <option value="bank_transfer">{{ __('bank_transfer') }}</option>
                             <option value="mobile_money">{{ __('mobile_money') }}</option>
                         </select>
                     </div>
 
-                    <div class="form-group">
-                        <label for="disbursement_notes">{{ __('notes') }}</label>
-                        <textarea class="form-control" id="disbursement_notes" name="disbursement_notes" rows="3"></textarea>
+                    <div class="form-group mb-3">
+                        <label for="disbursement_notes" class="form-label">{{ __('notes') }}</label>
+                        <textarea class="form-control" id="disbursement_notes" name="disbursement_notes" rows="3"
+                                  style="min-height: 44px;"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">{{ __('cancel') }}</button>
-                    <button type="submit" class="btn btn-primary">{{ __('confirm_disburse') }}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">{{ __('cancel') }}</button>
+                    <button type="submit" class="btn btn-primary" style="min-height: 44px;">{{ __('confirm_disburse') }}</button>
                 </div>
             </form>
         </div>
@@ -962,20 +964,19 @@
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">{{ __('reject_loan_application') }}</h5>
-                    <button type="button" class="close" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label for="rejection_reason">{{ __('rejection_reason') }}</label>
+                    <div class="form-group mb-3">
+                        <label for="rejection_reason" class="form-label">{{ __('rejection_reason') }}</label>
                         <textarea class="form-control" id="rejection_reason" name="rejection_reason"
-                                  rows="4" required placeholder="{{ __('please_provide_reason_for_rejection') }}"></textarea>
+                                  rows="4" required placeholder="{{ __('please_provide_reason_for_rejection') }}"
+                                  style="min-height: 44px;"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">{{ __('cancel') }}</button>
-                    <button type="submit" class="btn btn-danger">{{ __('reject_loan') }}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">{{ __('cancel') }}</button>
+                    <button type="submit" class="btn btn-danger" style="min-height: 44px;">{{ __('reject_loan') }}</button>
                 </div>
             </form>
         </div>
@@ -990,9 +991,7 @@
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">{{ __('mark_loan_as_completed') }}</h5>
-                    <button type="button" class="close" data-dismiss="modal">
-                        <span>&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-success">
@@ -1002,8 +1001,8 @@
                     <p>{{ __('this_action_will_close_loan') }}</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">{{ __('cancel') }}</button>
-                    <button type="submit" class="btn btn-success">{{ __('mark_as_completed') }}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">{{ __('cancel') }}</button>
+                    <button type="submit" class="btn btn-success" style="min-height: 44px;">{{ __('mark_as_completed') }}</button>
                 </div>
             </form>
         </div>
@@ -1235,3 +1234,70 @@
     }
 </script>
 @endpush
+
+@push('styles')
+<style>
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+    }
+
+    /* Modal responsive */
+    @media (max-width: 575.98px) {
+        .modal-dialog {
+            margin: 0.5rem;
+        }
+        .modal-header, .modal-body, .modal-footer {
+            padding: 1rem;
+        }
+    }
+</style>

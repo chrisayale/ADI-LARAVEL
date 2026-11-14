@@ -28,38 +28,92 @@
         pointer-events: none;
         z-index: 10;
     }
+
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+    }
 </style>
 @endsection
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid px-4 py-4">
     <div class="row">
         <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">{{ __('collect_loan_payment') }}</h3>
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h3 class="card-title mb-0">{{ __('collect_loan_payment') }}</h3>
                 </div>
                 <div class="card-body">
                     <!-- Member Search -->
                     <div class="row mb-4">
-                        <div class="col-md-8 offset-md-2">
+                        <div class="col-12">
                             <form method="GET" action="{{ route('admin.payments.collect') }}" class="mb-4">
-                                <div class="input-group input-group-lg">
+                                <div class="input-group input-group-lg flex-column flex-md-row">
                                     <input type="text"
                                            name="search"
                                            id="search-input"
-                                           class="form-control"
+                                           class="form-control mb-2 mb-md-0"
                                            placeholder="{{ __('search_payment_member_placeholder') }}"
                                            value="{{ $search }}"
                                            autofocus>
-                                    <div class="input-group-append">
+                                    <div class="input-group-append d-flex flex-wrap gap-2">
                                         <button type="button" class="btn btn-outline-primary d-flex align-items-center justify-content-center px-4" id="btn-qr-scanner"
                                                 title="Scanner le QR Code du membre" data-toggle="tooltip"
-                                                style="min-width: 56px; height: 100%;">
+                                                style="min-width: 56px; min-height: 44px;">
                                             <i class="fas fa-qrcode fa-lg"></i>
                                         </button>
                                         <button class="btn btn-success d-flex align-items-center px-4" type="submit"
-                                                style="height: 100%;">
+                                                style="min-height: 44px;">
                                             <i class="fas fa-search mr-2"></i> {{ __('find_member') }}
                                         </button>
                                     </div>
@@ -95,7 +149,7 @@
                             @foreach($loans as $loan)
                                 <div class="card mb-3 border-{{ $loan->repayments->where('due_date', '<', now())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }}">
                                     <div class="card-header bg-{{ $loan->repayments->where('due_date', '<', now())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }} text-white">
-                                        <div class="d-flex justify-content-between align-items-center">
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                             <h5 class="mb-0">
                                                 <i class="fas fa-file-invoice"></i>
                                                 {{ __('loan') }} #{{ $loan->application_number }}
@@ -106,60 +160,63 @@
                                         </div>
                                     </div>
                                     <div class="card-body">
-                                        <table class="table table-sm">
-                                            <thead>
-                                                <tr>
-                                                    <th width="50">
-                                                        <input type="checkbox"
-                                                               class="select-all"
-                                                               data-loan="{{ $loan->id }}">
-                                                    </th>
-                                                    <th>{{ __('installment') }}</th>
-                                                    <th>{{ __('due_date') }}</th>
-                                                    <th>{{ __('amount_due') }}</th>
-                                                    <th>{{ __('amount_paid') }}</th>
-                                                    <th>{{ __('balance') }}</th>
-                                                    <th>{{ __('status') }}</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach($loan->repayments as $repayment)
-                                                    @php
-                                                        $effectiveDue = $repayment->effective_amount_due;
-                                                        $balance = $effectiveDue - $repayment->amount_paid;
-                                                        $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
-                                                    @endphp
-                                                    @if($balance > 0)
-                                                    <tr class="{{ $isOverdue ? 'table-danger' : '' }}">
-                                                        <td>
+                                        <div class="table-responsive table-responsive-custom">
+                                            <table class="table table-sm table-hover">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th width="50" data-label="{{ __('select') }}">
                                                             <input type="checkbox"
-                                                                   class="repayment-checkbox loan-{{ $loan->id }}"
-                                                                   name="repayments[]"
-                                                                   value="{{ $repayment->id }}"
-                                                                   data-amount="{{ $balance }}"
+                                                                   class="select-all"
                                                                    data-loan="{{ $loan->id }}">
-                                                        </td>
-                                                        <td>{{ $repayment->installment_number }}</td>
-                                                        <td>{{ $repayment->due_date->format('d/m/Y') }}</td>
-                                                        <td>{{ number_format($effectiveDue, 2) }}</td>
-                                                        <td>{{ number_format($repayment->amount_paid, 2) }}</td>
-                                                        <td class="font-weight-bold">{{ number_format($balance, 2) }}</td>
-                                                        <td>
-                                                            @if($repayment->status == 'paid')
-                                                                <span class="badge bg-success">{{ translate_status('paid') }}</span>
-                                                            @elseif($repayment->status == 'partial')
-                                                                <span class="badge bg-warning">{{ translate_status('partial') }}</span>
-                                                            @elseif($isOverdue)
-                                                                <span class="badge bg-danger">{{ translate_status('overdue') }}</span>
-                                                            @else
-                                                                <span class="badge bg-secondary">{{ translate_status('pending') }}</span>
-                                                            @endif
-                                                        </td>
+                                                        </th>
+                                                        <th data-label="{{ __('installment') }}">{{ __('installment') }}</th>
+                                                        <th data-label="{{ __('due_date') }}">{{ __('due_date') }}</th>
+                                                        <th data-label="{{ __('amount_due') }}">{{ __('amount_due') }}</th>
+                                                        <th data-label="{{ __('amount_paid') }}">{{ __('amount_paid') }}</th>
+                                                        <th data-label="{{ __('balance') }}">{{ __('balance') }}</th>
+                                                        <th data-label="{{ __('status') }}">{{ __('status') }}</th>
                                                     </tr>
-                                                    @endif
-                                                @endforeach
-                                            </tbody>
-                                        </table>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($loan->repayments as $repayment)
+                                                        @php
+                                                            $effectiveDue = $repayment->effective_amount_due;
+                                                            $balance = $effectiveDue - $repayment->amount_paid;
+                                                            $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
+                                                        @endphp
+                                                        @if($balance > 0)
+                                                        <tr class="{{ $isOverdue ? 'table-danger' : '' }}">
+                                                            <td data-label="{{ __('select') }}">
+                                                                <input type="checkbox"
+                                                                       class="repayment-checkbox loan-{{ $loan->id }}"
+                                                                       name="repayments[]"
+                                                                       value="{{ $repayment->id }}"
+                                                                       data-amount="{{ $balance }}"
+                                                                       data-loan="{{ $loan->id }}"
+                                                                       style="min-width: 18px; min-height: 18px;">
+                                                            </td>
+                                                            <td data-label="{{ __('installment') }}">{{ $repayment->installment_number }}</td>
+                                                            <td data-label="{{ __('due_date') }}">{{ $repayment->due_date->format('d/m/Y') }}</td>
+                                                            <td data-label="{{ __('amount_due') }}">{{ number_format($effectiveDue, 2) }}</td>
+                                                            <td data-label="{{ __('amount_paid') }}">{{ number_format($repayment->amount_paid, 2) }}</td>
+                                                            <td class="font-weight-bold" data-label="{{ __('balance') }}">{{ number_format($balance, 2) }}</td>
+                                                            <td data-label="{{ __('status') }}">
+                                                                @if($repayment->status == 'paid')
+                                                                    <span class="badge bg-success">{{ translate_status('paid') }}</span>
+                                                                @elseif($repayment->status == 'partial')
+                                                                    <span class="badge bg-warning">{{ translate_status('partial') }}</span>
+                                                                @elseif($isOverdue)
+                                                                    <span class="badge bg-danger">{{ translate_status('overdue') }}</span>
+                                                                @else
+                                                                    <span class="badge bg-secondary">{{ translate_status('pending') }}</span>
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                        @endif
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             @endforeach
@@ -190,28 +247,26 @@
                                             </div>
                                         </div>
 
-                                        <div class="row">
-                                            <div class="col-md-6">
+                                        <div class="row g-3">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="amount">{{ __('payment_amount') }} *</label>
                                                     <div class="input-group">
-                                                        <div class="input-group-prepend">
-                                                            <span class="input-group-text">CDF</span>
-                                                        </div>
+                                                        <span class="input-group-text">CDF</span>
                                                         <input type="number"
                                                                name="amount"
                                                                id="amount"
                                                                class="form-control form-control-lg"
                                                                required
                                                                step="0.01"
-                                                               >
+                                                               style="min-height: 44px;">
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div class="col-md-6">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="payment_method">{{ __('payment_method') }} *</label>
-                                                    <select name="payment_method" id="payment_method" class="form-control form-control-lg" required>
+                                                    <select name="payment_method" id="payment_method" class="form-control form-control-lg" required style="min-height: 44px;">
                                                         <option value="cash">{{ __('cash') }}</option>
                                                         <option value="bank_transfer">{{ __('bank_transfer') }}</option>
                                                         <option value="mobile_money">{{ __('mobile_money') }}</option>
@@ -220,32 +275,34 @@
                                             </div>
                                         </div>
 
-                                        <div class="row">
-                                            <div class="col-md-6">
+                                        <div class="row g-3">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="reference_number">{{ __('reference_number') }} ({{ __('optional') }})</label>
                                                     <input type="text"
                                                            name="reference_number"
                                                            id="reference_number"
                                                            class="form-control"
-                                                           placeholder="e.g., Transaction ID, Cheque Number">
+                                                           placeholder="e.g., Transaction ID, Cheque Number"
+                                                           style="min-height: 44px;">
                                                 </div>
                                             </div>
-                                            <div class="col-md-6">
+                                            <div class="col-12 col-md-6">
                                                 <div class="form-group">
                                                     <label for="notes">{{ __('notes') }} ({{ __('optional') }})</label>
                                                     <input type="text"
                                                            name="notes"
                                                            id="notes"
                                                            class="form-control"
-                                                           placeholder="{{ __('any_additional_notes') }}">
+                                                           placeholder="{{ __('any_additional_notes') }}"
+                                                           style="min-height: 44px;">
                                                 </div>
                                             </div>
                                         </div>
 
-                                        <div class="row mt-3">
+                                        <div class="row g-3 mt-3">
                                             <div class="col-12">
-                                                <button type="submit" class="btn btn-success btn-lg btn-block" id="submitBtn" disabled>
+                                                <button type="submit" class="btn btn-success btn-lg w-100" id="submitBtn" disabled style="min-height: 52px;">
                                                     <i class="fas fa-check-circle"></i> {{ __('process_payment') }}
                                                 </button>
                                             </div>

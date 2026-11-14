@@ -1,34 +1,32 @@
 {{-- resources/views/profile/show.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'My Profile')
+@section('title', __('my_profile'))
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid px-4 py-4">
     <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">My Profile</h1>
-        <a href="{{ route('profile.edit') }}" class="btn btn-primary">
-            <i class="fas fa-edit"></i> Edit Profile
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+        <h1 class="h3 mb-0 text-gray-800">{{ __('my_profile') }}</h1>
+        <a href="{{ route('profile.edit') }}" class="btn btn-primary" style="min-height: 44px;">
+            <i class="fas fa-edit"></i> {{ __('edit_profile') }}
         </a>
     </div>
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ session('success') }}
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
 
     <div class="row">
         <!-- Profile Information Column -->
-        <div class="col-lg-4">
+        <div class="col-12 col-lg-4">
             <!-- Profile Card -->
             <div class="card shadow mb-4">
                 <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Profile Information</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">{{ __('profile_information') }}</h6>
                 </div>
                 <div class="card-body text-center">
                     <!-- Profile Photo -->
@@ -66,16 +64,16 @@
                     <h4 class="mb-1">{{ $user->name }}</h4>
                     <p class="text-muted mb-2">
                         @foreach($user->roles as $role)
-                            <span class="badge badge-{{ $role->name == 'admin' ? 'danger' : ($role->name == 'treasurer' ? 'info' : 'success') }} p-2">
+                            <span class="badge bg-{{ $role->name == 'admin' ? 'danger' : ($role->name == 'treasurer' ? 'info' : 'success') }} px-3 py-2">
                                 {{ ucfirst($role->name) }}
                             </span>
                         @endforeach
                     </p>
                     <p class="mb-1">
-                        <i class="fas fa-envelope mr-2"></i> {{ $user->email }}
+                        <i class="fas fa-envelope me-2"></i> {{ $user->email }}
                     </p>
                     <p class="mb-0">
-                        <i class="fas fa-phone mr-2"></i> {{ $user->phone_number ?? 'N/A' }}
+                        <i class="fas fa-phone me-2"></i> {{ $user->phone_number ?? 'N/A' }}
                     </p>
 
                     <hr>
@@ -83,11 +81,11 @@
                     <div class="row text-center">
                         <div class="col-6">
                             <div class="font-weight-bold text-primary">{{ $stats['member_since'] }}</div>
-                            <small class="text-muted">Member Since</small>
+                            <small class="text-muted">{{ __('member_since') }}</small>
                         </div>
                         <div class="col-6">
                             <div class="font-weight-bold text-success">CDF {{ number_format($stats['total_savings'], 0) }}</div>
-                            <small class="text-muted">Total Savings</small>
+                            <small class="text-muted">{{ __('total_savings') }}</small>
                         </div>
                     </div>
                 </div>
@@ -97,82 +95,94 @@
             @if($user->hasRole('member'))
                 <div class="card shadow mb-4">
                     <div class="card-header py-3">
-                        <h6 class="m-0 font-weight-bold text-primary">Membership Details</h6>
+                        <h6 class="m-0 font-weight-bold text-primary">{{ __('membership_details') }}</h6>
                     </div>
                     <div class="card-body">
-                        <table class="table table-borderless">
-                            <tr>
-                                <th>Membership No:</th>
-                                <td><strong>{{ $user->membership_number ?? 'N/A' }}</strong></td>
-                            </tr>
-                            <tr>
-                                <th>Membership Date:</th>
-                                <td>{{ $user->membership_date ? $user->membership_date->format('d M Y') : 'N/A' }}</td>
-                            </tr>
-                            <tr>
-                                <th>National ID:</th>
-                                <td>{{ $user->national_id ?? 'N/A' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Address:</th>
-                                <td>{{ $user->address ?? 'N/A' }}</td>
-                            </tr>
-                        </table>
+                        <div class="table-responsive table-responsive-custom">
+                            <table class="table table-borderless mb-0">
+                                <tbody>
+                                    <tr>
+                                        <th data-label="{{ __('membership_number') }}">{{ __('membership_number') }}:</th>
+                                        <td data-label="{{ __('membership_number') }}"><strong>{{ $user->membership_number ?? 'N/A' }}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('membership_date') }}">{{ __('membership_date') }}:</th>
+                                        <td data-label="{{ __('membership_date') }}">{{ $user->membership_date ? $user->membership_date->format('d M Y') : 'N/A' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('national_id') }}">{{ __('national_id') }}:</th>
+                                        <td data-label="{{ __('national_id') }}">{{ $user->national_id ?? 'N/A' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('address') }}">{{ __('address') }}:</th>
+                                        <td data-label="{{ __('address') }}">{{ $user->address ?? 'N/A' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             @elseif($user->hasRole('treasurer'))
                 <div class="card shadow mb-4">
                     <div class="card-header py-3">
-                        <h6 class="m-0 font-weight-bold text-primary">Employment Details</h6>
+                        <h6 class="m-0 font-weight-bold text-primary">{{ __('employment_details') }}</h6>
                     </div>
                     <div class="card-body">
-                        <table class="table table-borderless">
-                            <tr>
-                                <th>Employee ID:</th>
-                                <td><strong>{{ $user->employee_id ?? 'N/A' }}</strong></td>
-                            </tr>
-                            <tr>
-                                <th>Position:</th>
-                                <td>{{ $user->position ?? 'N/A' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Employment Date:</th>
-                                <td>{{ $user->employment_date ? $user->employment_date->format('d M Y') : 'N/A' }}</td>
-                            </tr>
-                            <tr>
-                                <th>National ID:</th>
-                                <td>{{ $user->national_id ?? 'N/A' }}</td>
-                            </tr>
-                        </table>
+                        <div class="table-responsive table-responsive-custom">
+                            <table class="table table-borderless mb-0">
+                                <tbody>
+                                    <tr>
+                                        <th data-label="{{ __('employee_id') }}">{{ __('employee_id') }}:</th>
+                                        <td data-label="{{ __('employee_id') }}"><strong>{{ $user->employee_id ?? 'N/A' }}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('position') }}">{{ __('position') }}:</th>
+                                        <td data-label="{{ __('position') }}">{{ $user->position ?? 'N/A' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('employment_date') }}">{{ __('employment_date') }}:</th>
+                                        <td data-label="{{ __('employment_date') }}">{{ $user->employment_date ? $user->employment_date->format('d M Y') : 'N/A' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('national_id') }}">{{ __('national_id') }}:</th>
+                                        <td data-label="{{ __('national_id') }}">{{ $user->national_id ?? 'N/A' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             @elseif($user->hasRole('admin'))
                 <div class="card shadow mb-4">
                     <div class="card-header py-3">
-                        <h6 class="m-0 font-weight-bold text-primary">Administrator Details</h6>
+                        <h6 class="m-0 font-weight-bold text-primary">{{ __('administrator_details') }}</h6>
                     </div>
                     <div class="card-body">
-                        <table class="table table-borderless">
-                            <tr>
-                                <th>National ID:</th>
-                                <td>{{ $user->national_id ?? 'N/A' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Address:</th>
-                                <td>{{ $user->address ?? 'N/A' }}</td>
-                            </tr>
-                            <tr>
-                                <th>Email Verified:</th>
-                                <td>
-                                    @if($user->email_verified_at)
-                                        <span class="badge badge-success">Verified</span>
-                                        <br><small>{{ $user->email_verified_at->format('d M Y') }}</small>
-                                    @else
-                                        <span class="badge badge-warning">Not Verified</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        </table>
+                        <div class="table-responsive table-responsive-custom">
+                            <table class="table table-borderless mb-0">
+                                <tbody>
+                                    <tr>
+                                        <th data-label="{{ __('national_id') }}">{{ __('national_id') }}:</th>
+                                        <td data-label="{{ __('national_id') }}">{{ $user->national_id ?? 'N/A' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('address') }}">{{ __('address') }}:</th>
+                                        <td data-label="{{ __('address') }}">{{ $user->address ?? 'N/A' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th data-label="{{ __('email_verified') }}">{{ __('email_verified') }}:</th>
+                                        <td data-label="{{ __('email_verified') }}">
+                                            @if($user->email_verified_at)
+                                                <span class="badge bg-success px-3 py-2">{{ __('verified') }}</span>
+                                                <br><small>{{ $user->email_verified_at->format('d M Y') }}</small>
+                                            @else
+                                                <span class="badge bg-warning px-3 py-2">{{ __('not_verified') }}</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             @endif
@@ -182,14 +192,14 @@
                 <div class="card shadow mb-4">
                     <div class="card-header py-3">
                         <h6 class="m-0 font-weight-bold text-primary">
-                            <i class="fas fa-map-marked-alt me-2"></i> Zones de collecte assignées
+                            <i class="fas fa-map-marked-alt me-2"></i> {{ __('assigned_collection_zones') }}
                         </h6>
                     </div>
                     <div class="card-body">
                         @forelse($user->zones as $zone)
                             <span class="badge bg-success me-1 mb-1">{{ $zone->name }} ({{ $zone->code }})</span>
                         @empty
-                            <span class="text-muted">Aucune zone assignée pour le moment.</span>
+                            <span class="text-muted">{{ __('no_zone_assigned') }}</span>
                         @endforelse
                     </div>
                 </div>
@@ -198,39 +208,43 @@
             <!-- Next of Kin Information (Common for all) -->
             <div class="card shadow mb-4">
                 <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Next of Kin</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">{{ __('next_of_kin') }}</h6>
                 </div>
                 <div class="card-body">
-                    <table class="table table-borderless">
-                        <tr>
-                            <th>Name:</th>
-                            <td><strong>{{ $user->next_of_kin_name ?? 'N/A' }}</strong></td>
-                        </tr>
-                        <tr>
-                            <th>Phone:</th>
-                            <td>{{ $user->next_of_kin_phone ?? 'N/A' }}</td>
-                        </tr>
-                        <tr>
-                            <th>Relationship:</th>
-                            <td>{{ $user->next_of_kin_relationship ?? 'N/A' }}</td>
-                        </tr>
-                    </table>
+                    <div class="table-responsive table-responsive-custom">
+                        <table class="table table-borderless mb-0">
+                            <tbody>
+                                <tr>
+                                    <th data-label="{{ __('name') }}">{{ __('name') }}:</th>
+                                    <td data-label="{{ __('name') }}"><strong>{{ $user->next_of_kin_name ?? 'N/A' }}</strong></td>
+                                </tr>
+                                <tr>
+                                    <th data-label="{{ __('phone') }}">{{ __('phone') }}:</th>
+                                    <td data-label="{{ __('phone') }}">{{ $user->next_of_kin_phone ?? 'N/A' }}</td>
+                                </tr>
+                                <tr>
+                                    <th data-label="{{ __('relationship') }}">{{ __('relationship') }}:</th>
+                                    <td data-label="{{ __('relationship') }}">{{ $user->next_of_kin_relationship ?? 'N/A' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- Statistics and Activity Column -->
-        <div class="col-lg-8">
+        <div class="col-12 col-lg-8">
             <!-- Statistics Cards -->
-            <div class="row">
+            <div class="row g-3 mb-4">
                 @if($user->hasRole('member'))
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-primary shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                            Active Loans</div>
+                                            {{ __('active_loans') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['active_loans'] }}</div>
                                     </div>
                                     <div class="col-auto">
@@ -241,189 +255,277 @@
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-success shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                            Total Loans</div>
+                                            {{ __('total_loans') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['total_loans'] }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-file-invoice fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-info shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                            Pending Apps</div>
+                                            {{ __('pending_applications') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['loan_applications'] }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-clock fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
+                            </div}
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-xl-3">
+                        <div class="card border-left-warning shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                            {{ __('total_savings') }}</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">CDF {{ number_format($stats['total_savings'] ?? 0, 2) }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-piggy-bank fa-2x text-gray-300"></i>
+                                    </div>
+                                </div}
                             </div>
                         </div>
                     </div>
                 @elseif($user->hasRole('treasurer'))
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-info shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                            Assigned Loans</div>
+                                            {{ __('assigned_loans') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['assigned_loans'] }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-tasks fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-success shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                            Verified</div>
+                                            {{ __('verified_loans') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['verified_loans'] }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-check-circle fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
-                @elseif($user->hasRole('admin'))
-                    <div class="col-md-4 mb-4">
+
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-primary shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                            Total Members</div>
+                                            {{ __('total_loans') }}</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['total_loans'] }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-file-invoice fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div}
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-xl-3">
+                        <div class="card border-left-warning shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                            {{ __('pending_verification') }}</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['pending_verification'] }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-clock fa-2x text-gray-300"></i>
+                                    </div>
+                                </div}
+                            </div>
+                        </div>
+                    </div>
+                @elseif($user->hasRole('admin'))
+                    <div class="col-6 col-xl-3">
+                        <div class="card border-left-primary shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                            {{ __('total_members') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['total_members'] }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-users fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-info shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                            Treasurers</div>
+                                            {{ __('treasurers') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['total_treasurers'] }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-user-tie fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-warning shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                            Pending Loans</div>
+                                            {{ __('pending_loans') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['pending_loans'] }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-clock fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
-                @elseif($user->hasRole('collector'))
-                    <div class="col-md-4 mb-4">
+
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-success shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                            Zones Assignées</div>
+                                            {{ __('active_loans') }}</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['active_loans'] }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-hand-holding-usd fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div}
+                        </div>
+                    </div>
+                @elseif($user->hasRole('collector'))
+                    <div class="col-6 col-xl-3">
+                        <div class="card border-left-success shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                            {{ __('assigned_zones') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['zones_count'] ?? $user->zones->count() }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-map-marked-alt fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-info shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                            Membres dans zones</div>
+                                            {{ __('members_in_zones') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['members_count'] ?? 0 }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-users fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div>
+                            </div}
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-4">
+                    <div class="col-6 col-xl-3">
                         <div class="card border-left-warning shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
                                         <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                            Collectes ce mois</div>
+                                            {{ __('collections_this_month') }}</div>
                                         <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['monthly_collections'] ?? 0 }}</div>
                                     </div>
                                     <div class="col-auto">
                                         <i class="fas fa-calendar-check fa-2x text-gray-300"></i>
                                     </div>
-                                </div>
+                                </div}
                             </div>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-xl-3">
+                        <div class="card border-left-primary shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                            {{ __('total_members') }}</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['total_members'] }}</div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div}
                         </div>
                     </div>
                 @endif
             </div>
 
             <!-- Recent Activity -->
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Recent Activity</h6>
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h6 class="m-0 font-weight-bold text-primary">{{ __('recent_activity') }}</h6>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="loadActivity()" style="min-height: 44px;">
+                        <i class="fas fa-sync-alt"></i> {{ __('refresh') }}
+                    </button>
                 </div>
                 <div class="card-body">
                     <div class="timeline" id="recent-activity">
                         <!-- Activity will be loaded here via AJAX -->
                         <div class="text-center py-4">
                             <div class="spinner-border text-primary" role="status">
-                                <span class="sr-only">Loading...</span>
+                                <span class="visually-hidden">{{ __('loading') }}</span>
                             </div>
                         </div>
                     </div>
@@ -432,35 +534,35 @@
 
             <!-- Recent Savings Transactions (for members) -->
             @if($user->hasRole('member') && $user->savingsTransactions->count() > 0)
-                <div class="card shadow mb-4">
-                    <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                        <h6 class="m-0 font-weight-bold text-primary">Recent Savings Transactions</h6>
-                        <a href="{{ route('member.savings.transactions') }}" class="btn btn-sm btn-primary">View All</a>
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h6 class="m-0 font-weight-bold text-primary">{{ __('recent_savings_transactions') }}</h6>
+                        <a href="{{ route('member.savings.transactions') }}" class="btn btn-sm btn-primary" style="min-height: 44px;">{{ __('view_all') }}</a>
                     </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
+                    <div class="card-body p-4">
+                        <div class="table-responsive table-responsive-custom">
                             <table class="table table-hover mb-0">
-                                <thead class="bg-light">
+                                <thead class="table-light">
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Transaction #</th>
-                                        <th>Type</th>
-                                        <th>Amount</th>
-                                        <th>Balance</th>
+                                        <th data-label="{{ __('date') }}">{{ __('date') }}</th>
+                                        <th data-label="{{ __('transaction_number') }}">{{ __('transaction_number') }}</th>
+                                        <th data-label="{{ __('type') }}">{{ __('type') }}</th>
+                                        <th data-label="{{ __('amount') }}">{{ __('amount') }}</th>
+                                        <th data-label="{{ __('balance') }}">{{ __('balance') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($user->savingsTransactions->take(5) as $transaction)
                                     <tr>
-                                        <td>{{ $transaction->transaction_date->format('d M Y') }}</td>
-                                        <td>{{ $transaction->transaction_number }}</td>
-                                        <td>
-                                            <span class="badge badge-{{ $transaction->type_color }}">
+                                        <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->format('d M Y') }}</td>
+                                        <td data-label="{{ __('transaction_number') }}">{{ $transaction->transaction_number }}</td>
+                                        <td data-label="{{ __('type') }}">
+                                            <span class="badge bg-{{ $transaction->type_color }} px-3 py-2">
                                                 {{ ucfirst($transaction->transaction_type) }}
                                             </span>
                                         </td>
-                                        <td class="text-right">CDF {{ number_format($transaction->amount, 2) }}</td>
-                                        <td class="text-right">CDF {{ number_format($transaction->balance_after, 2) }}</td>
+                                        <td data-label="{{ __('amount') }}" class="text-end">CDF {{ number_format($transaction->amount, 2) }}</td>
+                                        <td data-label="{{ __('balance') }}" class="text-end">CDF {{ number_format($transaction->balance_after, 2) }}</td>
                                     </tr>
                                     @endforeach
                                 </tbody>
@@ -472,29 +574,29 @@
 
             <!-- Recent Loan Applications (for members) -->
             @if($user->hasRole('member') && $user->loanApplications->count() > 0)
-                <div class="card shadow mb-4">
-                    <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                        <h6 class="m-0 font-weight-bold text-primary">Recent Loan Applications</h6>
-                        <a href="{{ route('member.loans.my-loans') }}" class="btn btn-sm btn-primary">View All</a>
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h6 class="m-0 font-weight-bold text-primary">{{ __('recent_loan_applications') }}</h6>
+                        <a href="{{ route('member.loans.my-loans') }}" class="btn btn-sm btn-primary" style="min-height: 44px;">{{ __('view_all') }}</a>
                     </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
+                    <div class="card-body p-4">
+                        <div class="table-responsive table-responsive-custom">
                             <table class="table table-hover mb-0">
-                                <thead class="bg-light">
+                                <thead class="table-light">
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Application #</th>
-                                        <th>Amount</th>
-                                        <th>Status</th>
+                                        <th data-label="{{ __('date') }}">{{ __('date') }}</th>
+                                        <th data-label="{{ __('application_no') }}">{{ __('application_no') }}</th>
+                                        <th data-label="{{ __('amount') }}">{{ __('amount') }}</th>
+                                        <th data-label="{{ __('status') }}">{{ __('status') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($user->loanApplications->take(5) as $loan)
                                     <tr>
-                                        <td>{{ $loan->created_at->format('d M Y') }}</td>
-                                        <td>{{ $loan->application_number }}</td>
-                                        <td class="text-right">CDF {{ number_format($loan->amount_applied, 2) }}</td>
-                                        <td>
+                                        <td data-label="{{ __('date') }}">{{ $loan->created_at->format('d M Y') }}</td>
+                                        <td data-label="{{ __('application_no') }}">{{ $loan->application_number }}</td>
+                                        <td data-label="{{ __('amount') }}" class="text-end">CDF {{ number_format($loan->amount_applied, 2) }}</td>
+                                        <td data-label="{{ __('status') }}">
                                             @php
                                                 $statusColors = [
                                                     'pending' => 'secondary',
@@ -506,8 +608,8 @@
                                                     'completed' => 'success',
                                                 ];
                                             @endphp
-                                            <span class="badge badge-{{ $statusColors[$loan->status] ?? 'secondary' }}">
-                                                {{ str_replace('_', ' ', ucfirst($loan->status)) }}
+                                            <span class="badge bg-{{ $statusColors[$loan->status] ?? 'secondary' }} px-3 py-2">
+                                                {{ translate_status($loan->status) }}
                                             </span>
                                         </td>
                                     </tr>
@@ -521,31 +623,31 @@
 
             <!-- Assigned Loans (for treasurers) -->
             @if($user->hasRole('treasurer') && $user->assignedLoans->count() > 0)
-                <div class="card shadow mb-4">
-                    <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                        <h6 class="m-0 font-weight-bold text-primary">Assigned Loans</h6>
-                        <a href="{{ route('treasurer.loans.assigned') }}" class="btn btn-sm btn-primary">View All</a>
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h6 class="m-0 font-weight-bold text-primary">{{ __('assigned_loans') }}</h6>
+                        <a href="{{ route('treasurer.loans.assigned') }}" class="btn btn-sm btn-primary" style="min-height: 44px;">{{ __('view_all') }}</a>
                     </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
+                    <div class="card-body p-4">
+                        <div class="table-responsive table-responsive-custom">
                             <table class="table table-hover mb-0">
-                                <thead class="bg-light">
+                                <thead class="table-light">
                                     <tr>
-                                        <th>Member</th>
-                                        <th>Application #</th>
-                                        <th>Amount</th>
-                                        <th>Status</th>
+                                        <th data-label="{{ __('member') }}">{{ __('member') }}</th>
+                                        <th data-label="{{ __('application_no') }}">{{ __('application_no') }}</th>
+                                        <th data-label="{{ __('amount') }}">{{ __('amount') }}</th>
+                                        <th data-label="{{ __('status') }}">{{ __('status') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($user->assignedLoans->take(5) as $loan)
                                     <tr>
-                                        <td>{{ $loan->user->name }}</td>
-                                        <td>{{ $loan->application_number }}</td>
-                                        <td class="text-right">CDF {{ number_format($loan->amount_applied, 2) }}</td>
-                                        <td>
-                                            <span class="badge badge-{{ $statusColors[$loan->status] ?? 'secondary' }}">
-                                                {{ str_replace('_', ' ', ucfirst($loan->status)) }}
+                                        <td data-label="{{ __('member') }}">{{ $loan->user->name }}</td>
+                                        <td data-label="{{ __('application_no') }}">{{ $loan->application_number }}</td>
+                                        <td data-label="{{ __('amount') }}" class="text-end">CDF {{ number_format($loan->amount_applied, 2) }}</td>
+                                        <td data-label="{{ __('status') }}">
+                                            <span class="badge bg-{{ $statusColors[$loan->status] ?? 'secondary' }} px-3 py-2">
+                                                {{ translate_status($loan->status) }}
                                             </span>
                                         </td>
                                     </tr>
@@ -563,6 +665,60 @@
 
 @push('styles')
 <style>
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+    }
+
     .timeline {
         position: relative;
         max-height: 400px;
@@ -615,6 +771,10 @@
 <script>
     // Load recent activity via AJAX
     document.addEventListener('DOMContentLoaded', function() {
+        loadActivity();
+    });
+
+    function loadActivity() {
         fetch('/profile/recent-activity', {
             method: 'GET',
             headers: {
@@ -631,11 +791,11 @@
             document.getElementById('recent-activity').innerHTML = `
                 <div class="text-center py-4 text-muted">
                     <i class="fas fa-exclamation-circle fa-2x mb-2"></i>
-                    <p>Unable to load recent activity</p>
+                    <p>{{ __('unable_to_load_activity') }}</p>
                 </div>
             `;
         });
-    });
+    }
 
     function updateActivityTimeline(activities) {
         const container = document.getElementById('recent-activity');
@@ -644,7 +804,7 @@
             container.innerHTML = `
                 <div class="text-center py-4 text-muted">
                     <i class="fas fa-history fa-2x mb-2"></i>
-                    <p>No recent activity</p>
+                    <p>{{ __('no_recent_activity') }}</p>
                 </div>
             `;
             return;
@@ -665,8 +825,8 @@
                 <div class="timeline-item ${activity.color}">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
-                            <span class="badge badge-${activity.color} mb-2">
-                                <i class="fas fa-${activity.icon} mr-1"></i>
+                            <span class="badge bg-${activity.color} mb-2">
+                                <i class="fas fa-${activity.icon} me-1"></i>
                                 ${activity.type === 'savings' ? activity.description : 'Loan Application'}
                             </span>
                             <h6 class="mb-1">${activity.type === 'savings' ? 'CDF ' + activity.amount.toLocaleString() : activity.description}</h6>

@@ -3,11 +3,11 @@
 @section('title', __('record_savings_transaction'))
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid px-4 py-4">
     <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
         <h1 class="h3 mb-0 text-gray-800">{{ __('record_savings_transaction') }}</h1>
-        <a href="{{ route('admin.savings.index') }}" class="btn btn-secondary">
+        <a href="{{ route('admin.savings.index') }}" class="btn btn-secondary" style="min-height: 44px;">
             <i class="fas fa-arrow-left"></i> {{ __('back_to_list') }}
         </a>
     </div>
@@ -24,17 +24,17 @@
         </div>
     @endif
 
-    <div class="row">
+    <div class="row g-3">
         <!-- Member Selection Column -->
-        <div class="col-lg-5">
-            <div class="card shadow mb-4">
+        <div class="col-12 col-lg-5">
+            <div class="card shadow h-100">
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('select_member') }}</h6>
                 </div>
                 <div class="card-body">
-                    <div class="form-group">
-                        <label for="member_search">{{ __('search_member') }}</label>
-                        <select class="form-control select2" id="user_id" name="user_id" style="width: 100%;">
+                    <div class="form-group mb-3">
+                        <label for="member_search" class="form-label">{{ __('search_member') }}</label>
+                        <select class="form-select select2" id="user_id" name="user_id" style="min-height: 44px;">
                             <option value="">{{ __('select_a_member') }}</option>
                             @foreach($members as $member)
                                 <option value="{{ $member->id }}"
@@ -71,33 +71,33 @@
             </div>
 
             <!-- Recent Transactions Card -->
-            <div id="recent-transactions-card" class="card shadow mb-4" style="{{ $selectedMember ? 'display: block;' : 'display: none;' }}">
+            <div id="recent-transactions-card" class="card shadow mt-3" style="{{ $selectedMember ? 'display: block;' : 'display: none;' }}">
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('recent_transactions') }}</h6>
                 </div>
                 <div class="card-body p-0">
-                    <div class="table-responsive">
+                    <div class="table-responsive table-responsive-custom">
                         <table class="table table-sm mb-0">
                             <thead class="bg-light">
                                 <tr>
-                                    <th>{{ __('date') }}</th>
-                                    <th>{{ __('type') }}</th>
-                                    <th>{{ __('amount') }}</th>
-                                    <th>{{ __('balance') }}</th>
+                                    <th data-label="{{ __('date') }}">{{ __('date') }}</th>
+                                    <th data-label="{{ __('type') }}">{{ __('type') }}</th>
+                                    <th data-label="{{ __('amount') }}">{{ __('amount') }}</th>
+                                    <th data-label="{{ __('balance') }}">{{ __('balance') }}</th>
                                 </tr>
                             </thead>
                             <tbody id="recent-transactions-body">
                                 @if($selectedMember && $recentTransactions->count() > 0)
                                     @foreach($recentTransactions as $transaction)
                                     <tr>
-                                        <td>{{ $transaction->transaction_date->format('d M Y') }}</td>
-                                        <td>
-                                            <span class="badge badge-{{ $transaction->type_color }}">
+                                        <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->format('d M Y') }}</td>
+                                        <td data-label="{{ __('type') }}">
+                                            <span class="badge bg-{{ $transaction->type_color }}">
                                                 {{ $transaction->transaction_type == 'deposit' ? __('deposit') : __('withdrawal') }}
                                             </span>
                                         </td>
-                                        <td class="text-right">CDF {{ number_format($transaction->amount, 2) }}</td>
-                                        <td class="text-right">CDF {{ number_format($transaction->balance_after, 2) }}</td>
+                                        <td data-label="{{ __('amount') }}" class="text-end">CDF {{ number_format($transaction->amount, 2) }}</td>
+                                        <td data-label="{{ __('balance') }}" class="text-end">CDF {{ number_format($transaction->balance_after, 2) }}</td>
                                     </tr>
                                     @endforeach
                                 @else
@@ -115,8 +115,8 @@
         </div>
 
         <!-- Transaction Form Column -->
-        <div class="col-lg-7">
-            <div class="card shadow mb-4">
+        <div class="col-12 col-lg-7">
+            <div class="card shadow h-100">
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('transaction_details') }}</h6>
                 </div>
@@ -125,19 +125,19 @@
                         @csrf
                         <input type="hidden" id="selected_user_id" name="user_id" value="{{ $selectedMember->id ?? '' }}">
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="transaction_type">{{ __('transaction_type') }} <span class="text-danger">*</span></label>
-                                <div class="btn-group btn-group-toggle w-100" data-toggle="buttons">
-                                    <label class="btn btn-outline-success {{ old('transaction_type') == 'deposit' ? 'active' : '' }}">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="transaction_type" class="form-label">{{ __('transaction_type') }} <span class="text-danger">*</span></label>
+                                <div class="btn-group btn-group-toggle w-100" data-toggle="buttons" role="group" aria-label="{{ __('transaction_type') }}">
+                                    <label class="btn btn-outline-success flex-fill {{ old('transaction_type') == 'deposit' ? 'active' : '' }}" style="min-height: 44px;">
                                         <input type="radio" name="transaction_type" id="deposit" value="deposit"
                                             {{ old('transaction_type', 'deposit') == 'deposit' ? 'checked' : '' }} autocomplete="off">
-                                        <i class="fas fa-arrow-down mr-1"></i> {{ __('deposit') }}
+                                        <i class="fas fa-arrow-down me-1"></i> {{ __('deposit') }}
                                     </label>
-                                    <label class="btn btn-outline-info {{ old('transaction_type') == 'withdrawal' ? 'active' : '' }}">
+                                    <label class="btn btn-outline-info flex-fill {{ old('transaction_type') == 'withdrawal' ? 'active' : '' }}" style="min-height: 44px;">
                                         <input type="radio" name="transaction_type" id="withdrawal" value="withdrawal"
                                             {{ old('transaction_type') == 'withdrawal' ? 'checked' : '' }} autocomplete="off">
-                                        <i class="fas fa-arrow-up mr-1"></i> {{ __('withdrawal') }}
+                                        <i class="fas fa-arrow-up me-1"></i> {{ __('withdrawal') }}
                                     </label>
                                 </div>
                                 @error('transaction_type')
@@ -145,30 +145,30 @@
                                 @enderror
                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label for="amount">{{ __('amount_ugx') }} <span class="text-danger">*</span></label>
+                            <div class="col-12 col-md-6">
+                                <label for="amount" class="form-label">{{ __('amount_cdf') }} <span class="text-danger">*</span></label>
                                 <input type="number" step="0.01" class="form-control @error('amount') is-invalid @enderror"
-                                       id="amount" name="amount" value="{{ old('amount') }}" required min="1">
+                                       id="amount" name="amount" value="{{ old('amount') }}" required min="1" style="min-height: 44px;">
                                 @error('amount')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                         </div>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="transaction_date">{{ __('transaction_date') }} <span class="text-danger">*</span></label>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="transaction_date" class="form-label">{{ __('transaction_date') }} <span class="text-danger">*</span></label>
                                 <input type="date" class="form-control @error('transaction_date') is-invalid @enderror"
                                        id="transaction_date" name="transaction_date"
-                                       value="{{ old('transaction_date', date('Y-m-d')) }}" required>
+                                       value="{{ old('transaction_date', date('Y-m-d')) }}" required style="min-height: 44px;">
                                 @error('transaction_date')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label for="status">{{ __('status') }} <span class="text-danger">*</span></label>
-                                <select class="form-control @error('status') is-invalid @enderror" id="status" name="status" required>
+                            <div class="col-12 col-md-6">
+                                <label for="status" class="form-label">{{ __('status') }} <span class="text-danger">*</span></label>
+                                <select class="form-select @error('status') is-invalid @enderror" id="status" name="status" required style="min-height: 44px;">
                                     <option value="approved" {{ old('status', 'approved') == 'approved' ? 'selected' : '' }}>{{ translate_status('approved') }} ({{ __('complete_now') }})</option>
                                     <option value="pending" {{ old('status') == 'pending' ? 'selected' : '' }}>{{ translate_status('pending') }} ({{ __('requires_approval') }})</option>
                                 </select>
@@ -180,9 +180,9 @@
                         </div>
 
                         <div class="form-group mb-3">
-                            <label for="notes">{{ __('notes_description') }}</label>
+                            <label for="notes" class="form-label">{{ __('notes_description') }}</label>
                             <textarea class="form-control @error('notes') is-invalid @enderror"
-                                      id="notes" name="notes" rows="2">{{ old('notes') }}</textarea>
+                                      id="notes" name="notes" rows="2" style="min-height: 44px;">{{ old('notes') }}</textarea>
                             @error('notes')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -192,12 +192,12 @@
                         <div class="alert alert-info mt-3" id="transaction-summary" style="display: none;">
                             <h6 class="alert-heading">{{ __('transaction_summary') }}</h6>
                             <hr class="mt-0">
-                            <div class="row">
-                                <div class="col-sm-6">
+                            <div class="row g-2">
+                                <div class="col-6 col-sm-6">
                                     <p class="mb-1"><strong>{{ __('current_balance') }}:</strong> <span id="summary-current">CDF 0</span></p>
                                     <p class="mb-1"><strong>{{ __('transaction_amount') }}:</strong> <span id="summary-amount">CDF 0</span></p>
                                 </div>
-                                <div class="col-sm-6">
+                                <div class="col-6 col-sm-6">
                                     <p class="mb-1"><strong>{{ __('new_balance') }}:</strong> <span id="summary-new">CDF 0</span></p>
                                     <p class="mb-1"><strong>{{ __('status') }}:</strong> <span id="summary-status">{{ translate_status('approved') }}</span></p>
                                 </div>
@@ -206,9 +206,9 @@
 
                         <hr class="mt-4">
 
-                        <div class="text-right">
-                            <button type="reset" class="btn btn-secondary">{{ __('reset') }}</button>
-                            <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <div class="d-flex flex-column flex-sm-row justify-content-end gap-2">
+                            <button type="reset" class="btn btn-secondary" style="min-height: 44px; min-width: 44px;">{{ __('reset') }}</button>
+                            <button type="submit" class="btn btn-primary" id="submitBtn" style="min-height: 44px; min-width: 44px;">
                                 <i class="fas fa-save"></i> {{ __('record_transaction') }}
                             </button>
                         </div>
@@ -224,15 +224,15 @@
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <style>
     .select2-container--default .select2-selection--single {
-        height: 38px;
+        height: 44px;
         border: 1px solid #d1d3e2;
         border-radius: 0.35rem;
     }
     .select2-container--default .select2-selection--single .select2-selection__rendered {
-        line-height: 36px;
+        line-height: 42px;
     }
     .select2-container--default .select2-selection--single .select2-selection__arrow {
-        height: 36px;
+        height: 42px;
     }
     .btn-group-toggle .btn {
         border-radius: 0.35rem !important;
@@ -242,6 +242,67 @@
         background-color: #4e73df;
         border-color: #4e73df;
         color: white;
+    }
+
+    /* Responsive table styles */
+    @media (max-width: 767.98px) {
+        .table-responsive-custom table thead {
+            display: none;
+        }
+
+        .table-responsive-custom table tbody tr {
+            display: block;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        .table-responsive-custom table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .table-responsive-custom table tbody td:last-child {
+            border-bottom: none;
+        }
+
+        .table-responsive-custom table tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+    }
+
+    /* Touch-friendly buttons on mobile */
+    @media (max-width: 767.98px) {
+        .btn {
+            min-height: 44px;
+        }
+        .btn-sm {
+            min-height: 36px;
+        }
+        .btn-lg {
+            min-height: 52px;
+        }
+        .form-control {
+            min-height: 44px;
+        }
+        .form-select {
+            min-height: 44px;
+        }
+        .form-check-input {
+            min-height: 20px;
+            min-width: 20px;
+        }
+        .btn-group-toggle .btn {
+            min-height: 44px;
+        }
     }
 </style>
 @endpush
@@ -353,10 +414,10 @@ function updateRecentTransactions(transactions) {
 
             html += `
                 <tr>
-                    <td>${t.date}</td>
-                    <td><span class="badge badge-${badgeClass}">${t.type}</span></td>
-                    <td class="text-right">CDF ${amount}</td>
-                    <td class="text-right">CDF ${t.balance || '{{ __('n_a') }}'}</td>
+                    <td data-label="{{ __('date') }}">${t.date}</td>
+                    <td data-label="{{ __('type') }}"><span class="badge bg-${badgeClass}">${t.type}</span></td>
+                    <td data-label="{{ __('amount') }}" class="text-end">CDF ${amount}</td>
+                    <td data-label="{{ __('balance') }}" class="text-end">CDF ${t.balance || '{{ __('n_a') }}'}</td>
                 </tr>
             `;
         });

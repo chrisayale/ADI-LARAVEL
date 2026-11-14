@@ -219,7 +219,7 @@
                 <div class="card-body p-4">
                     <!-- Filters -->
                     <form method="GET" action="{{ route('collector.members.index') }}" class="filter-form row g-3 mb-4" id="memberFiltersForm">
-                        <div class="col-md-4">
+                        <div class="col-12 col-md-4">
                             <label for="search" class="form-label visually-hidden">{{ __('search_members') }}</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="fas fa-search text-muted"></i></span>
@@ -232,7 +232,7 @@
                             </div>
                         </div>
 
-                        <div class="col-md-2">
+                        <div class="col-6 col-md-2">
                             <label for="zone_filter" class="form-label visually-hidden">{{ __('filter_by_zone') }}</label>
                             <select name="zone_id" id="zone_filter" class="form-select" onchange="this.form.submit()">
                                 <option value="">{{ __('all_zones') }}</option>
@@ -244,7 +244,7 @@
                             </select>
                         </div>
 
-                        <div class="col-md-2">
+                        <div class="col-6 col-md-2">
                             <label for="status_filter" class="form-label visually-hidden">{{ __('filter_by_status') }}</label>
                             <select name="status" id="status_filter" class="form-select" onchange="this.form.submit()">
                                 <option value="">{{ __('all_statuses') }}</option>
@@ -255,7 +255,7 @@
                             </select>
                         </div>
 
-                        <div class="col-md-2">
+                        <div class="col-6 col-md-2">
                             <label for="loan_filter" class="form-label visually-hidden">{{ __('filter_by_loan') }}</label>
                             <select name="has_loan" id="loan_filter" class="form-select" onchange="this.form.submit()">
                                 <option value="">{{ __('all_members') }}</option>
@@ -264,12 +264,12 @@
                             </select>
                         </div>
 
-                        <div class="col-md-2 d-flex gap-2">
-                            <button type="submit" class="btn btn-outline-primary flex-grow-1">
+                        <div class="col-12 col-md-2 d-flex gap-2">
+                            <button type="submit" class="btn btn-outline-primary flex-grow-1" style="min-height: 44px;">
                                 <i class="fas fa-filter me-1"></i> {{ __('filter') }}
                             </button>
                             @if($search || $selectedZoneId || $statusFilter || $loanFilter)
-                                <a href="{{ route('collector.members.index') }}" class="btn btn-outline-secondary">
+                                <a href="{{ route('collector.members.index') }}" class="btn btn-outline-secondary" style="min-height: 44px; min-width: 44px;">
                                     <i class="fas fa-times"></i>
                                 </a>
                             @endif
@@ -413,23 +413,26 @@
                                             @endif
                                         </td>
                                         <td data-label="{{ __('actions') }}">
-                                            <div class="btn-group btn-group-sm" role="group">
+                                            <div class="btn-group btn-group-sm d-flex flex-wrap gap-2" role="group">
                                                 <a href="{{ route('collector.members.show', $member) }}"
                                                    class="btn btn-outline-primary"
                                                    title="{{ __('view_details') }}"
-                                                   data-bs-toggle="tooltip">
+                                                   data-bs-toggle="tooltip"
+                                                   style="min-height: 44px; min-width: 44px;">
                                                     <i class="fas fa-eye"></i>
                                                 </a>
                                                 <a href="{{ route('collector.payments.collect') }}?search={{ $member->membership_number }}"
                                                    class="btn btn-outline-success"
                                                    title="{{ __('collect_payment') }}"
-                                                   data-bs-toggle="tooltip">
+                                                   data-bs-toggle="tooltip"
+                                                   style="min-height: 44px; min-width: 44px;">
                                                     <i class="fas fa-hand-holding-usd"></i>
                                                 </a>
                                                 <a href="{{ route('collector.savings.create') }}?member={{ $member->id }}"
                                                    class="btn btn-outline-info"
                                                    title="{{ __('make_deposit_withdrawal') }}"
-                                                   data-bs-toggle="tooltip">
+                                                   data-bs-toggle="tooltip"
+                                                   style="min-height: 44px; min-width: 44px;">
                                                     <i class="fas fa-piggy-bank"></i>
                                                 </a>
                                             </div>
