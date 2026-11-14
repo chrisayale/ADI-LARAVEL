@@ -498,9 +498,9 @@
 
                                                         if ($repayment->due_date < now() && $repayment->status != 'paid') {
                                                             $hasOverdue = true;
-                                                            $daysOverdue = \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now());
+                                                            $daysOverdue = (int) \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now());
                                                             if ($daysOverdue > $maxOverdueDays) {
-                                                                $maxOverdueDays = $daysOverdue;
+                                                                $maxOverdueDays = (int) $daysOverdue;
                                                             }
                                                         }
                                                     }
@@ -713,7 +713,7 @@
                                                         $totalPaid = $repayment->total_paid_amount ?? $repayment->total_paid;
                                                         $balance = $repayment->balance_with_penalty ?? max(0, $totalDue - $totalPaid);
                                                         $isOverdue = $repayment->is_overdue_flag ?? ($repayment->due_date < now() && $repayment->status != 'paid');
-                                                        $daysOverdue = $repayment->days_overdue ?? ($isOverdue ? \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now()) : 0);
+                                                        $daysOverdue = $repayment->days_overdue ?? ($isOverdue ? (int) \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now()) : 0);
                                                         $isPartial = $repayment->is_partial_flag ?? ($repayment->status === 'partial' || ($totalPaid > 0 && $totalPaid < $totalDue));
                                                         $progressPercentage = $repayment->progress_percentage ?? ($totalDue > 0 ? min(100, round(($totalPaid / $totalDue) * 100, 1)) : 0);
 
