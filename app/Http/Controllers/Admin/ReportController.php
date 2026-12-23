@@ -8,6 +8,7 @@ use App\Models\LoanApplication;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\LoanRepayment;
+use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -35,7 +36,8 @@ class ReportController extends Controller
         $dateTo = $request->date_to ? Carbon::parse($request->date_to) : now()->endOfDay();
 
         // Build query for savings transactions
-        $query = SavingsTransaction::with(['user', 'recorder'])
+        $query = TenantContext::scope(SavingsTransaction::query())
+            ->with(['user', 'recorder'])
             ->whereBetween('transaction_date', [$dateFrom, $dateTo]);
 
         if ($request->filled('user_id')) {
@@ -65,7 +67,7 @@ class ReportController extends Controller
         })->values();
 
         // Get members for filter dropdown
-        $members = User::role('member')->where('status', 'active')->orderBy('name')->get(['id', 'name', 'membership_number']);
+        $members = TenantContext::scope(User::role('member'))->where('status', 'active')->orderBy('name')->get(['id', 'name', 'membership_number']);
 
         return view('admin.reports.savings_report', compact(
             'transactions',
@@ -97,7 +99,8 @@ class ReportController extends Controller
         $dateTo = $request->date_to ? Carbon::parse($request->date_to) : now()->endOfDay();
 
         // Build query for loan applications
-        $query = LoanApplication::with(['user', 'treasurer', 'approver'])
+        $query = TenantContext::scope(LoanApplication::query())
+            ->with(['user', 'treasurer', 'approver'])
             ->whereBetween('created_at', [$dateFrom, $dateTo]);
 
         if ($request->filled('status') && $request->status != 'all') {
@@ -161,7 +164,8 @@ class ReportController extends Controller
         $year = $request->year ?? now()->year;
 
         // Get monthly savings data
-        $monthlySavings = SavingsTransaction::whereYear('transaction_date', $year)
+        $monthlySavings = TenantContext::scope(SavingsTransaction::query())
+            ->whereYear('transaction_date', $year)
             ->where('status', 'approved')
             ->select(
                 DB::raw('CAST(strftime(\'%m\', transaction_date) AS INTEGER) as month'),
@@ -174,7 +178,8 @@ class ReportController extends Controller
             ->keyBy('month');
 
         // Get monthly loans data
-        $monthlyLoans = LoanApplication::whereYear('created_at', $year)
+        $monthlyLoans = TenantContext::scope(LoanApplication::query())
+            ->whereYear('created_at', $year)
             ->whereIn('status', ['approved', 'disbursed', 'completed'])
             ->select(
                 DB::raw('CAST(strftime(\'%m\', created_at) AS INTEGER) as month'),
@@ -203,10 +208,10 @@ class ReportController extends Controller
             'total_withdrawals' => array_sum($savingsData['withdrawals']),
             'net_savings' => array_sum($savingsData['deposits']) - array_sum($savingsData['withdrawals']),
             'total_loans_approved' => array_sum($loansData['approved']),
-            'total_loans_count' => LoanApplication::whereYear('created_at', $year)->whereIn('status', ['approved', 'disbursed', 'completed'])->count(),
-            'active_loans_count' => LoanApplication::whereIn('status', ['approved', 'disbursed'])->count(),
-            'total_members' => User::role('member')->count(),
-            'active_members' => User::role('member')->where('status', 'active')->count(),
+            'total_loans_count' => TenantContext::scope(LoanApplication::query())->whereYear('created_at', $year)->whereIn('status', ['approved', 'disbursed', 'completed'])->count(),
+            'active_loans_count' => TenantContext::scope(LoanApplication::query())->whereIn('status', ['approved', 'disbursed'])->count(),
+            'total_members' => TenantContext::scope(User::role('member'))->count(),
+            'active_members' => TenantContext::scope(User::role('member'))->where('status', 'active')->count(),
         ];
 
         return view('admin.reports.financial_summary', compact(
