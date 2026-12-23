@@ -204,6 +204,22 @@ class RoleTenantIsolationTest extends TestCase
         $this->actingAs($this->memberA)->get("/member/loans/{$loan->id}/schedule")->assertForbidden();
     }
 
+    public function test_member_loan_pages_load_and_only_list_own_loans(): void
+    {
+        $this->makeLoan($this->memberA, ['status' => 'disbursed']);
+        $this->makeLoan($this->makeUser($this->saccoA, 'member'), ['status' => 'disbursed']);
+
+        $applications = $this->actingAs($this->memberA)->get('/member/loans/applications');
+        $applications->assertOk();
+        $applications->assertViewHas('applications', fn ($loans) => $loans->total() === 1
+            && $loans->first()->user_id === $this->memberA->id);
+
+        $myLoans = $this->actingAs($this->memberA)->get('/member/loans/my-loans');
+        $myLoans->assertOk();
+        $myLoans->assertViewHas('loans', fn ($loans) => $loans->total() === 1
+            && $loans->first()->user_id === $this->memberA->id);
+    }
+
     public function test_member_savings_history_only_contains_own_transactions(): void
     {
         $this->makeDeposit($this->memberA, recordedBy: $this->memberA, amount: 100);

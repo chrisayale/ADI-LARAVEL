@@ -9,6 +9,7 @@ use App\Models\LoanApplication;
 use App\Models\LoanGuarantor;
 use App\Models\LoanDocument;
 use App\Models\Sacco;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
