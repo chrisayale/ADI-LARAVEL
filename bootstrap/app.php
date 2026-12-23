@@ -45,10 +45,19 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Session\Middleware\StartSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+            // TenantMiddleware must run before SubstituteBindings so that route
+            // model binding ({loan}, {saving}, ...) is scoped to the current SACCO.
+            \App\Http\Middleware\TenantMiddleware::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\SetLocale::class,
-            \App\Http\Middleware\TenantMiddleware::class,
         ]);
+
+        // Keep that order even after Laravel sorts middleware by priority
+        // (it still runs after StartSession and Authenticate).
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            prepend: \App\Http\Middleware\TenantMiddleware::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

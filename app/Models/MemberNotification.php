@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MemberNotification extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Models\Concerns\BelongsToSacco;
 
     protected $fillable = [
         'user_id',

@@ -868,7 +868,7 @@ public function disburse(Request $request, LoanApplication $loan)
 
         // Create a transaction record
         PaymentTransaction::create([
-            'transaction_number' => 'TXN-' . date('Y') . '-' . str_pad(PaymentTransaction::max('id') + 1, 6, '0', STR_PAD_LEFT),
+            'transaction_number' => 'TXN-' . date('Y') . '-' . str_pad(PaymentTransaction::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT),
             'user_id' => $loan->user_id,
             'sacco_id' => $loan->sacco_id,
             'amount' => $loan->amount_approved,

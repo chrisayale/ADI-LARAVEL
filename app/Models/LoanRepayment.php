@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class LoanRepayment extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Models\Concerns\BelongsToSacco;
 
     protected $fillable = [
         'principal_due',

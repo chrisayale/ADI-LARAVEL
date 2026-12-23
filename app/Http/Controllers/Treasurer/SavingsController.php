@@ -130,7 +130,7 @@ class SavingsController extends Controller
                 : $currentBalance - $request->amount;
 
             // Get next ID for transaction number
-            $nextId = SavingsTransaction::withTrashed()->max('id') + 1;
+            $nextId = SavingsTransaction::allSaccos()->withTrashed()->max('id') + 1;
 
             // Create transaction (automatically approved for treasurer)
             $transaction = SavingsTransaction::create([

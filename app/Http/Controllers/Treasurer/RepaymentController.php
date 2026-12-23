@@ -223,11 +223,11 @@ class RepaymentController extends Controller
             $penaltyAmount = $request->penalty_amount ?? 0;
 
             // Generate receipt number
-            $receiptNumber = 'RCT-' . date('Ymd') . '-' . str_pad(PaymentTransaction::max('id') + 1, 6, '0', STR_PAD_LEFT);
+            $receiptNumber = 'RCT-' . date('Ymd') . '-' . str_pad(PaymentTransaction::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT);
 
             // Create transaction record
             $transaction = PaymentTransaction::create([
-                'transaction_number' => 'TXN-' . date('Y') . '-' . str_pad(PaymentTransaction::max('id') + 1, 6, '0', STR_PAD_LEFT),
+                'transaction_number' => 'TXN-' . date('Y') . '-' . str_pad(PaymentTransaction::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT),
                 'user_id' => $request->user_id,
                 'loan_repayment_id' => $repayments->first()->id,
                 'sacco_id' => $repayments->first()->loanApplication->sacco_id, // Get SACCO from loan

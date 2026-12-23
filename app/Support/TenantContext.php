@@ -21,8 +21,28 @@ class TenantContext
      */
     public static function set(Sacco $sacco): void
     {
+        app()->forgetInstance('tenantDenied');
         app()->instance('currentSacco', $sacco);
         View::share('currentSacco', $sacco);
+    }
+
+    /**
+     * Marquer la requête comme sans accès : les modèles du SACCO ne
+     * retournent alors aucune ligne (utilisateur connecté sans SACCO).
+     */
+    public static function denyAll(): void
+    {
+        app()->forgetInstance('currentSacco');
+        app()->instance('tenantDenied', true);
+        View::share('currentSacco', null);
+    }
+
+    /**
+     * Vérifier si la requête courante est marquée sans accès
+     */
+    public static function isDenied(): bool
+    {
+        return app()->bound('tenantDenied');
     }
     
     /**
@@ -47,6 +67,7 @@ class TenantContext
      */
     public static function clear(): void
     {
+        app()->forgetInstance('tenantDenied');
         app()->forgetInstance('currentSacco');
         View::share('currentSacco', null);
     }

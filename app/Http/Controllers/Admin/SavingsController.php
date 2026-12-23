@@ -213,7 +213,7 @@ class SavingsController extends Controller
             : $currentBalance - $request->amount;
 
         // Get the next ID for transaction number
-        $nextId = SavingsTransaction::withTrashed()->max('id') + 1;
+        $nextId = SavingsTransaction::allSaccos()->withTrashed()->max('id') + 1;
 
         // Generate receipt number if approved
         $receiptNumber = null;

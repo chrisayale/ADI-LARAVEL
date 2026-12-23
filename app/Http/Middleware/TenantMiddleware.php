@@ -24,6 +24,8 @@ class TenantMiddleware
     {
         // Ne pas appliquer sur les routes d'authentification publique
         if ($this->shouldSkip($request)) {
+            TenantContext::clear();
+
             return $next($request);
         }
         
@@ -34,7 +36,11 @@ class TenantMiddleware
             // Mettre le SACCO courant dans le contexte partagé
             if ($currentSacco !== null) {
                 TenantContext::set($currentSacco);
+            } elseif (auth()->check() && !auth()->user()->hasRole('super_admin')) {
+                // Utilisateur connecté sans SACCO : aucun accès aux données des SACCO
+                TenantContext::denyAll();
             } else {
+                // Invité, ou Super Admin sans SACCO sélectionné : pas de filtre
                 TenantContext::clear();
             }
             

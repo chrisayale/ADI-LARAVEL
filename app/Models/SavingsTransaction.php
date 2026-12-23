@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SavingsTransaction extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, \App\Models\Concerns\BelongsToSacco;
 
     protected $fillable = [
         'transaction_number',
@@ -114,7 +114,7 @@ class SavingsTransaction extends Model
         static::creating(function ($transaction) {
             // Generate transaction number if not set
             if (empty($transaction->transaction_number)) {
-                $nextId = static::withTrashed()->max('id') + 1;
+                $nextId = static::allSaccos()->withTrashed()->max('id') + 1;
                 $transaction->transaction_number = 'TXN-' . date('Ymd') . '-' . str_pad($nextId, 6, '0', STR_PAD_LEFT);
             }
         });

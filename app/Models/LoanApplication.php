@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LoanApplication extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, \App\Models\Concerns\BelongsToSacco;
 
     protected $fillable = [
         'application_number',
@@ -702,7 +702,8 @@ public function createRepaymentSchedule()
         static::creating(function ($model) {
             // Force la génération dynamique unique - toujours écraser
             $year = date('Y');
-            $latest = self::where('application_number', 'like', "LN-{$year}-%")
+            // Application numbers are unique across all SACCOs.
+            $latest = self::allSaccos()->withTrashed()->where('application_number', 'like', "LN-{$year}-%")
                 ->orderBy('id', 'desc')
                 ->first();
 
@@ -713,7 +714,7 @@ public function createRepaymentSchedule()
             do {
                 $num = 'LN-' . $year . '-' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
                 $nextNumber++;
-            } while (self::where('application_number', $num)->exists());
+            } while (self::allSaccos()->withTrashed()->where('application_number', $num)->exists());
 
             $model->application_number = $num;
         });

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class MeetingNotice extends Model
 {
+    use \App\Models\Concerns\BelongsToSacco;
+
     protected $fillable = [
         'title',
         'description',

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class DefaulterTracking extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Models\Concerns\BelongsToSacco;
 
     /**
      * Specify the table name

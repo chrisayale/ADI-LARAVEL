@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Zone extends Model
 {
+    use \App\Models\Concerns\BelongsToSacco;
+
     protected $fillable = [
         'sacco_id',
         'name',

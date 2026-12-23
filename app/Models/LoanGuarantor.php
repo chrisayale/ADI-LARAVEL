@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class LoanGuarantor extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Models\Concerns\BelongsToSacco;
 
     protected $fillable = [
         'loan_application_id',

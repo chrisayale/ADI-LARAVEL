@@ -50,8 +50,10 @@ class RoleTenantIsolationTest extends TestCase
         $treasurerB = $this->makeUser($this->saccoB, 'treasurer');
         $txB = $this->makeDeposit($this->memberB, recordedBy: $treasurerB, amount: 500);
 
-        $this->actingAs($treasurerA)->get("/treasurer/savings/{$txB->id}")->assertForbidden();
-        $this->actingAs($treasurerA)->get("/treasurer/savings/{$txB->id}/print-receipt")->assertForbidden();
+        // 404 (hidden by the SACCO scope) or 403 (controller check): both deny access.
+        foreach (["/treasurer/savings/{$txB->id}", "/treasurer/savings/{$txB->id}/print-receipt"] as $uri) {
+            $this->assertContains($this->actingAs($treasurerA)->get($uri)->status(), [403, 404], $uri);
+        }
     }
 
     public function test_treasurer_cannot_open_loan_verification_not_assigned_to_them(): void
@@ -60,7 +62,8 @@ class RoleTenantIsolationTest extends TestCase
         $treasurerB = $this->makeUser($this->saccoB, 'treasurer');
         $loanB = $this->makeLoan($this->memberB, ['status' => 'under_verification', 'treasurer_id' => $treasurerB->id]);
 
-        $this->actingAs($treasurerA)->get("/treasurer/verifications/{$loanB->id}")->assertForbidden();
+        // 404 (hidden by the SACCO scope) or 403 (controller check): both deny access.
+        $this->assertContains($this->actingAs($treasurerA)->get("/treasurer/verifications/{$loanB->id}")->status(), [403, 404]);
     }
 
     public function test_treasurer_cannot_look_up_member_of_another_sacco(): void

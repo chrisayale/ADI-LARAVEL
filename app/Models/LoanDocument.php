@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LoanDocument extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, \App\Models\Concerns\BelongsToSacco;
 
     protected $fillable = [
         'document_number',
@@ -123,7 +123,7 @@ class LoanDocument extends Model
 
         static::creating(function ($document) {
             // Generate unique document number
-            $document->document_number = 'DOC-' . date('Y') . '-' . str_pad(static::max('id') + 1, 6, '0', STR_PAD_LEFT);
+            $document->document_number = 'DOC-' . date('Y') . '-' . str_pad(static::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT);
         });
     }
 
