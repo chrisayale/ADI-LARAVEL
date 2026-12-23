@@ -17,3 +17,11 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Local scratch files (one-off scripts, curl sessions, debug output)
+/*.php
+/*.py
+/*.ps1
+/*.txt
+/*.log
+*.backup
