@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\SavingsTransaction;
+use App\Support\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
@@ -163,8 +165,12 @@ class SavingsController extends Controller
      */
    public function store(Request $request)
 {
+    // The member must belong to the current SACCO; never trust a sacco_id from the form.
+    $saccoId = TenantContext::id();
+    abort_unless($saccoId, 403, 'Aucun SACCO associé à votre compte.');
+
     $validator = Validator::make($request->all(), [
-        'user_id' => 'required|exists:users,id',
+        'user_id' => ['required', Rule::exists('users', 'id')->where('sacco_id', $saccoId)],
         'transaction_type' => 'required|in:deposit,withdrawal',
         'amount' => 'required|numeric|min:1|max:10000000',
         'transaction_date' => 'required|date',
@@ -216,12 +222,6 @@ class SavingsController extends Controller
         }
 
         // Create transaction
-        $saccoId = $request->sacco_id ?? auth()->user()->sacco_id ?? \App\Models\Sacco::value('id');
-
-        if (!$saccoId) {
-            throw new \Exception('Impossible de déterminer le SACCO pour cette transaction. Aucun SACCO configuré.');
-        }
-
         $transaction = SavingsTransaction::create([
             'transaction_number' => 'TXN-' . date('Ymd') . '-' . str_pad($nextId, 6, '0', STR_PAD_LEFT),
             'user_id' => $request->user_id,
