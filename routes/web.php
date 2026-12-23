@@ -54,12 +54,6 @@ Route::get('/lang/{locale}', function ($locale) {
     return redirect()->back();
 })->name('lang.switch');
 
-// Test route to verify routing is working
-Route::get('/test-route', function () {
-    return 'Test route working';
-});
-
-
 // Authentication routes
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
@@ -79,28 +73,19 @@ Route::middleware('auth')->prefix('profile')->name('profile.')->group(function (
 
 // Dashboard redirect based on role
 Route::middleware('auth')->get('/dashboard', function () {
-    try {
-        $user = Auth::user();
+    $user = Auth::user();
 
-        if ($user->hasRole('admin')) {
-            return redirect()->route('admin.dashboard');
-        } elseif ($user->hasRole('treasurer')) {
-            return redirect()->route('treasurer.dashboard');
-        } elseif ($user->hasRole('collector')) {
-            return redirect()->route('collector.dashboard');
-        } elseif ($user->hasRole('member')) {
-            return redirect()->route('member.dashboard');
-        }
-
-        return view('dashboard');
-    } catch (\Throwable $e) {
-        dd([
-            'message' => $e->getMessage(),
-            'file' => $e->getFile(),
-            'line' => $e->getLine(),
-            'trace' => $e->getTraceAsString()
-        ]);
+    if ($user->hasRole('admin')) {
+        return redirect()->route('admin.dashboard');
+    } elseif ($user->hasRole('treasurer')) {
+        return redirect()->route('treasurer.dashboard');
+    } elseif ($user->hasRole('collector')) {
+        return redirect()->route('collector.dashboard');
+    } elseif ($user->hasRole('member')) {
+        return redirect()->route('member.dashboard');
     }
+
+    return view('dashboard');
 })->name('dashboard');
 
 // ==================== NOTIFICATION ROUTES (COMPLETE) ====================
@@ -456,60 +441,5 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('admin/request-sacco')->
     Route::post('/{requestSacco}/approve', [AdminRequestSaccoController::class, 'storeApproval'])->name('storeApproval');
     Route::get('/{requestSacco}/reject', [AdminRequestSaccoController::class, 'reject'])->name('reject');
     Route::post('/{requestSacco}/reject', [AdminRequestSaccoController::class, 'storeRejection'])->name('storeRejection');
-});
-
-
-
-
-
-
-Route::post('/test-csrf-debug', function (Request $request) {
-    return response()->json([
-        'session_token' => $request->session()->token(),
-        'input_token' => $request->input('_token'),
-        'header_token' => $request->header('X-CSRF-TOKEN'),
-        'x_header_token' => $request->header('X-XSRF-TOKEN'),
-    ]);
-});
-Route::get('/debug-requests', function () {
-    $requests = App\Models\RequestSacco::with('requester')->get();
-    foreach ($requests as $request) {
-        echo "ID: {$request->id}, Name: {$request->name}, Code: {$request->code}, Status: {$request->status}<br>";
-    }
-});
-Route::get('/debug-insert', function () {
-    $requestSacco = App\Models\RequestSacco::create([
-        'name' => 'Debug Test',
-        'registration_number' => '0000',
-        'address' => 'Debug Address',
-        'phone_number' => '0000000000',
-        'status' => 'pending',
-    ]);
-    return "Inserted ID: {$requestSacco->id}";
-});
-
-// Quick admin creation route (lightweight, no seeder)
-use App\Models\User;
-use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Role;
-
-Route::get('/quick-admin', function () {
-    $user = User::updateOrCreate(
-        ['email' => 'admin@sacco.com'],
-        [
-            'name' => 'Admin SACCO',
-            'password' => Hash::make('password'),
-            'role' => 'admin',
-            'status' => 'active',
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ]
-    );
-
-    // Assign Spatie role for hasRole() to work
-    $adminRole = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
-    $user->assignRole($adminRole);
-
-    return 'Succès : Compte admin réactivé et prêt avec ID ' . $user->id;
 });
 
