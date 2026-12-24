@@ -109,12 +109,14 @@ class PaymentConcurrencyTest extends TestCase
     public function test_loan_is_locked_before_balances_are_updated(string $role, string $uri): void
     {
         $connection = DB::connection();
-        $connection->setQueryGrammar(new class($connection) extends SQLiteGrammar {
-            protected function compileLock(\Illuminate\Database\Query\Builder $query, $value)
-            {
-                return $value ? '/* for update */' : '';
-            }
-        });
+        if ($connection->getDriverName() === 'sqlite') {
+            $connection->setQueryGrammar(new class($connection) extends SQLiteGrammar {
+                protected function compileLock(\Illuminate\Database\Query\Builder $query, $value)
+                {
+                    return $value ? '/* for update */' : '';
+                }
+            });
+        }
 
         $queries = [];
         DB::listen(function ($query) use (&$queries) {
