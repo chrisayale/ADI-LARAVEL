@@ -39,12 +39,12 @@ class RequestSaccoController extends Controller
             'province' => 'required|string|max:100',
             'territory' => 'required|string|max:100',
             'city_village' => 'required|string|max:100',
-            'address' => 'nullable|string',
+            'address' => 'nullable|string|max:255',
             'applicant_name' => 'required|string|max:255',
             'applicant_role' => 'required|string|max:100',
             'applicant_email' => 'nullable|email|max:255',
             'applicant_phone' => 'required|string|max:20',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:5000',
         ]);
 
         if ($validator->fails()) {
@@ -86,6 +86,7 @@ class RequestSaccoController extends Controller
 
         // Visitors have no account: confirm on the public page
         return Redirect::route('request-sacco.create')
+            ->with('request_code', $code)
             ->with('success', __('sacco_request_submitted', [
                 'name' => $requestSacco->name,
                 'code' => $code,

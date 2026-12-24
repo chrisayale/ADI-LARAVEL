@@ -827,7 +827,8 @@
             }
 
             // Form submission with animation
-            $('form').on('submit', function(e) {
+            // Demo forms only: a form with an action must really be sent
+            $('form:not([action])').on('submit', function(e) {
                 e.preventDefault();
                 const form = $(this);
                 const submitBtn = form.find('button[type="submit"]');

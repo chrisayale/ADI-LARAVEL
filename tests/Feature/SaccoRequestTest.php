@@ -192,4 +192,25 @@ class SaccoRequestTest extends TestCase
         $this->assertTrue($account->hasRole('admin'));
         $this->assertTrue(Hash::check(session('official_credentials')['password'], $account->password));
     }
+
+    public function test_the_page_sends_every_field_and_no_script_blocks_it(): void
+    {
+        $page = $this->get('/request-sacco/create')->assertOk()
+            // The layout's demo script cancels the forms it matches
+            ->assertDontSee("$('form').on('submit'", false)
+            ->assertSee('action="' . route('request-sacco.store') . '"', false);
+
+        foreach ([...array_keys(self::FORM), 'email', 'address', 'applicant_email'] as $field) {
+            $page->assertSee("name=\"{$field}\"", false);
+        }
+    }
+
+    public function test_a_refused_request_keeps_the_input_and_shows_the_error(): void
+    {
+        $this->followingRedirects()->from('/request-sacco/create')
+            ->post('/request-sacco', ['address' => str_repeat('a', 256), 'applicant_email' => 'faux'] + self::FORM)
+            ->assertOk()->assertSee('value="Épargne Solidarité"', false)->assertSee('aria-invalid="true"', false);
+
+        $this->assertSame(0, RequestSacco::count());
+    }
 }
