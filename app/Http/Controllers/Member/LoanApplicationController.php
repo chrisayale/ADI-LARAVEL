@@ -39,20 +39,8 @@ class LoanApplicationController extends Controller
             // Force l'ajout de l'utilisateur connecté (member crée pour lui-même)
             $data['user_id'] = auth()->id();
 
-            // Get or create the default SACCO "KANZANZA FINANCE"
-            $sacco = Sacco::firstOrCreate(
-                ['name' => 'KANZANZA FINANCE'],
-                [
-                    'code' => 'KZF',
-                    'registration_number' => 'KZF-' . strtoupper(\Illuminate\Support\Str::random(10)),
-                    'status' => 'active',
-                    'primary_currency' => 'CDF',
-                    'secondary_currency' => 'CDF',
-                ]
-            );
-
-            // Determine sacco_id: use user's sacco_id if available, otherwise use default SACCO
-            $saccoId = auth()->user()->sacco_id ?? $sacco->id;
+            // The default SACCO is only for members without any
+            $saccoId = auth()->user()->sacco_id ?? Sacco::default()->id;
 
             // Determine collateral values based on checkbox
             $hasCollateral = $request->boolean('has_collateral');

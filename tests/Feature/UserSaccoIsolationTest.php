@@ -105,4 +105,21 @@ class UserSaccoIsolationTest extends TestCase
         $this->post("/admin/users/{$member->id}/toggle-status")->assertRedirect();
         $this->assertSame('inactive', $member->fresh()->status);
     }
+
+    public function test_the_default_sacco_is_the_first_one_and_no_other_is_created(): void
+    {
+        $default = Sacco::orderBy('id')->firstOrFail();
+        $default->update(['name' => 'Kaz Finance']);
+        $saccos = Sacco::count();
+
+        $loan = [
+            'amount_applied' => 100000, 'purpose' => 'Commerce', 'loan_type' => 'normal',
+            'guarantors' => [['name' => 'Garant', 'phone' => '+243990000007', 'id_number' => 'G1', 'phone_number' => '+243990000007']],
+        ];
+        $this->actingAs($this->users['member'])->post(route('member.loans.store'), $loan)->assertSessionHasNoErrors();
+        $this->assertSame($this->users['member']->sacco_id, \App\Models\LoanApplication::withoutGlobalScopes()->where('purpose', 'Commerce')->firstOrFail()->sacco_id);
+
+        $this->assertSame('Kaz Finance', Sacco::default()->name);
+        $this->assertSame($saccos, Sacco::count());
+    }
 }

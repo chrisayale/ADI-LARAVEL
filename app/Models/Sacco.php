@@ -39,6 +39,12 @@ class Sacco extends Model
         'settings' => 'array',
     ];
 
+    /** The default SACCO: the first one, created with the database. */
+    public static function default(): self
+    {
+        return static::orderBy('id')->firstOrFail();
+    }
+
     /**
      * Get all users belonging to this SACCO.
      */

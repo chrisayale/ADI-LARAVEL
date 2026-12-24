@@ -455,16 +455,7 @@ class LoanController extends Controller
             // The loan belongs to the SACCO of the member; the default SACCO is
             // only for members without any
             $member = User::inCurrentSacco()->find($request->user_id);
-            $saccoId = $member?->sacco_id ?? Sacco::firstOrCreate(
-                ['name' => 'KANZANZA FINANCE'],
-                [
-                    'code' => 'KZF',
-                    'registration_number' => 'KZF-' . strtoupper(\Illuminate\Support\Str::random(10)),
-                    'status' => 'active',
-                    'primary_currency' => 'CDF',
-                    'secondary_currency' => 'CDF',
-                ]
-            )->id;
+            $saccoId = $member?->sacco_id ?? Sacco::default()->id;
 
             // Determine collateral values based on checkbox
             $hasCollateral = $request->boolean('has_collateral');

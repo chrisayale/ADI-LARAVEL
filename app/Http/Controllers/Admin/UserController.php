@@ -190,16 +190,7 @@ class UserController extends Controller
 
     // New users belong to the SACCO of the admin who creates them. Only an
     // admin without any SACCO falls back to the default one.
-    $userData['sacco_id'] = TenantContext::id() ?? Sacco::firstOrCreate(
-        ['name' => 'KANZANZA FINANCE'],
-        [
-            'code' => 'KZF',
-            'registration_number' => 'KZF-' . strtoupper(Str::random(10)),
-            'status' => 'active',
-            'primary_currency' => 'CDF',
-            'secondary_currency' => 'CDF',
-        ]
-    )->id;
+    $userData['sacco_id'] = TenantContext::id() ?? Sacco::default()->id;
 
     $user = User::create($userData);
 

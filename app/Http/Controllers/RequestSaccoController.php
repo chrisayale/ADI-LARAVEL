@@ -127,7 +127,7 @@ class RequestSaccoController extends Controller
         $superAdmins = User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get();
 
         // Get default SACCO ID for notifications that don't belong to a specific SACCO
-        $defaultSaccoId = Sacco::first()->id ?? 1;
+        $defaultSaccoId = Sacco::default()->id;
 
         foreach ($superAdmins as $superAdmin) {
             MemberNotification::create([

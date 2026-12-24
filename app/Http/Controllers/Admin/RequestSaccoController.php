@@ -240,7 +240,7 @@ class RequestSaccoController extends Controller
                     'rejection_reason' => $request->rejection_reason,
                 ],
                 'read_at' => null,
-                'sacco_id' => $requestSacco->requester?->sacco_id ?? Sacco::first()->id,
+                'sacco_id' => $requestSacco->requester?->sacco_id ?? Sacco::default()->id,
             ]);
         }
 
