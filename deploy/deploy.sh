@@ -22,9 +22,10 @@ docker compose up -d --wait db
 docker compose run --rm app php artisan migrate --force
 docker compose up -d --wait
 
+bind=$(sed -n 's/^WEB_BIND=//p' .env)
 port=$(sed -n 's/^WEB_PORT=//p' .env)
 for _ in $(seq 1 15); do
-    if curl -fsS -H 'Host: adi-api.kivugreen.cd' "http://127.0.0.1:${port:-8085}/up" > /dev/null; then
+    if curl -fsS -H 'Host: adi-api.kivugreen.cd' "http://${bind:-127.0.0.1}:${port:-8085}/up" > /dev/null; then
         echo "$RELEASE" >> releases.log
         echo "Version $RELEASE en ligne."
         exit 0

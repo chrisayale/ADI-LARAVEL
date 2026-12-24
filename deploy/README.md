@@ -7,46 +7,53 @@
 
 L'application est un seul site Laravel : elle n'a pas encore d'API séparée.
 
-Trajet d'une requête : Cloudflare → nginx du serveur (HTTPS) → conteneur `web`
-(port local 8085) → conteneur `app` (PHP) → conteneur `db` (PostgreSQL).
+Serveur : `95.216.18.142` (AlmaLinux 10). Il héberge aussi la réservation de bus (`guv`)
+et les sites Kivugreen : ne modifiez ni leurs conteneurs, ni leurs fichiers, hors l'étape 2.
+
+Trajet d'une requête : Cloudflare (HTTPS) → conteneur Caddy du projet `guv` (port 80) →
+conteneur `web` (`172.18.0.1:8085`) → conteneur `app` (PHP) → conteneur `db` (PostgreSQL).
 
 ## 1. Préparer le serveur (une seule fois)
 
-Il faut Docker avec Compose, git, curl et nginx. Vérifiez que le port est libre
+Docker, Compose, git et curl sont déjà installés. Vérifiez que le port est libre
 (la commande ne doit rien afficher) :
 
 ```bash
 ss -ltn | grep ':8085 '
 ```
 
-S'il est pris, changez `WEB_PORT` dans `deploy/.env` et le port dans `nginx/host-site.conf`.
+S'il est pris, changez `WEB_PORT` dans `deploy/.env` et le port dans `deploy/Caddyfile.adi`.
 
 ```bash
 git clone https://github.com/chrisayale/ADI-LARAVEL.git /opt/adi
 cd /opt/adi
 cp deploy/.env.example deploy/.env
 chmod 600 deploy/.env
-nano deploy/.env      # remplir APP_KEY et DB_PASSWORD
+vi deploy/.env        # remplir APP_KEY et DB_PASSWORD
 ```
 
-Pour un dépôt privé, ajoutez une « deploy key » en lecture seule sur GitHub.
+Si le dépôt devient privé, ajoutez une « deploy key » en lecture seule sur GitHub.
 
-## 2. Domaine et HTTPS
+## 2. Domaine (après l'étape 4)
 
-1. Cloudflare > DNS : `adi` et `adi-api` doivent pointer vers l'adresse IP du serveur (proxy activé).
-2. Cloudflare > SSL/TLS > Origin Server > Create Certificate, pour les deux noms.
-3. Sur le serveur, enregistrez le certificat dans `/etc/ssl/adi/origin.pem` et la clé
-   dans `/etc/ssl/adi/origin.key` (`chmod 600`).
-4. Activez le site :
+Les deux domaines arrivent déjà sur ce serveur par Cloudflare. Il reste à les déclarer
+dans le Caddy existant. Ajoutez le bloc avec `cat >>` et n'utilisez pas `sed -i` : le
+conteneur ne verrait pas un fichier remplacé.
 
 ```bash
-cp deploy/nginx/host-site.conf /etc/nginx/sites-available/adi.kivugreen.cd
-ln -s /etc/nginx/sites-available/adi.kivugreen.cd /etc/nginx/sites-enabled/
-nginx -t && systemctl reload nginx
+cd /opt/guv/bus-booking-platform/BE-bus-booking-platform
+caddy=be-bus-booking-platform-caddy-1
+cp -p Caddyfile Caddyfile.avant-adi-$(date +%Y%m%d-%H%M%S)
+cat /opt/adi/deploy/Caddyfile.adi >> Caddyfile
+docker exec $caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
+  && docker exec $caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
-5. Le mode SSL doit être « Full (strict) ». Ce réglage vaut pour tout `kivugreen.cd` :
-   vérifiez d'abord que vos autres sites ont un certificat valide.
+`reload` ne coupe pas les autres sites, et garde l'ancienne configuration en cas d'erreur.
+Pour annuler : `cat Caddyfile.avant-adi-<date> > Caddyfile`, puis relancez `caddy reload`.
+
+Cloudflare joint le serveur en HTTP (mode « Flexible ») : ce tronçon n'est pas chiffré.
+Passer en « Full (strict) » concerne tous les sites de `kivugreen.cd` : à prévoir à part.
 
 ## 3. Reprendre les données de Render (avant le premier `deploy.sh`)
 

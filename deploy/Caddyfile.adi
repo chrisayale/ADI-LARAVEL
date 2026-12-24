@@ -1,0 +1,13 @@
+# ===== ADI-digital =====
+# To append to the Caddyfile of the server's existing Caddy container (see README).
+# Cloudflare reaches this server over HTTP (SSL "Flexible"), hence http://.
+http://adi.kivugreen.cd, http://adi-api.kivugreen.cd {
+	encode gzip
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy 172.18.0.1:8085 {
+		header_up X-Forwarded-Proto https
+		header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+	}
+}

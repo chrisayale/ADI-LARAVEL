@@ -30,8 +30,8 @@ services:
       app:
         condition: service_healthy
     ports:
-      # Local only: the server's nginx is the public entry point.
-      - "127.0.0.1:${WEB_PORT:-8085}:80"
+      # Never public: only the server's Caddy container reaches this address.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8085}:80"
     volumes:
       - storage:/var/www/storage:ro
     restart: unless-stopped
