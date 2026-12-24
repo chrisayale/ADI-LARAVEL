@@ -7,6 +7,7 @@ use App\Models\LoanRepayment;
 use App\Models\Sacco;
 use App\Models\User;
 use App\Models\Zone;
+use App\Services\LoanPenaltyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -139,6 +140,36 @@ class PenaltyDisplayTest extends TestCase
 
         $this->assertDatabaseHas('payment_transactions', ['user_id' => $this->member->id, 'amount' => 2000]);
         $this->assertEquals(self::EXPECTED_PENALTY, $this->repayment->fresh()->penalty_amount);
+    }
+
+    public function test_daily_penalty_counts_whole_days_whatever_the_time(): void
+    {
+        $this->loan->update(['repayment_frequency' => 'daily']);
+        $this->repayment->update(['due_date' => '2026-06-10']);
+
+        $expected = [
+            '2026-06-10 18:00:00' => 0,    // due today: not late yet
+            '2026-06-11 00:00:01' => 500,
+            '2026-06-12 08:00:00' => 1000,
+            '2026-06-12 18:00:00' => 1000, // same day, same amount
+            '2026-06-12 23:59:59' => 1000,
+        ];
+
+        foreach ($expected as $now => $penalty) {
+            $this->travelTo($now);
+            $this->assertEquals($penalty, LoanPenaltyService::calculatePenalty($this->repayment->fresh()), $now);
+        }
+    }
+
+    public function test_weekly_and_monthly_penalties_count_started_periods(): void
+    {
+        $this->travelTo('2026-06-20 10:00:00'); // 10 days late
+        $this->repayment->update(['due_date' => '2026-06-10']);
+
+        foreach (['weekly' => 1000, 'monthly' => 500] as $frequency => $penalty) {
+            $this->loan->update(['repayment_frequency' => $frequency]);
+            $this->assertEquals($penalty, LoanPenaltyService::calculatePenalty($this->repayment->fresh()), $frequency);
+        }
     }
 
     /** Open a page and check that it neither fails nor writes to loan_repayments. */

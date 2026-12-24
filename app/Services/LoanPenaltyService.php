@@ -45,8 +45,12 @@ class LoanPenaltyService
 
         switch ($loan->repayment_frequency) {
             case 'daily':
-                // Penalty per day overdue
-                $penalty = $penaltyAmount * $daysOverdue;
+                // Penalty per whole calendar day overdue: the time of day must not
+                // change the amount, and nothing is owed yet on the due date itself.
+                $wholeDaysOverdue = (int) round(
+                    $repayment->due_date->copy()->startOfDay()->diffInDays($paymentDate->copy()->startOfDay())
+                );
+                $penalty = $penaltyAmount * $wholeDaysOverdue;
                 break;
             case 'weekly':
                 // Penalty per week overdue (rounded up)
