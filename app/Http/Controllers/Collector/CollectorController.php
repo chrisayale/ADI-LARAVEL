@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Zone;
 use App\Models\LoanApplication;
 use App\Models\LoanRepayment;
+use App\Services\LoanOverpaymentService;
 use App\Services\LoanPenaltyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -512,6 +513,9 @@ class CollectorController extends Controller
                 throw new \Exception('Ces échéances sont déjà payées. Aucun paiement n\'a été enregistré.');
             }
 
+            // Any excess is carried over to the other installments of this loan
+            [$repayments, $carriedOver] = LoanOverpaymentService::allocate($loan, $request->repayment_ids, (float) $request->amount, true);
+
             $remainingAmount = $request->amount;
 
             // Generate receipt number
@@ -529,7 +533,7 @@ class CollectorController extends Controller
                 'reference_number' => $request->reference_number,
                 'payment_date' => now(),
                 'receipt_number' => $receiptNumber,
-                'notes' => $request->notes,
+                'notes' => trim($request->notes . "\n" . $carriedOver) ?: null,
                 'recorded_by' => $collector->id,
                 'status' => 'completed'
             ]);
@@ -847,7 +851,7 @@ class CollectorController extends Controller
     /**
      * Show payment receipt.
      */
-    public function receipt(PaymentTransaction $transaction)
+    public function printReceipt(PaymentTransaction $transaction)
     {
         $collector = auth()->user();
         $saccoId = $collector->sacco_id;
@@ -859,7 +863,9 @@ class CollectorController extends Controller
 
         $transaction->load('user.zone', 'loanRepayment.loanApplication');
 
-        return view('collector.receipt', compact('collector', 'sacco', 'transaction'));
+        $sacco = $collector->sacco;
+
+        return view('collector.payments.receipt', compact('collector', 'sacco', 'transaction'));
     }
 
     /**

@@ -261,6 +261,7 @@
                                                                step="0.01"
                                                                style="min-height: 44px;">
                                                     </div>
+                                                    @include('partials.overpayment-hint')
                                                 </div>
                                             </div>
                                             <div class="col-12 col-md-6">
@@ -851,6 +852,13 @@ $(document).ready(function() {
         const loanId = $(this).data('loan');
 
         if ($(this).is(':checked')) {
+            // One payment is recorded on one loan
+            if ([...selectedRepayments.values()].some((value) => value.loanId !== loanId)) {
+                $(this).prop('checked', false);
+                $('#overpaymentHint').removeClass('text-info').addClass('text-danger').text(@json(__('payment_single_loan_only')));
+                return;
+            }
+
             selectedRepayments.set(repaymentId, {
                 id: repaymentId,
                 amount: parseFloat(amount.toFixed(2)), // FIX rounding
@@ -904,39 +912,26 @@ $(document).ready(function() {
 
         $('#totalAmount').text(total.toFixed(2));
 
-        // Set max allowed payment
-        $('#amount').attr('max', total.toFixed(2));
+        validateAmount();
     }
 
     // ===============================
     // Validate payment amount
     // ===============================
-    $('#amount').on('input', function() {
+    function validateAmount() {
+        const amount = parseFloat((parseFloat($('#amount').val()) || 0).toFixed(2));
+        const selectedTotal = parseFloat($('#totalAmount').text()) || 0;
+        const balance = loanBalance([...selectedRepayments.values()].map((value) => value.loanId));
+        const valid = amount > 0 && amount <= balance;
 
-        let amount = parseFloat($(this).val()) || 0;
-        let totalDue = parseFloat($('#totalAmount').text()) || 0;
+        // The excess over the selected installments is carried over to the next ones
+        $('#amount').attr('max', balance.toFixed(2));
+        $('#amount').toggleClass('is-invalid', !valid && $('#amount').val() !== '');
+        $('#submitBtn').prop('disabled', !valid);
+        showOverpaymentHint(amount, selectedTotal, balance);
+    }
 
-        // 🔥 FIX FLOATING PRECISION
-        amount = parseFloat(amount.toFixed(2));
-        totalDue = parseFloat(totalDue.toFixed(2));
-
-        if (amount > totalDue) {
-            $(this).addClass('is-invalid');
-            $('#submitBtn').prop('disabled', true);
-
-        } else if (amount <= 0) {
-            $(this).addClass('is-invalid');
-            $('#submitBtn').prop('disabled', true);
-
-        } else {
-            $(this).removeClass('is-invalid');
-
-            // Only enable if repayments selected
-            if (selectedRepayments.size > 0) {
-                $('#submitBtn').prop('disabled', false);
-            }
-        }
-    });
+    $('#amount').on('input', validateAmount);
 
 });
 </script>

@@ -265,6 +265,7 @@
                                                step="0.01"
                                                min="0.01">
                                     </div>
+                                    @include('partials.overpayment-hint')
                                 </div>
                             </div>
                             <div class="col-md-3">
@@ -470,8 +471,6 @@ $(document).ready(function() {
         $('#totalAdjustedAmount').text(totalAdjusted.toFixed(2));
         $('#totalPenaltyAmount').text(totalPenalty.toFixed(2));
         $('#totalDifferenceAmount').text(totalDifference.toFixed(2));
-        $('#totalAmount').text(totalAdjusted.toFixed(2));
-        $('#amount').attr('max', totalAdjusted.toFixed(2));
 
         validateAmount();
     }
@@ -479,12 +478,17 @@ $(document).ready(function() {
     // Validate payment amount
     function validateAmount() {
         let amount = parseFloat($('#amount').val()) || 0;
-        let totalDue = parseFloat($('#totalAmount').text()) || 0;
+        let totalDue = parseFloat($('#totalAdjustedAmount').text()) || 0;
 
         amount = parseFloat(amount.toFixed(2));
         totalDue = parseFloat(totalDue.toFixed(2));
 
-        if (amount > totalDue) {
+        // The excess over the selected installments is carried over to the next ones
+        const balance = loanBalance(selectedLoanId ? [selectedLoanId] : []);
+        $('#amount').attr('max', balance.toFixed(2));
+        showOverpaymentHint(amount, totalDue, balance);
+
+        if (amount > balance) {
             $('#amount').addClass('is-invalid');
             $('#submitBtn').prop('disabled', true);
             return false;
@@ -527,10 +531,9 @@ $(document).ready(function() {
             return false;
         }
 
-        const totalDue = parseFloat($('#totalAmount').text()) || 0;
-        if (amount > totalDue) {
+        if (amount > loanBalance([selectedLoanId])) {
             e.preventDefault();
-            alert('Payment amount cannot exceed the total due.');
+            alert('Payment amount cannot exceed the remaining loan balance.');
             return false;
         }
 

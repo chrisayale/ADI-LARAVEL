@@ -865,6 +865,7 @@
                                                                min="0.01"
                                                                style="min-height: 44px;">
                                                     </div>
+                                                    @include('partials.overpayment-hint')
                                                 </div>
                                             </div>
                                             <div class="col-12 col-md-6">
@@ -1457,6 +1458,13 @@ $(document).ready(function() {
         const loanId = $(this).data('loan');
 
         if ($(this).is(':checked')) {
+            // One payment is recorded on one loan
+            if ([...selectedRepayments.values()].some((value) => value.loanId !== loanId)) {
+                $(this).prop('checked', false);
+                $('#overpaymentHint').removeClass('text-info').addClass('text-danger').text(@json(__('payment_single_loan_only')));
+                return;
+            }
+
             selectedRepayments.set(repaymentId, {
                 id: repaymentId,
                 amount: parseFloat(amount.toFixed(2)), // FIX rounding
@@ -1510,82 +1518,30 @@ $(document).ready(function() {
 
         $('#totalAmount').text(total.toFixed(2));
 
-        // Set max allowed payment
-        $('#amount').attr('max', total.toFixed(2));
+        validateAmount();
     }
 
     // ===============================
     // Validate payment amount
     // ===============================
-    $('#amount').on('input', function() {
+    function validateAmount() {
+        const amount = parseFloat((parseFloat($('#amount').val()) || 0).toFixed(2));
+        const selectedTotal = parseFloat($('#totalAmount').text()) || 0;
+        const balance = loanBalance([...selectedRepayments.values()].map((value) => value.loanId));
+        const valid = amount > 0 && amount <= balance;
 
-        let amount = parseFloat($(this).val()) || 0;
-        let totalDue = parseFloat($('#totalAmount').text()) || 0;
+        // The excess over the selected installments is carried over to the next ones
+        $('#amount').attr('max', balance.toFixed(2));
+        $('#amount').toggleClass('is-invalid', !valid && $('#amount').val() !== '');
+        $('#submitBtn').prop('disabled', !valid);
+        showOverpaymentHint(amount, selectedTotal, balance);
+    }
 
-        // 🔥 FIX FLOATING PRECISION
-        amount = parseFloat(amount.toFixed(2));
-        totalDue = parseFloat(totalDue.toFixed(2));
+    $('#amount').on('input', validateAmount);
 
-        if (amount > totalDue) {
-            $(this).addClass('is-invalid');
-            $('#submitBtn').prop('disabled', true);
-
-        } else if (amount <= 0) {
-            $(this).addClass('is-invalid');
-            $('#submitBtn').prop('disabled', true);
-
-        } else {
-            $(this).removeClass('is-invalid');
-
-            // Only enable if repayments selected
-            if (selectedRepayments.size > 0) {
-                $('#submitBtn').prop('disabled', false);
-            }
-        }
-    });
-
-    // Form submission with AJAX
-    $('#paymentForm').on('submit', function(e) {
-        e.preventDefault();
-
-        const form = $(this);
-        const btn = form.find('button[type="submit"]');
-        const originalText = btn.html();
-
-        btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> {{ __('processing') }}...');
-
-        $.ajax({
-            url: '{{ route("collector.payments.process") }}',
-            method: 'POST',
-            data: form.serialize(),
-            headers: {
-                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-            },
-            success: function(response) {
-                if (response.success) {
-                    // Redirect to receipt page
-                    if (response.redirect) {
-                        window.location.href = response.redirect;
-                    } else {
-                        toastr.success(response.message || '{{ __('payment_collected_success') }}');
-                        setTimeout(() => location.reload(), 1000);
-                    }
-                } else {
-                    toastr.error(response.message || '{{ __('error_occurred') }}');
-                    btn.prop('disabled', false).html(originalText);
-                }
-            },
-            error: function(xhr) {
-                let message = '{{ __('error_occurred') }}';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    message = xhr.responseJSON.message;
-                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    message = Object.values(xhr.responseJSON.errors).flat().join('<br>');
-                }
-                toastr.error(message);
-                btn.prop('disabled', false).html(originalText);
-            }
-        });
+    // Prevent a double click from sending the payment twice
+    $('#paymentForm').on('submit', function() {
+        $('#submitBtn').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> {{ __('processing') }}...');
     });
 
     // ===============================

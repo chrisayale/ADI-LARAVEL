@@ -8,6 +8,7 @@ use App\Models\LoanApplication;
 use App\Models\LoanRepayment;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Services\LoanOverpaymentService;
 use App\Services\LoanPenaltyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -223,6 +224,9 @@ class RepaymentController extends Controller
                 ->orderBy('due_date')
                 ->get();
 
+            // Any excess is carried over to the other installments of this loan
+            [$repayments, $carriedOver] = LoanOverpaymentService::allocate($loan, $request->repayment_ids, (float) $request->amount);
+
             $remainingAmount = $request->amount;
             $penaltyAmount = $request->penalty_amount ?? 0;
 
@@ -241,7 +245,7 @@ class RepaymentController extends Controller
                 'reference_number' => $request->reference_number,
                 'payment_date' => now(),
                 'receipt_number' => $receiptNumber,
-                'notes' => $request->notes,
+                'notes' => trim($request->notes . "\n" . $carriedOver) ?: null,
                 'recorded_by' => auth()->id(),
                 'status' => 'completed'
             ]);
