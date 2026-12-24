@@ -7,13 +7,11 @@
     <div id="particles-js"></div>
 
     <!-- Navigation (same as services page) -->
-    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
-        <!-- ... copy navigation from services page ... -->
-    </nav>
+    @include('partials.site-nav')
 
     <!-- Page Header -->
     <section class="page-header"
-        style="padding-top: 150px; padding-bottom: 80px; background: linear-gradient(135deg, rgba(20,108,67,0.95) 0%, rgba(13,80,48,0.95) 100%), url('https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80') center/cover fixed;">
+        style="padding-top: 80px; padding-bottom: 80px; background: linear-gradient(135deg, rgba(20,108,67,0.95) 0%, rgba(13,80,48,0.95) 100%), url('https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80') center/cover fixed;">
         <div class="container text-center">
             <h1 class="display-3 fw-bold text-white mb-4" data-aos="fade-up">Member Testimonials</h1>
             <p class="lead text-light opacity-75 col-lg-8 mx-auto" data-aos="fade-up" data-aos-delay="100">

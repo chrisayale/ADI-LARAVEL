@@ -39,8 +39,9 @@ Route::get('/', function () {
 
 // Public pages
 Route::view('/services', 'services')->name('services');
-Route::view('/testimonials', 'testimonials')->name('testimonials');
-Route::view('/team', 'team')->name('team');
+// Closed until the team and the member reviews are confirmed (the views are kept)
+Route::redirect('/testimonials', '/')->name('testimonials');
+Route::redirect('/team', '/')->name('team');
 
 // Language switching route
 Route::get('/lang/{locale}', function ($locale) {

@@ -118,7 +118,7 @@
             <h2>ADI-digital</h2>
             <h4>Loan Repayment Receipt</h4>
             <p>Your Trusted Financial Partner</p>
-            <p>Tel: +256 XXX XXX XXX | Email: info@adi-digital.org</p>
+            <p>{{ config('contact.name') }} | {{ config('contact.phone') }} | {{ config('contact.email') }}</p>
         </div>
 
         <div class="receipt-title">

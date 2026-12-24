@@ -6,67 +6,11 @@
     <!-- Particle Background -->
     <div id="particles-js"></div>
 
-    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
-        <div class="container">
-            <!-- Logo and Brand -->
-            <a class="navbar-brand" href="{{ url('/') }}">
-                <div class="logo-icon">
-                    <i class="fas fa-hand-holding-usd"></i>
-                </div>
-                <span>ADI-digital</span>
-            </a>
-
-            <!-- Toggler for mobile -->
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-
-            <!-- Menu Items -->
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url('/') }}">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->is('services') ? 'active' : '' }}" href="{{ route('services') }}">Services</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->is('team') ? 'active' : '' }}" href="{{ route('team') }}">Team</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->is('testimonials') ? 'active' : '' }}" href="{{ route('testimonials') }}">Testimonials</a>
-                    </li>
-
-                    <!-- Member Area Dropdown -->
-                    <li class="nav-item dropdown ms-2">
-                        <a class="nav-link dropdown-toggle btn btn-outline-success px-4" href="#" id="memberMenu"
-                            role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-user-circle me-2"></i>Member Area
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-end animate__animated animate__fadeIn">
-                            <li>
-                                <a class="dropdown-item" href="{{ route('login') }}">
-                                    <div class="d-flex align-items-center">
-                                        <div class="icon-wrapper bg-success bg-opacity-10 rounded-circle p-2 me-3">
-                                            <i class="fas fa-sign-in-alt text-success"></i>
-                                        </div>
-                                        <div>
-                                            <h6 class="mb-0">Login</h6>
-                                            <small class="text-muted">Access your dashboard</small>
-                                        </div>
-                                    </div>
-                                </a>
-                            </li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+    @include('partials.site-nav')
 
     <!-- Page Header -->
     <section class="page-header"
-        style="padding-top: 150px; padding-bottom: 80px; background: linear-gradient(135deg, rgba(20,108,67,0.95) 0%, rgba(13,80,48,0.95) 100%), url('https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80') center/cover fixed;">
+        style="padding-top: 80px; padding-bottom: 80px; background: linear-gradient(135deg, rgba(20,108,67,0.95) 0%, rgba(13,80,48,0.95) 100%), url('https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80') center/cover fixed;">
         <div class="container text-center">
             <h1 class="display-3 fw-bold text-white mb-4" data-aos="fade-up">Our Leadership Team</h1>
             <p class="lead text-light opacity-75 col-lg-8 mx-auto" data-aos="fade-up" data-aos-delay="100">
