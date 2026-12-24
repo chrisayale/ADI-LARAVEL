@@ -172,9 +172,12 @@ class RepaymentController extends Controller
         try {
             DB::beginTransaction();
 
-            // Verify the loan is assigned to this treasurer
+            // Verify the loan is assigned to this treasurer, and lock it: a second
+            // payment on it waits here until this one is committed, then reads the
+            // updated balances.
             $loan = LoanApplication::where('id', $request->loan_id)
                 ->where('treasurer_id', auth()->id())
+                ->lockForUpdate()
                 ->firstOrFail();
 
             // Get the repayments being paid
@@ -185,6 +188,10 @@ class RepaymentController extends Controller
 
             if ($repayments->isEmpty()) {
                 throw new \Exception('No valid repayments selected');
+            }
+
+            if ($repayments->every(fn ($repayment) => $repayment->status === 'paid')) {
+                throw new \Exception('These installments are already paid. No payment was recorded.');
             }
 
             // Process adjusted amounts if provided

@@ -126,15 +126,23 @@ public function collect(Request $request)
                 throw new \Exception('No valid repayments selected');
             }
 
-            $loan = $repayments->first()->loanApplication;
+            // Lock the loan: a second payment on it waits here until this one is
+            // committed, then reads the updated balances.
+            $loan = LoanApplication::whereKey($repayments->first()->loan_application_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             // Sync penalties for all overdue repayments before processing
             LoanPenaltyService::syncPenaltiesForLoan($loan);
 
-            // Reload repayments to get updated penalty amounts
+            // Reload repayments to get updated balances and penalty amounts
             $repayments = $loan->repayments()->whereIn('id', $request->repayment_ids)
                 ->orderBy('due_date')
                 ->get();
+
+            if ($repayments->every(fn ($repayment) => $repayment->status === 'paid')) {
+                throw new \Exception('These installments are already paid. No payment was recorded.');
+            }
 
             $remainingAmount = $request->amount;
 
