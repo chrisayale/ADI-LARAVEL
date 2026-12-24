@@ -83,8 +83,8 @@ class PaymentConcurrencyTest extends TestCase
     #[DataProvider('paymentRoutes')]
     public function test_submitting_the_same_payment_twice_records_it_once(string $role, string $uri): void
     {
-        $this->pay($role, $uri, 10000)->assertSessionMissing('error');
-        $this->pay($role, $uri, 10000)->assertSessionHas('error');
+        $this->pay($role, $uri, 10000)->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->pay($role, $uri, 10000)->assertSessionHasNoErrors()->assertSessionHas('error');
 
         $this->assertSame(1, PaymentTransaction::count());
         $this->assertEquals(10000, $this->repayment->fresh()->amount_paid);
@@ -94,8 +94,8 @@ class PaymentConcurrencyTest extends TestCase
     #[DataProvider('paymentRoutes')]
     public function test_partial_payments_add_up(string $role, string $uri): void
     {
-        $this->pay($role, $uri, 4000)->assertSessionMissing('error');
-        $this->pay($role, $uri, 6000)->assertSessionMissing('error');
+        $this->pay($role, $uri, 4000)->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->pay($role, $uri, 6000)->assertSessionHasNoErrors()->assertSessionMissing('error');
 
         $this->assertSame(2, PaymentTransaction::count());
         $this->assertEquals(10000, $this->repayment->fresh()->amount_paid);
@@ -121,7 +121,7 @@ class PaymentConcurrencyTest extends TestCase
             $queries[] = $query->sql;
         });
 
-        $this->pay($role, $uri, 4000)->assertSessionMissing('error');
+        $this->pay($role, $uri, 4000)->assertSessionHasNoErrors()->assertSessionMissing('error');
 
         $find = fn (string $pattern) => array_key_first(preg_grep($pattern, $queries));
         $lock = $find('/from "loan_applications".*for update/s');
@@ -134,7 +134,27 @@ class PaymentConcurrencyTest extends TestCase
         $this->assertNotEmpty($readsAfterLock);
     }
 
-    private function pay(string $role, string $uri, float $amount)
+    #[DataProvider('paymentRoutes')]
+    public function test_payment_with_a_note_is_recorded(string $role, string $uri): void
+    {
+        $this->pay($role, $uri, 4000, ['notes' => 'Paid at the office'])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors()
+            ->assertSessionMissing('error');
+
+        $this->assertSame('Paid at the office', PaymentTransaction::sole()->notes);
+    }
+
+    #[DataProvider('paymentRoutes')]
+    public function test_note_longer_than_500_characters_is_rejected(string $role, string $uri): void
+    {
+        $this->pay($role, $uri, 4000, ['notes' => str_repeat('a', 501)])
+            ->assertSessionHasErrors('notes');
+
+        $this->assertSame(0, PaymentTransaction::count());
+    }
+
+    private function pay(string $role, string $uri, float $amount, array $extra = [])
     {
         return $this->actingAs($this->users[$role])->post($uri, [
             'user_id' => $this->users['member']->id,
@@ -142,6 +162,7 @@ class PaymentConcurrencyTest extends TestCase
             'repayment_ids' => [$this->repayment->id],
             'amount' => $amount,
             'payment_method' => 'cash',
-        ])->assertSessionHasNoErrors();
+            ...$extra,
+        ]);
     }
 }

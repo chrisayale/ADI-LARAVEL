@@ -105,7 +105,7 @@ public function collect(Request $request)
             'amount' => 'required|numeric|min:0.001',
             'payment_method' => 'required|in:cash,bank_transfer,mobile_money',
             'reference_number' => 'nullable|string|max:100',
-            'notes' => 'nullable|string|max=500'
+            'notes' => 'nullable|string|max:500'
         ]);
 
         if ($validator->fails()) {
