@@ -70,14 +70,8 @@ public function collect(Request $request)
             return response()->json(['error' => 'Loan not found'], 404);
         }
 
-        // Sync penalties before returning data
-        LoanPenaltyService::syncPenaltiesForLoan($loan);
-
-        // Reload loan with updated penalties
-        $loan->load(['repayments' => function($query) {
-            $query->whereIn('status', ['pending', 'partial', 'overdue'])
-                ->orderBy('due_date');
-        }]);
+        // Today's penalties (display only, nothing is saved)
+        LoanPenaltyService::applyCurrentPenalties($loan);
 
         // Total principal due (excluding penalties)
         $totalPrincipalDue = $loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid');

@@ -104,19 +104,10 @@ class CollectorController extends Controller
                 }])
                 ->get();
 
-            // Sync penalties for all loans
+            // Show today's penalties (display only, nothing is saved)
             foreach ($loans as $loan) {
-                \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
+                LoanPenaltyService::applyCurrentPenalties($loan);
             }
-            // Reload with updated penalties
-            $loans = LoanApplication::where('user_id', $member->id)
-                ->where('sacco_id', $saccoId)
-                ->where('status', 'disbursed')
-                ->with(['repayments' => function ($q) {
-                    $q->whereIn('status', ['pending', 'partial'])
-                      ->orderBy('due_date');
-                }])
-                ->get();
         }
 
         // Filter members who have at least one active loan and calculate loan progress
@@ -125,10 +116,9 @@ class CollectorController extends Controller
         })->map(function ($member) {
             // Calculate loan progress for each active loan
             $member->activeLoans = $member->loanApplications->map(function ($loan) {
-                // Sync penalties first
-                \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
-                $loan->refresh();
+                // Load every installment with today's penalties (display only, nothing is saved)
                 $loan->load('repayments');
+                LoanPenaltyService::applyCurrentPenalties($loan);
 
                 // Calculate total due (principal + interest + penalties)
                 $totalDue = $loan->repayments->sum('effective_amount_due') + $loan->repayments->sum('penalty_amount');
@@ -216,13 +206,8 @@ class CollectorController extends Controller
             if (!isset($member->activeLoans)) continue;
 
             foreach ($member->activeLoans as &$activeLoan) {
+                // Installments and today's penalties were already loaded above
                 $loan = $activeLoan['loan'];
-                $loan->load('repayments');
-
-                // Sync penalties for accurate calculations
-                \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
-                $loan->refresh();
-                $loan->load('repayments');
 
                 foreach ($loan->repayments as $repayment) {
                     if (!in_array($repayment->status, ['pending', 'partial', 'paid'])) continue;
@@ -383,9 +368,8 @@ class CollectorController extends Controller
 
         // Calculate totals for each loan and enrich repayments
         foreach ($loans as $loan) {
-            \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
-            $loan->refresh();
             $loan->load('repayments');
+            LoanPenaltyService::applyCurrentPenalties($loan);
 
             $loan->total_balance = 0;
             $loan->total_penalty = 0;
@@ -908,23 +892,11 @@ class CollectorController extends Controller
             }])
             ->get();
 
-        // Sync penalties for all loans (automate late penalty calculation)
-        foreach ($loans as $loan) {
-            LoanPenaltyService::syncPenaltiesForLoan($loan);
-        }
-
-        // Reload loans with updated penalties
-        $loans = LoanApplication::where('user_id', $member->id)
-            ->where('sacco_id', $saccoId)
-            ->where('status', 'disbursed')
-            ->with(['repayments' => function ($q) {
-                $q->whereIn('status', ['pending', 'partial', 'paid'])
-                  ->orderBy('due_date');
-            }])
-            ->get();
-
         // Calculate totals for each loan and enrich repayments
         foreach ($loans as $loan) {
+            // Today's penalties (display only, nothing is saved)
+            LoanPenaltyService::applyCurrentPenalties($loan);
+
             $loan->total_balance = 0;
             $loan->total_penalty = 0;
             $loan->total_due_with_penalty = 0;

@@ -103,10 +103,9 @@ class CollectorMemberController extends Controller
             $loanCount = 0;
 
             foreach ($activeLoans as $loan) {
-                // Sync penalties
-                \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
-                $loan->refresh();
+                // Today's penalties (display only, nothing is saved)
                 $loan->load('repayments');
+                \App\Services\LoanPenaltyService::applyCurrentPenalties($loan);
 
                 $totalDue = $loan->repayments->sum('effective_amount_due') + $loan->repayments->sum('penalty_amount');
                 $paidAmount = $loan->repayments->sum('total_paid');
@@ -339,9 +338,9 @@ class CollectorMemberController extends Controller
         // Calculate loan details
         $loans = $member->loanApplications;
         foreach ($loans as $loan) {
-            \App\Services\LoanPenaltyService::syncPenaltiesForLoan($loan);
-            $loan->refresh();
+            // Today's penalties (display only, nothing is saved)
             $loan->load('repayments');
+            \App\Services\LoanPenaltyService::applyCurrentPenalties($loan);
 
             $totalDue = $loan->repayments->sum('effective_amount_due') + $loan->repayments->sum('penalty_amount');
             $paidAmount = $loan->repayments->sum('total_paid');

@@ -95,6 +95,9 @@ class RepaymentController extends Controller
                     ->whereIn('status', ['disbursed', 'approved'])
                     ->get();
 
+                // Today's penalties (display only, nothing is saved)
+                $loans->each(fn ($loan) => LoanPenaltyService::applyCurrentPenalties($loan));
+
                 return view('treasurer.repayments.collect', compact('member', 'loans', 'search'));
             }
         }
@@ -118,14 +121,8 @@ class RepaymentController extends Controller
             return response()->json(['error' => 'Loan not found or not assigned to you'], 404);
         }
 
-        // Sync penalties before returning data
-        LoanPenaltyService::syncPenaltiesForLoan($loan);
-
-        // Reload loan with updated penalties
-        $loan->load(['repayments' => function($query) {
-            $query->whereIn('status', ['pending', 'partial', 'overdue'])
-                ->orderBy('due_date');
-        }]);
+        // Today's penalties (display only, nothing is saved)
+        LoanPenaltyService::applyCurrentPenalties($loan);
 
         // Total principal due (excluding penalties)
         $totalPrincipalDue = $loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid');
@@ -380,6 +377,9 @@ public function loanRepayments(LoanApplication $loan)
             $query->orderBy('installment_number');
         }
     ]);
+
+    // Today's penalties (display only, nothing is saved)
+    LoanPenaltyService::applyCurrentPenalties($loan);
 
     // Calculate summary
     $totalPaid = $loan->repayments->sum('amount_paid');

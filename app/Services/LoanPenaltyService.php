@@ -162,8 +162,43 @@ class LoanPenaltyService
     }
 
     /**
-     * Recalculate and sync penalties for all overdue repayments of a loan.
-     * Called when viewing loan details or before payment processing.
+     * Set today's penalties on the loan's loaded repayments, without saving.
+     * Use this to display a loan: viewing a page must never write to the database.
+     *
+     * @param LoanApplication $loan
+     * @param Carbon|null $asOfDate
+     * @return LoanApplication The same loan, for chaining
+     */
+    public static function applyCurrentPenalties(LoanApplication $loan, $asOfDate = null): LoanApplication
+    {
+        $asOfDate = $asOfDate ?? now();
+
+        foreach ($loan->repayments as $repayment) {
+            if (!in_array($repayment->status, ['pending', 'partial']) || $repayment->due_date >= $asOfDate) {
+                continue;
+            }
+
+            // Lend the loan to the repayment to avoid one query per installment, then
+            // take it back so that JSON responses do not nest the loan in each repayment.
+            $hadLoan = $repayment->relationLoaded('loanApplication');
+            if (!$hadLoan) {
+                $repayment->setRelation('loanApplication', $loan);
+            }
+
+            $repayment->penalty_amount = self::calculatePenalty($repayment, $asOfDate);
+
+            if (!$hadLoan) {
+                $repayment->unsetRelation('loanApplication');
+            }
+        }
+
+        return $loan;
+    }
+
+    /**
+     * Recalculate and save penalties for all overdue repayments of a loan.
+     * Only call this when processing a payment; to display a loan, use
+     * applyCurrentPenalties().
      *
      * @param LoanApplication $loan
      * @param Carbon|null $asOfDate

@@ -349,6 +349,9 @@ class LoanController extends Controller
             'defaulterTracking.assignedTo'
         ]);
 
+        // Today's penalties (display only, nothing is saved)
+        \App\Services\LoanPenaltyService::applyCurrentPenalties($loan);
+
         // Get eligible treasurers for assignment
         $treasurers = User::role('treasurer')->where('status', 'active')->get();
 
