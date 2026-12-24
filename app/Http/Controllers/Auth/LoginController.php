@@ -44,7 +44,7 @@ class LoginController extends Controller
                 $request->session()->regenerateToken();
 
                 return back()->withErrors([
-                    'email' => 'Your account is not active. Please contact administrator.',
+                    'email' => __('lg_inactive'),
                 ])->onlyInput('email');
             }
 
@@ -63,7 +63,7 @@ class LoginController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'The provided credentials do not match our records.',
+            'email' => __('lg_bad_credentials'),
         ])->onlyInput('email');
     }
 
