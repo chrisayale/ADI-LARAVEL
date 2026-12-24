@@ -259,6 +259,52 @@ public function calculateRepayment($principal, $annualRate, $frequency, $duratio
     ];
 }
 
+/**
+ * Daily amount collected when no adjusted amount is given: the theoretical
+ * amount rounded up to the next 100 CDF.
+ */
+public static function roundedDailyAmount(float $theoreticalAmount): float
+{
+    // Round to cents first, so that 5500.0000001 does not become 5600.
+    return ceil(round($theoreticalAmount, 2) / 100) * 100;
+}
+
+/**
+ * Move the installments so that they start when the member receives the money.
+ * Installments are kept, not recreated: payments may already refer to them.
+ */
+public function startScheduleAtDisbursement(): void
+{
+    if (!$this->repayments()->exists()) {
+        $this->createRepaymentSchedule();
+    }
+
+    $frequency = $this->repayment_frequency ?? 'monthly';
+    $dueDate = ($this->disbursed_at ?? now())->copy();
+    $firstPaymentDate = null;
+
+    foreach ($this->repayments()->orderBy('installment_number')->get() as $repayment) {
+        $dueDate = match ($frequency) {
+            'daily' => $dueDate->copy()->addDay(),
+            'weekly' => $dueDate->copy()->addWeek(),
+            default => $dueDate->copy()->addMonth(),
+        };
+        $firstPaymentDate ??= $dueDate;
+
+        $repayment->due_date = $dueDate;
+        if ($repayment->status !== 'paid') {
+            // Nothing can be late before the money was handed over.
+            $repayment->penalty_amount = 0;
+            if ($repayment->status === 'overdue') {
+                $repayment->status = $repayment->amount_paid > 0 ? 'partial' : 'pending';
+            }
+        }
+        $repayment->save();
+    }
+
+    $this->update(['first_payment_date' => $firstPaymentDate, 'maturity_date' => $dueDate]);
+}
+
 // Make sure createRepaymentSchedule method exists
 public function createRepaymentSchedule()
 {
@@ -323,7 +369,7 @@ public function createRepaymentSchedule()
         $theoreticalDailyPayment = $dailyPrincipal + $dailyInterest; // Exact theoretical (3666.6666...)
 
         // Adjusted amount (from loan model, set during approval)
-        $adjustedDailyAmount = $this->adjusted_daily_amount ?? ceil($theoreticalDailyPayment / 100) * 100;
+        $adjustedDailyAmount = $this->adjusted_daily_amount ?? self::roundedDailyAmount($theoreticalDailyPayment);
 
         // Store exact theoretical components for view calculations
         $theoreticalAnnualRate = $theoreticalRate;

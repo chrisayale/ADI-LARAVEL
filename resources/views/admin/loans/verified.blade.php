@@ -613,6 +613,23 @@
         calculateLoan(loanId);
     });
 
+    // An adjusted amount only suits the amount and duration it was chosen for
+    $('#amount_approved' + loanId + ', #duration_value' + loanId).on('input', function() {
+        $('#adjusted_daily_amount' + loanId).val('');
+        calculateLoan(loanId);
+    });
+
+    // Same rounding as LoanApplication::roundedDailyAmount
+    function roundedDailyAmount(theoretical) {
+        return Math.ceil(Number(theoretical.toFixed(2)) / 100) * 100;
+    }
+
+    // Amount typed by the admin or, when blank, the rounded theoretical amount
+    function currentAdjustedAmount(theoretical) {
+        const typed = parseFloat($('#adjusted_daily_amount' + loanId).val());
+        return !isNaN(typed) && typed > 0 ? typed : roundedDailyAmount(theoretical);
+    }
+
     // Handle adjusted amount change
     $('#adjusted_daily_amount' + loanId).on('input', function() {
         calculateLoan(loanId);
@@ -692,10 +709,9 @@
 
         if (frequency === 'daily' && (method === 'flat_rate' || method === 'pato_ndogo')) {
             // For daily flat rate / pato_ndogo: rate is per 30 days
-            // Check if adjusted amount is provided
-            const adjustedAmount = parseFloat($('#adjusted_daily_amount' + loanId).val());
+            if (method === 'pato_ndogo') {
+                const adjustedAmount = currentAdjustedAmount(calculatePatoNdogoTheoretical(principal, duration).periodicPayment);
 
-            if (!isNaN(adjustedAmount) && adjustedAmount > 0) {
                 // Use adjusted daily amount
                 periodicPayment = adjustedAmount;
                 totalRepayable = periodicPayment * duration;
@@ -775,8 +791,8 @@
             $('#adjustedAmountRow' + loanId).show();
 
             // Update adjusted amount summary
-            const adjustedAmount = parseFloat($('#adjusted_daily_amount' + loanId).val());
             const theoreticalAmount = parseFloat($('#theoretical_daily_amount' + loanId).val());
+            const adjustedAmount = currentAdjustedAmount(theoreticalAmount);
 
             if (!isNaN(adjustedAmount) && adjustedAmount > 0 && !isNaN(theoreticalAmount)) {
                 $('#adjustedDisplay' + loanId).text(formatCDF(adjustedAmount));

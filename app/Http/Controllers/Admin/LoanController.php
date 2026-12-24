@@ -734,18 +734,51 @@ class LoanController extends Controller
         $adjustedDailyAmount = $request->adjusted_daily_amount ?? null;
         // Use EXACT theoretical value from calculation, not rounded form value
         $theoreticalDailyAmount = $isDailyPatoNdogo ? $calculation['periodic_payment'] : null;
-        $totalSurplusAmount = $request->total_surplus_amount ?? 0;
-        $surplusType = $request->surplus_type ?? 'none';
+        $totalSurplusAmount = 0;
+        $surplusType = 'none';
 
-        // If adjusted amount provided and different from theoretical, use it
         $periodicPayment = $calculation['periodic_payment'];
         $totalRepayable = $calculation['total_repayable'];
         $totalInterest = $calculation['total_interest'];
 
-        if ($isDailyPatoNdogo && $adjustedDailyAmount && $adjustedDailyAmount > 0) {
+        if ($isDailyPatoNdogo) {
+            $suggestedAmount = LoanApplication::roundedDailyAmount($theoreticalDailyAmount);
+            $adjustedDailyAmount = round((float) ($adjustedDailyAmount ?? $suggestedAmount), 2);
+
+            // The adjusted amount of the application was chosen for its own amount and duration.
+            $termsChanged = (float) $request->amount_approved !== (float) $loan->amount_applied
+                || (int) $request->duration_value !== (int) $loan->duration_value;
+            $isOutdated = $termsChanged
+                && $loan->adjusted_daily_amount !== null
+                && $adjustedDailyAmount === (float) $loan->adjusted_daily_amount
+                && $adjustedDailyAmount !== $suggestedAmount;
+
+            $error = null;
+            // One cent of tolerance: the page displays a rounded theoretical amount.
+            if ($adjustedDailyAmount < $theoreticalDailyAmount - 0.01) {
+                $error = 'adjusted_amount_too_low';
+            } elseif ($isOutdated) {
+                $error = 'adjusted_amount_outdated';
+            }
+            if ($error) {
+                return redirect()->back()
+                    ->with('error', __($error, [
+                        'adjusted' => number_format($adjustedDailyAmount, 2, ',', ' '),
+                        'theoretical' => number_format($theoreticalDailyAmount, 2, ',', ' '),
+                        'suggested' => number_format($suggestedAmount, 0, ',', ' '),
+                    ]))
+                    ->withInput();
+            }
+
             $periodicPayment = $adjustedDailyAmount;
             $totalRepayable = $adjustedDailyAmount * $request->duration_value;
             $totalInterest = $totalRepayable - $request->amount_approved;
+
+            // Computed here, never taken from the page.
+            if (round($adjustedDailyAmount - $theoreticalDailyAmount, 2) > 0) {
+                $totalSurplusAmount = round($totalRepayable - $calculation['total_repayable'], 2);
+                $surplusType = 'surplus';
+            }
         }
 
         DB::transaction(function () use ($loan, $request, $calculation, $periodicPayment, $totalRepayable, $totalInterest, $isDailyPatoNdogo, $adjustedDailyAmount, $theoreticalDailyAmount, $totalSurplusAmount, $surplusType) {
@@ -868,6 +901,8 @@ public function disburse(Request $request, LoanApplication $loan)
             'disbursed_by' => auth()->id(),
             'disbursed_at' => now()
         ]);
+
+        $loan->startScheduleAtDisbursement();
 
         // Create a transaction record
         PaymentTransaction::create([
