@@ -31,7 +31,7 @@ public function collect(Request $request)
 
     if ($search) {
         // Search by membership number, phone_number, or name
-        $member = User::role('member')
+        $member = User::inCurrentSacco()->role('member')
             ->where(function($query) use ($search) {
                 $query->where('membership_number', $search)
                     ->orWhere('phone_number', $search)  // Changed from 'phone' to 'phone_number'
@@ -100,7 +100,7 @@ public function collect(Request $request)
     public function process(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|exists:users,id',
+            'user_id' => ['required', User::inCurrentSaccoRule()],
             'repayment_ids' => 'required|array|min:1',
             'repayment_ids.*' => 'exists:loan_repayments,id',
             'amount' => 'required|numeric|min:0.001',
@@ -262,7 +262,7 @@ public function collect(Request $request)
             ->whereDate('payment_date', today())
             ->sum('amount');
 
-        $members = User::role('member')->orderBy('name')->get();
+        $members = User::inCurrentSacco()->role('member')->orderBy('name')->get();
 
         return view('admin.payments.history', compact('transactions', 'totalCollected', 'members'));
     }

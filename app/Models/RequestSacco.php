@@ -22,6 +22,7 @@ class RequestSacco extends Model
         'requested_by',
         'reviewed_by',
         'reviewed_at',
+        'rejection_reason',
         'settings',
         'province',
         'territory',

@@ -69,7 +69,7 @@ class SavingsController extends Controller
      */
     public function create(Request $request)
     {
-        $members = User::role('member')
+        $members = User::inCurrentSacco()->role('member')
             ->where('status', 'active')
             ->orderBy('name')
             ->get(['id', 'name', 'membership_number', 'email', 'phone_number']);
@@ -80,7 +80,7 @@ class SavingsController extends Controller
 
         // If a member is selected, load their info
         if ($request->has('user_id') && $request->user_id) {
-            $selectedMember = User::with(['savingsTransactions' => function($q) {
+            $selectedMember = User::inCurrentSacco()->with(['savingsTransactions' => function($q) {
                 $q->where('status', 'approved')->latest();
             }])->find($request->user_id);
 
@@ -109,14 +109,14 @@ class SavingsController extends Controller
     public function getMemberDetails(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|exists:users,id'
+            'user_id' => ['required', User::inCurrentSaccoRule()]
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $member = User::find($request->user_id);
+        $member = User::inCurrentSacco()->find($request->user_id);
 
         // Calculate current balance
         $deposits = SavingsTransaction::where('user_id', $request->user_id)
@@ -453,14 +453,14 @@ class SavingsController extends Controller
     public function memberSummary(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|exists:users,id'
+            'user_id' => ['required', User::inCurrentSaccoRule()]
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $user = User::find($request->user_id);
+        $user = User::inCurrentSacco()->find($request->user_id);
 
         $deposits = SavingsTransaction::where('user_id', $request->user_id)
             ->where('status', 'approved')

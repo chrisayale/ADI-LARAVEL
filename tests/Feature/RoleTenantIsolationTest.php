@@ -167,7 +167,7 @@ class RoleTenantIsolationTest extends TestCase
     {
         [$collectorA] = $this->makeCollectorWithZone($this->saccoA, $this->memberA);
 
-        $this->actingAs($collectorA)->get("/collector/members/{$this->memberB->id}")->assertForbidden();
+        $this->actingAs($collectorA)->get("/collector/members/{$this->memberB->id}")->assertNotFound();
     }
 
     public function test_collector_qr_search_does_not_find_member_of_another_sacco(): void

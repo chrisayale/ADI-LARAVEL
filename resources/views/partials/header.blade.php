@@ -85,7 +85,7 @@
                 @if(auth()->check() && auth()->user()->hasRole('admin'))
                 <div class="text-white text-center me-3 me-xl-4">
                     <small class="d-block opacity-75" style="font-size: 0.75rem;">{{ __('total_members') }}</small>
-                    <strong class="d-block fs-6 fw-semibold lh-1">{{ \App\Models\User::count() }}</strong>
+                    <strong class="d-block fs-6 fw-semibold lh-1">{{ \App\Models\User::inCurrentSacco()->count() }}</strong>
                 </div>
                 <div class="vr text-white opacity-25 mx-2 d-none d-xl-block" style="height: 1.5rem;"></div>
                 <div class="text-white text-center">

@@ -8,6 +8,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Scopes\SaccoScope;
+use App\Support\TenantContext;
+use Illuminate\Validation\Rule;
 
 class User extends Authenticatable
 {
@@ -54,6 +57,42 @@ class User extends Authenticatable
         'employment_date' => 'date',
         'birth_date' => 'date',
     ];
+
+    /**
+     * Users of the current SACCO. Not a global scope: signing in, and showing
+     * who approved a loan, must also find users outside of it.
+     */
+    public function scopeInCurrentSacco($query)
+    {
+        (new SaccoScope())->apply($query, $this);
+
+        return $query;
+    }
+
+    /** Validation rule: the submitted user id belongs to the current SACCO. */
+    public static function inCurrentSaccoRule()
+    {
+        return Rule::exists('users', 'id')->where(function ($query) {
+            if (TenantContext::isDenied()) {
+                $query->whereRaw('1 = 0');
+            } elseif (TenantContext::has()) {
+                $query->where('sacco_id', TenantContext::id());
+            }
+        });
+    }
+
+    /** A link to a user never opens another SACCO's user, nor a super admin. */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        $query = parent::resolveRouteBindingQuery($query, $value, $field);
+        (new SaccoScope())->apply($query, $this);
+
+        if (!auth()->user()?->hasRole('super_admin')) {
+            $query->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'super_admin'));
+        }
+
+        return $query;
+    }
 
     /**
      * Get the SACCO that the user belongs to.

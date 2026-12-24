@@ -429,7 +429,7 @@ Route::middleware(['auth', 'role:collector'])->prefix('collector')->name('collec
 // Request SACCO routes (public for creating and storing)
 Route::prefix('request-sacco')->name('request-sacco.')->group(function () {
     Route::get('/create', [RequestSaccoController::class, 'create'])->name('create');
-    Route::post('/', [RequestSaccoController::class, 'store'])->name('store');
+    Route::post('/', [RequestSaccoController::class, 'store'])->middleware('throttle:10,1')->name('store');
 });
 
 // Request SACCO routes (protected for authenticated users)

@@ -458,7 +458,7 @@ class CollectorController extends Controller
     public function processCollection(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|exists:users,id',
+            'user_id' => ['required', User::inCurrentSaccoRule()],
             'repayment_ids' => 'required|array|min:1',
             'repayment_ids.*' => 'exists:loan_repayments,id',
             'amount' => 'required|numeric|min:0.001',

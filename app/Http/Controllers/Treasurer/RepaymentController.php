@@ -61,7 +61,7 @@ class RepaymentController extends Controller
             ->whereDate('payment_date', today())
             ->count();
 
-        $members = User::role('member')->orderBy('name')->get(['id', 'name', 'membership_number']);
+        $members = User::inCurrentSacco()->role('member')->orderBy('name')->get(['id', 'name', 'membership_number']);
 
         return view('treasurer.repayments.index', compact('transactions', 'totalCollected', 'todayCount', 'members'));
     }
@@ -77,7 +77,7 @@ class RepaymentController extends Controller
 
         if ($search) {
             // Search by membership number, phone_number, or name
-            $member = User::role('member')
+            $member = User::inCurrentSacco()->role('member')
                 ->where(function($query) use ($search) {
                     $query->where('membership_number', $search)
                         ->orWhere('phone_number', $search)
@@ -151,7 +151,7 @@ class RepaymentController extends Controller
     public function process(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|exists:users,id',
+            'user_id' => ['required', User::inCurrentSaccoRule()],
             'loan_id' => 'required|exists:loan_applications,id',
             'repayment_ids' => 'required|array|min:1',
             'repayment_ids.*' => 'exists:loan_repayments,id',

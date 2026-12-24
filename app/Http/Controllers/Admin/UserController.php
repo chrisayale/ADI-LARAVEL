@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Sacco;
 use App\Models\Zone;
+use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -21,7 +22,8 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::query();
+        $query = User::inCurrentSacco()
+            ->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'super_admin'));
 
         // Search functionality
         if ($request->has('search')) {
@@ -186,22 +188,18 @@ class UserController extends Controller
         $userData['profile_photo'] = $path;
     }
 
-    // Get or create the default SACCO "KANZANZA FINANCE"
-    $sacco = Sacco::firstOrCreate(
+    // New users belong to the SACCO of the admin who creates them. Only an
+    // admin without any SACCO falls back to the default one.
+    $userData['sacco_id'] = TenantContext::id() ?? Sacco::firstOrCreate(
         ['name' => 'KANZANZA FINANCE'],
         [
             'code' => 'KZF',
-            'registration_number' => 'KZF-' . strtoupper(\Illuminate\Support\Str::random(10)),
+            'registration_number' => 'KZF-' . strtoupper(Str::random(10)),
             'status' => 'active',
             'primary_currency' => 'CDF',
             'secondary_currency' => 'CDF',
         ]
-    );
-
-    // Assign default SACCO if not provided
-    if (empty($userData['sacco_id'])) {
-        $userData['sacco_id'] = $sacco->id;
-    }
+    )->id;
 
     $user = User::create($userData);
 

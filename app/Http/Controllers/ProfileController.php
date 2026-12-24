@@ -195,8 +195,8 @@ class ProfileController extends Controller
                 ->where('status', 'verified')
                 ->count();
         } elseif ($user->hasRole('admin')) {
-            $stats['total_members'] = User::role('member')->count();
-            $stats['total_treasurers'] = User::role('treasurer')->count();
+            $stats['total_members'] = User::inCurrentSacco()->role('member')->count();
+            $stats['total_treasurers'] = User::inCurrentSacco()->role('treasurer')->count();
             $stats['pending_loans'] = \App\Models\LoanApplication::pending()->count();
         } elseif ($user->hasRole('collector')) {
             $zoneIds = $user->zones->pluck('id')->toArray();

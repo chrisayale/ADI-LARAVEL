@@ -13,6 +13,8 @@
     </div>
 
     <!-- Request Details -->
+    @include('partials.official-credentials')
+
     <div class="row g-3 mb-4">
         <div class="col-12 col-xl-6 col-md-6">
             <div class="card shadow h-100">
@@ -124,7 +126,22 @@
                                 @if($requestSacco->reviewed_by)
                                     <tr>
                                         <td data-label="{{ __('reviewed_by') }}"><strong>{{ __('reviewed_by') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $requestSacco->reviewedBy->name ?? 'N/A' }}</td>
+                                        <td data-label="{{ __('value') }}">{{ $requestSacco->reviewer->name ?? 'N/A' }}</td>
+                                    </tr>
+                                @endif
+                                @if($requestSacco->status === 'approved' && $requestSacco->sacco)
+                                    <tr>
+                                        <td data-label="{{ __('unique_sacco_code') }}"><strong>{{ __('unique_sacco_code') }}:</strong></td>
+                                        <td data-label="{{ __('value') }}">
+                                            <a href="{{ route('super-admin.sacos.official-account', $requestSacco->sacco) }}">{{ $requestSacco->code }}</a>
+                                            <div class="small text-muted">{{ $requestSacco->sacco->official_email }}</div>
+                                        </td>
+                                    </tr>
+                                @endif
+                                @if($requestSacco->rejection_reason)
+                                    <tr>
+                                        <td data-label="{{ __('rejection_reason') }}"><strong>{{ __('rejection_reason') }}:</strong></td>
+                                        <td data-label="{{ __('value') }}">{{ $requestSacco->rejection_reason }}</td>
                                     </tr>
                                 @endif
                             </tbody>
@@ -141,7 +158,7 @@
                     <h6 class="m-0 font-weight-bold">{{ __('reason_description') }}</h6>
                 </div>
                 <div class="card-body">
-                    <p class="mb-0">{{ nl2br(e($requestSacco->description)) }}</p>
+                    <p class="mb-0">{!! nl2br(e($requestSacco->description)) !!}</p>
                 </div>
             </div>
         </div>

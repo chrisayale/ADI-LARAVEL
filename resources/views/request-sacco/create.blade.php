@@ -9,6 +9,10 @@
                     <h3 class="h5 mb-0">{{ __('request_sacco_title') }}</h3>
                 </div>
                 <div class="card-body">
+                    @if (session('success'))
+                        <div class="alert alert-success" role="status">{{ session('success') }}</div>
+                    @endif
+
                     @if (isset($errors) && $errors->any())
                         <div class="alert alert-danger alert-dismissible fade show" role="alert">
                             <i class="bi bi-exclamation-triangle me-2"></i>

@@ -354,7 +354,7 @@ class LoanController extends Controller
         \App\Services\LoanPenaltyService::applyCurrentPenalties($loan);
 
         // Get eligible treasurers for assignment
-        $treasurers = User::role('treasurer')->where('status', 'active')->get();
+        $treasurers = User::inCurrentSacco()->role('treasurer')->where('status', 'active')->get();
 
         // Calculate repayment statistics
         $totalPaid = $loan->repayments ? $loan->repayments->sum('amount_paid') : 0;
@@ -378,7 +378,7 @@ class LoanController extends Controller
      */
     public function create()
     {
-        $members = User::role('member')
+        $members = User::inCurrentSacco()->role('member')
             ->where('status', 'active')
             ->orderBy('name')
             ->get();
@@ -402,7 +402,7 @@ class LoanController extends Controller
         $qrCode = trim($request->qr_code);
 
         // Try to find member by membership_number (which is what QR code contains)
-        $member = User::role('member')
+        $member = User::inCurrentSacco()->role('member')
             ->where('status', 'active')
             ->where('membership_number', $qrCode)
             ->first();
@@ -411,7 +411,7 @@ class LoanController extends Controller
             // Also try to extract membership number from formats like "#MEM-2024-001"
             if (preg_match('/MEM-?(\d+)-?(\d+)/i', $qrCode, $matches)) {
                 $membershipNumber = strtoupper($matches[0]);
-                $member = User::role('member')
+                $member = User::inCurrentSacco()->role('member')
                     ->where('status', 'active')
                     ->where('membership_number', $membershipNumber)
                     ->first();
@@ -452,8 +452,10 @@ class LoanController extends Controller
             // Ensure user_id is present (from form selection for admin)
             $data['user_id'] = $data['user_id'] ?? $request->input('user_id');
 
-            // Get or create the default SACCO "KANZANZA FINANCE"
-            $sacco = Sacco::firstOrCreate(
+            // The loan belongs to the SACCO of the member; the default SACCO is
+            // only for members without any
+            $member = User::inCurrentSacco()->find($request->user_id);
+            $saccoId = $member?->sacco_id ?? Sacco::firstOrCreate(
                 ['name' => 'KANZANZA FINANCE'],
                 [
                     'code' => 'KZF',
@@ -462,11 +464,7 @@ class LoanController extends Controller
                     'primary_currency' => 'CDF',
                     'secondary_currency' => 'CDF',
                 ]
-            );
-
-            // Get the member user to check their sacco_id
-            $member = User::find($request->user_id);
-            $saccoId = $member?->sacco_id ?? $sacco->id;
+            )->id;
 
             // Determine collateral values based on checkbox
             $hasCollateral = $request->boolean('has_collateral');
@@ -618,7 +616,7 @@ class LoanController extends Controller
     public function assignTreasurer(Request $request, LoanApplication $loan)
     {
         $validator = Validator::make($request->all(), [
-            'treasurer_id' => 'required|exists:users,id'
+            'treasurer_id' => ['required', User::inCurrentSaccoRule()]
         ]);
 
         if ($validator->fails()) {
@@ -1023,7 +1021,7 @@ public function disburse(Request $request, LoanApplication $loan)
     public function assignDefaulter(Request $request, DefaulterTracking $defaulter)
     {
         $validator = Validator::make($request->all(), [
-            'assigned_to' => 'required|exists:users,id'
+            'assigned_to' => ['required', User::inCurrentSaccoRule()]
         ]);
 
         if ($validator->fails()) {
@@ -1116,7 +1114,7 @@ public function disburse(Request $request, LoanApplication $loan)
         $validator = Validator::make($request->all(), [
             'loan_ids' => 'required|array|min:1',
             'loan_ids.*' => 'exists:loan_applications,id',
-            'treasurer_id' => 'required|exists:users,id'
+            'treasurer_id' => ['required', User::inCurrentSaccoRule()]
         ]);
 
         if ($validator->fails()) {
@@ -1275,7 +1273,7 @@ public function disburse(Request $request, LoanApplication $loan)
         $totalAmount = (clone $baseQuery)->sum('amount_applied');
 
         // Get active treasurers for filter dropdown
-        $treasurers = User::role('treasurer')->where('status', 'active')->get();
+        $treasurers = User::inCurrentSacco()->role('treasurer')->where('status', 'active')->get();
 
         return view('admin.loans.applications', compact(
             'applications',

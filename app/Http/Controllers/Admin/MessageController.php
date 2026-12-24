@@ -12,8 +12,8 @@ class MessageController extends Controller
 {
     public function create()
     {
-        $treasurers = User::role('treasurer')->get();
-        $members = User::role('member')->paginate(20); // For selection
+        $treasurers = User::inCurrentSacco()->role('treasurer')->get();
+        $members = User::inCurrentSacco()->role('member')->paginate(20); // For selection
         return view('admin.messages.create', compact('treasurers', 'members'));
     }
 
@@ -22,7 +22,7 @@ class MessageController extends Controller
         $request->validate([
             'recipient_type' => 'required|in:all_members,all_treasurers,specific_users',
             'user_ids' => 'required_if:recipient_type,specific_users|array',
-            'user_ids.*' => 'exists:users,id',
+            'user_ids.*' => [User::inCurrentSaccoRule()],
             'title' => 'required|string|max:255',
             'message' => 'required|string',
             'type' => 'required|in:admin_message,announcement,reminder'
@@ -32,9 +32,9 @@ class MessageController extends Controller
 
         // Determine recipients based on selection
         if ($request->recipient_type === 'all_members') {
-            $recipients = User::role('member')->pluck('id')->toArray();
+            $recipients = User::inCurrentSacco()->role('member')->pluck('id')->toArray();
         } elseif ($request->recipient_type === 'all_treasurers') {
-            $recipients = User::role('treasurer')->pluck('id')->toArray();
+            $recipients = User::inCurrentSacco()->role('treasurer')->pluck('id')->toArray();
         } else {
             $recipients = $request->user_ids;
         }
@@ -44,6 +44,7 @@ class MessageController extends Controller
             MemberNotification::create([
                 'user_id' => $userId,
                 'sender_id' => auth()->id(),
+                'sacco_id' => auth()->user()->sacco_id,
                 'title' => $request->title,
                 'message' => $request->message,
                 'type' => $request->type,

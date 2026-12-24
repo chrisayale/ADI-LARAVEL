@@ -38,17 +38,6 @@
                 </div>
                 <!-- Card Body -->
                 <div class="card-body">
-                    <?php
-                        // Find the official user account for this SACCO
-                        // First search by sacco_id
-                        $officialUser = \App\Models\User::where('sacco_id', $sacco->id)->first();
-
-                        // If not found, search by email
-                        if (!$officialUser) {
-                            $officialUser = \App\Models\User::where('email', $sacco->official_email)->first();
-                        }
-                    ?>
-
                     @if(!$officialUser)
                         <div class="alert alert-warning">
                             <i class="fas fa-exclamation-triangle me-2"></i>
@@ -56,6 +45,7 @@
                         </div>
                     @endif
 
+                    @include('partials.official-credentials')
                     <form action="{{ route('admin.sacos.official-account.update', $sacco->id) }}" method="POST">
                         @csrf
 
@@ -69,7 +59,7 @@
 
                                 <div class="mb-3">
                                     <label for="accountEmail" class="form-label">E-mail officiel (@adi.com)</label>
-                                    <input type="email" class="form-control @error('email') is-invalid @enderror" id="accountEmail" name="email" value="{{ old('email', $officialUser ? $officialUser->email : $sacco->email) }}" required>
+                                    <input type="email" class="form-control @error('email') is-invalid @enderror" id="accountEmail" name="email" value="{{ old('email', $officialUser ? $officialUser->email : $sacco->official_email) }}" required>
                                     @error('email')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -99,9 +89,9 @@
                                     <label class="form-label">Réinitialisation du mot de passe</label>
                                     <div>
                                         <button type="button" class="btn btn-outline-warning me-2" id="resetDefaultPasswordBtn">
-                                            Réinitialiser au mot de passe par défaut (avec1234)
+                                            Générer un nouveau mot de passe
                                         </button>
-                                        <small class="text-muted">Mot de passe par défaut: avec1234</small>
+                                        <small class="text-muted">Notez-le avant d'enregistrer : il ne sera plus affiché.</small>
                                     </div>
                                 </div>
 
@@ -175,8 +165,11 @@
 
         if (resetDefaultPasswordBtn) {
             resetDefaultPasswordBtn.addEventListener('click', function() {
-                passwordInput.value = 'avec1234';
-                passwordConfirmationInput.value = 'avec1234';
+                const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+                const password = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => characters[n % characters.length]).join('');
+                passwordInput.type = 'text';
+                passwordInput.value = password;
+                passwordConfirmationInput.value = password;
 
                 // Show visual feedback
                 const originalText = this.innerHTML;

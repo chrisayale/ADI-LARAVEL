@@ -5,15 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\RequestSacco;
 use App\Models\Sacco;
-use App\Models\User;
 use App\Models\MemberNotification;
 use App\Services\SaccoCodeGenerator;
+use App\Services\SaccoOfficialAccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 
 class RequestSaccoController extends Controller
 {
@@ -71,6 +70,10 @@ class RequestSaccoController extends Controller
             abort(403, 'Only a Super Admin can access this page.');
         }
 
+        if ($requestSacco->status !== 'pending') {
+            return $this->alreadyReviewed($requestSacco);
+        }
+
         return view('admin.sacco-requests.approve', compact('requestSacco'));
     }
 
@@ -97,46 +100,54 @@ class RequestSaccoController extends Controller
             return Redirect::back()->withErrors($validator)->withInput();
         }
 
-        // Generate unique SACCO code using service
-        $code = $codeGenerator->generate();
+        // All or nothing, and only once: the request stays locked until it is approved
+        $result = DB::transaction(function () use ($request, $requestSacco, $codeGenerator) {
+            $requestSacco = RequestSacco::whereKey($requestSacco->id)->lockForUpdate()->firstOrFail();
+            if ($requestSacco->status !== 'pending') {
+                return null;
+            }
 
-        // Generate official email for the SACCO
-        $officialEmail = $this->generateOfficialEmail($requestSacco->name);
+            $code = $codeGenerator->generate();
+            $sacco = Sacco::create([
+                'name' => $requestSacco->name,
+                'code' => $code,
+                'registration_number' => $requestSacco->registration_number,
+                'physical_address' => $requestSacco->address,
+                'mobile_money' => $requestSacco->phone_number,
+                'primary_currency' => 'CDF', // Default values
+                'secondary_currency' => 'CDF', // Default values
+                'status' => 'active',
+                'settings' => $requestSacco->settings,
+                'province' => $requestSacco->province,
+                'territory' => $requestSacco->territory,
+                'city_quartier' => $requestSacco->city_village,
+                'applicant_name' => $requestSacco->applicant_name,
+                'applicant_role' => $requestSacco->applicant_role,
+                'applicant_email' => $requestSacco->applicant_email,
+                'applicant_phone' => $requestSacco->applicant_phone,
+                'description' => $requestSacco->description,
+            ]);
 
-        // Create the actual SACCO with the official email
-        $sacco = Sacco::create([
-            'name' => $requestSacco->name,
-            'code' => $code,
-            'registration_number' => $requestSacco->registration_number,
-            'physical_address' => $requestSacco->address,
-            'mobile_money' => $requestSacco->phone_number,
-            'official_email' => $officialEmail,
-            'primary_currency' => 'CDF', // Default values
-            'secondary_currency' => 'CDF', // Default values
-            'status' => 'active',
-            'settings' => $requestSacco->settings,
-        ]);
+            [$officialUser, $password] = SaccoOfficialAccountService::create($sacco);
+            $sacco->update(['official_email' => $officialUser->email]);
 
-        // Create official user/account for the SACCO
-        User::create([
-            'name' => 'Compte Officiel - ' . $requestSacco->name,
-            'email' => $officialEmail,
-            'password' => Hash::make('avec1234'), // Default password
-            'sacco_id' => $sacco->id,
-            'status' => 'active',
-        ]);
+            $requestSacco->update([
+                'status' => 'approved',
+                'code' => $code,
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
+                'reviewed_by' => Auth::id(),
+                'reviewed_at' => now(),
+            ]);
 
-        // Update the request as approved
-        $requestSacco->update([
-            'status' => 'approved',
-            'code' => $code,
-            'latitude' => $request->latitude,
-            'longitude' => $request->longitude,
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-            'approved_at' => now(),
-            'approved_by' => Auth::id(),
-        ]);
+            return [$requestSacco, $sacco, $officialUser->email, $password];
+        });
+
+        if (!$result) {
+            return $this->alreadyReviewed($requestSacco);
+        }
+        [$requestSacco, $sacco, $officialEmail, $password] = $result;
+        $code = $sacco->code;
 
         // Notify the requester (if they have a user account)
         if ($requestSacco->requested_by) {
@@ -153,12 +164,14 @@ class RequestSaccoController extends Controller
                     'official_email' => $officialEmail,
                 ],
                 'read_at' => null,
-                'sacco_id' => $sacco->id,
+                // Notifications are filtered by SACCO: use the one the requester belongs to
+                'sacco_id' => $requestSacco->requester?->sacco_id ?? $sacco->id,
             ]);
         }
 
-        return Redirect::route('super-admin.request-sacco.index')
-            ->with('success', "La demande de SACCO {$requestSacco->name} a été approuvée et le SACCO officiel a été créé avec le code {$code} et l'e-mail officiel {$officialEmail}.");
+        return Redirect::route('admin.request-sacco.show', $requestSacco)
+            ->with('success', "La demande de SACCO {$requestSacco->name} a été approuvée. Code du SACCO : {$code}.")
+            ->with('official_credentials', ['email' => $officialEmail, 'password' => $password]);
     }
 
     /**
@@ -172,6 +185,10 @@ class RequestSaccoController extends Controller
         // Only Super Admin can access
         if (!Auth::user()->hasRole('super_admin')) {
             abort(403, 'Only a Super Admin can access this page.');
+        }
+
+        if ($requestSacco->status !== 'pending') {
+            return $this->alreadyReviewed($requestSacco);
         }
 
         return view('admin.sacco-requests.reject', compact('requestSacco'));
@@ -199,13 +216,16 @@ class RequestSaccoController extends Controller
             return Redirect::back()->withErrors($validator)->withInput();
         }
 
-        // Update the request as rejected
-        $requestSacco->update([
+        // Reject it only if nobody reviewed it in the meantime
+        $rejected = RequestSacco::whereKey($requestSacco->id)->where('status', 'pending')->update([
             'status' => 'rejected',
             'reviewed_by' => Auth::id(),
             'reviewed_at' => now(),
             'rejection_reason' => $request->rejection_reason,
         ]);
+        if (!$rejected) {
+            return $this->alreadyReviewed($requestSacco);
+        }
 
         // Notify the requester (if they have a user account)
         if ($requestSacco->requested_by) {
@@ -220,35 +240,17 @@ class RequestSaccoController extends Controller
                     'rejection_reason' => $request->rejection_reason,
                 ],
                 'read_at' => null,
-                'sacco_id' => Sacco::first()->id ?? 1,
+                'sacco_id' => $requestSacco->requester?->sacco_id ?? Sacco::first()->id,
             ]);
         }
 
-        return Redirect::route('super-admin.request-sacco.index')
+        return Redirect::route('admin.request-sacco.index')
             ->with('success', "La demande de SACCO {$requestSacco->name} a été rejetée.");
     }
 
-    /**
-     * Generate an official email for a SACCO based on its name.
-     *
-     * @param  string  $name
-     * @return string
-     */
-    private function generateOfficialEmail($name)
+    private function alreadyReviewed(RequestSacco $requestSacco)
     {
-        // Remove accents, convert to lowercase, keep only alphanumeric
-        $cleanName = preg_replace('/[^a-z0-9]/i', '', iconv('UTF-8', 'ASCII//TRANSLIT', strtolower($name)));
-
-        $baseEmail = $cleanName . '@adi.com';
-        $email = $baseEmail;
-        $counter = 1;
-
-        // Check if email already exists in users table
-        while (User::where('email', $email)->exists()) {
-            $email = $cleanName . $counter . '@adi.com';
-            $counter++;
-        }
-
-        return $email;
+        return Redirect::route('admin.request-sacco.show', $requestSacco)
+            ->with('error', __('sacco_request_already_reviewed'));
     }
 }

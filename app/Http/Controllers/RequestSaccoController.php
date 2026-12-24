@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class RequestSaccoController extends Controller
@@ -33,8 +32,6 @@ class RequestSaccoController extends Controller
      */
     public function store(Request $request)
     {
-        \Log::info('RequestSacco store method called with input: ', $request->all());
-
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'phone_number' => 'required|string|max:20',
@@ -51,11 +48,17 @@ class RequestSaccoController extends Controller
         ]);
 
         if ($validator->fails()) {
-            \Log::warning('RequestSacco validation failed: ', $validator->errors()->toArray());
             return Redirect::back()->withErrors($validator)->withInput();
         }
 
-        \Log::info('Validation passed, creating RequestSacco record.');
+        // Submitting twice must not give the super admin the same request twice
+        $alreadyPending = RequestSacco::where('status', 'pending')
+            ->where('name', $request->name)
+            ->where('applicant_phone', $request->applicant_phone)
+            ->exists();
+        if ($alreadyPending) {
+            return Redirect::back()->withErrors(['name' => __('sacco_request_already_pending')])->withInput();
+        }
 
         // Generate a unique code for the request
         $code = $this->generateUniqueRequestCode();
@@ -78,13 +81,16 @@ class RequestSaccoController extends Controller
             'code' => $code,
         ]);
 
-        \Log::info('RequestSacco record created with ID: ' . $requestSacco->id . ' and code: ' . $code);
-
         // Send notification to Super Admin(s)
         $this->notifySuperAdmins($requestSacco);
 
-        return Redirect::route('request-sacco.index')
-            ->with('success', 'Your request to create a SACCO has been submitted.');
+        // Visitors have no account: confirm on the public page
+        return Redirect::route('request-sacco.create')
+            ->with('success', __('sacco_request_submitted', [
+                'name' => $requestSacco->name,
+                'code' => $code,
+                'phone' => $requestSacco->applicant_phone,
+            ]));
     }
 
     /**
@@ -118,7 +124,7 @@ class RequestSaccoController extends Controller
     private function notifySuperAdmins(RequestSacco $requestSacco)
     {
         // Find all users with super_admin role
-        $superAdmins = User::role('super_admin')->get();
+        $superAdmins = User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get();
 
         // Get default SACCO ID for notifications that don't belong to a specific SACCO
         $defaultSaccoId = Sacco::first()->id ?? 1;
@@ -143,154 +149,16 @@ class RequestSaccoController extends Controller
     }
 
     /**
-     * Display a listing of pending SACCO requests.
+     * Display the SACCO requests sent by the current user.
      *
      * @return \Illuminate\View\View
      */
     public function index()
     {
-        $requests = RequestSacco::where('status', 'pending')
-            ->with('requester')
+        $requests = RequestSacco::where('requested_by', Auth::id())
             ->orderBy('created_at', 'desc')
             ->get();
 
         return view('request-sacco.index', compact('requests'));
-    }
-
-    /**
-     * Approve a SACCO request and create the actual SACCO.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\RequestSacco  $requestSacco
-     * @return \Illuminate\Http\RedirectResponse
-     */
-    public function approve(Request $request, RequestSacco $requestSacco)
-    {
-        // Only Super Admin can approve
-        if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can approve a request.');
-        }
-
-        // Show approval form
-        return view('admin.sacco-requests.approve', compact('requestSacco'));
-    }
-
-    /**
-     * Store approval of a SACCO request and create the actual SACCO.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\RequestSacco  $requestSacco
-     * @return \Illuminate\Http\RedirectResponse
-     */
-    public function storeApproval(Request $request, RequestSacco $requestSacco)
-    {
-        // Only Super Admin can approve
-        if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can approve a request.');
-        }
-
-        $validator = Validator::make($request->all(), [
-            'code' => 'nullable|string|max:20|unique:sacos,code,' . ($requestSacco->code ?? ''),
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
-        ]);
-
-        if ($validator->fails()) {
-            return Redirect::back()->withErrors($validator)->withInput();
-        }
-
-        // Generate SACCO code if not provided
-        $saccoCode = $request->code;
-        if (!$saccoCode) {
-            $attempts = 0;
-            do {
-                $saccoCode = strtoupper(Str::random(6));
-                $attempts++;
-                if ($attempts > 50) {
-                    // Fallback: add timestamp to ensure uniqueness
-                    $saccoCode = strtoupper(Str::random(6)) . time();
-                    break;
-                }
-            } while (Sacco::where('code', $saccoCode)->exists());
-        }
-
-        // Create the actual SACCO
-        $sacco = Sacco::create([
-            'name' => $requestSacco->name,
-            'code' => $saccoCode,
-            'registration_number' => $requestSacco->registration_number,
-            'physical_address' => $requestSacco->address,
-            'mobile_money' => $requestSacco->phone_number,
-            'official_email' => $requestSacco->email,
-            'primary_currency' => 'CDF', // Default values
-            'secondary_currency' => 'CDF', // Default values
-            'status' => 'active',
-            'settings' => $requestSacco->settings,
-            'latitude' => $request->latitude,
-            'longitude' => $request->longitude,
-        ]);
-
-        // Update the request as approved
-        $requestSacco->update([
-            'status' => 'approved',
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-            'approval_code' => $saccoCode,
-        ]);
-
-        return Redirect::route('admin.request-sacco.index')
-            ->with('success', "Le SACCO {$sacco->name} a été créé avec le code {$sacco->code}.");
-    }
-
-    /**
-     * Reject a SACCO request.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\RequestSacco  $requestSacco
-     * @return \Illuminate\Http\RedirectResponse
-     */
-    public function reject(Request $request, RequestSacco $requestSacco)
-    {
-        // Only Super Admin can reject
-        if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can reject a request.');
-        }
-
-        // Show rejection form
-        return view('admin.sacco-requests.reject', compact('requestSacco'));
-    }
-
-    /**
-     * Store rejection of a SACCO request.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\RequestSacco  $requestSacco
-     * @return \Illuminate\Http\RedirectResponse
-     */
-    public function storeRejection(Request $request, RequestSacco $requestSacco)
-    {
-        // Only Super Admin can reject
-        if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can reject a request.');
-        }
-
-        $validator = Validator::make($request->all(), [
-            'reason' => 'required|string|max:500',
-        ]);
-
-        if ($validator->fails()) {
-            return Redirect::back()->withErrors($validator)->withInput();
-        }
-
-        // Update the request as rejected
-        $requestSacco->update([
-            'status' => 'rejected',
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-            'rejection_reason' => $request->reason,
-        ]);
-
-        return Redirect::route('admin.request-sacco.index')
-            ->with('success', 'La demande a été rejetée.');
     }
 }

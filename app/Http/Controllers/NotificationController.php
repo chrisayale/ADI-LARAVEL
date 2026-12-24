@@ -54,7 +54,7 @@ class NotificationController extends Controller
         }
 
         // Get all members for individual selection
-        $members = User::role('member')
+        $members = User::inCurrentSacco()->role('member')
             ->where('status', 'active')
             ->orderBy('name')
             ->get(['id', 'name', 'membership_number', 'email']);
@@ -79,7 +79,7 @@ class NotificationController extends Controller
             'recipient_type' => 'required|in:all,role,specific',
             'role' => 'required_if:recipient_type,role|nullable|in:member,treasurer',
             'recipients' => 'required_if:recipient_type,specific|nullable|array',
-            'recipients.*' => 'exists:users,id',
+            'recipients.*' => [User::inCurrentSaccoRule()],
         ]);
 
         if ($validator->fails()) {
@@ -102,10 +102,10 @@ class NotificationController extends Controller
             // Determine recipients based on selection
             if ($request->recipient_type === 'all') {
                 // Send to all users (or just members? Let's send to all)
-                $recipientIds = User::where('status', 'active')->pluck('id')->toArray();
+                $recipientIds = User::inCurrentSacco()->where('status', 'active')->pluck('id')->toArray();
             } elseif ($request->recipient_type === 'role') {
                 // Send to specific role
-                $recipientIds = User::role($request->role)
+                $recipientIds = User::inCurrentSacco()->role($request->role)
                     ->where('status', 'active')
                     ->pluck('id')
                     ->toArray();
@@ -119,6 +119,7 @@ class NotificationController extends Controller
                 MemberNotification::create([
                     'user_id' => $userId,
                     'sender_id' => $senderId,
+                    'sacco_id' => auth()->user()->sacco_id,
                     'title' => $title,
                     'message' => $message,
                     'type' => $type,
@@ -300,7 +301,7 @@ class NotificationController extends Controller
                 return response()->json(['error' => 'Unauthorized'], 403);
             }
 
-            $user = User::findOrFail($userId);
+            $user = User::inCurrentSacco()->findOrFail($userId);
 
             $notifications = MemberNotification::with('sender')
                 ->where('user_id', $userId)

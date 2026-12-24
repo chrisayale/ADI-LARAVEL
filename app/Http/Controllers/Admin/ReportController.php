@@ -24,7 +24,7 @@ class ReportController extends Controller
         $validator = Validator::make($request->all(), [
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
-            'user_id' => 'nullable|exists:users,id',
+            'user_id' => ['nullable', User::inCurrentSaccoRule()],
         ]);
 
         if ($validator->fails()) {

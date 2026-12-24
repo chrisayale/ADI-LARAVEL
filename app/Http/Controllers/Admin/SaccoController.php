@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Sacco;
 use App\Models\User;
 use App\Services\SaccoCodeGenerator;
+use App\Services\SaccoOfficialAccountService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Hash;
@@ -224,25 +226,9 @@ class SaccoController extends Controller
      */
     public function editOfficialAccount(Sacco $sacco)
     {
-        // Find the official user account for this SACCO
-        // First search by sacco_id
-        $officialUser = User::where('sacco_id', $sacco->id)->first();
-
-        // If not found, search by email
-        if (!$officialUser) {
-            $officialUser = User::where('email', $sacco->official_email)->first();
-        }
-
-        // If still no official account exists, create one automatically
-        if (!$officialUser) {
-            $officialUser = User::create([
-                'name' => 'Compte Officiel - ' . $sacco->name,
-                'email' => $sacco->official_email,
-                'password' => Hash::make('avec1234'), // Default password
-                'sacco_id' => $sacco->id,
-                'status' => 'active',
-            ]);
-        }
+        // Only the official account: never another user of the SACCO.
+        // When there is none, it is created when the form is saved.
+        $officialUser = User::find($this->getOfficialUserId($sacco));
 
         // Return the view with both sacco and officialUser variables
         return view('admin.sacos.official-account', compact('sacco', 'officialUser'));
@@ -255,8 +241,8 @@ class SaccoController extends Controller
     {
         // Validate the request
         $validated = $request->validate([
-            'email' => 'required|email|max:255|regex:/@adi\\.com$/|unique:users,email,' . ($officialUserId = $this->getOfficialUserId($sacco)) . ',id',
-            'password' => 'nullable|min:6|confirmed',
+            'email' => ['required', 'email', 'max:255', 'regex:/@adi\.com$/', Rule::unique('users', 'email')->ignore($this->getOfficialUserId($sacco))],
+            'password' => 'nullable|min:8|confirmed',
             'status' => 'in:active,inactive',
         ]);
 
@@ -266,14 +252,9 @@ class SaccoController extends Controller
             ->first();
 
         if (!$officialUser) {
-            // If no official account exists, create one (should not happen in normal flow)
-            $officialUser = User::create([
-                'name' => 'Compte Officiel - ' . $sacco->name,
-                'email' => $sacco->email, // Use current SACCO email as fallback
-                'password' => Hash::make('avec1234'), // Default password
-                'sacco_id' => $sacco->id,
-                'status' => 'active',
-            ]);
+            // SACCO created directly by the super admin: it has no account yet
+            [$officialUser, $password] = SaccoOfficialAccountService::create($sacco, $validated['email'], $validated['password'] ?? null);
+            session()->flash('official_credentials', ['email' => $officialUser->email, 'password' => $password]);
         }
 
         // Update the official account
@@ -285,6 +266,10 @@ class SaccoController extends Controller
             $officialUser->status = $validated['status'];
         }
         $officialUser->save();
+        // Accounts created before this rule had no role, so they could not manage their SACCO
+        if (!$officialUser->hasRole('admin')) {
+            $officialUser->assignRole('admin');
+        }
 
         // Also update the SACCO's email to match the official account email
         $sacco->official_email = $validated['email'];

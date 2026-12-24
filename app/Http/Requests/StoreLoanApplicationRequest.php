@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreLoanApplicationRequest extends FormRequest
@@ -54,7 +55,7 @@ class StoreLoanApplicationRequest extends FormRequest
 
         // Add user_id rule only for admin routes
         if ($this->route()->getPrefix() === 'admin') {
-            $rules['user_id'] = 'required|exists:users,id';
+            $rules['user_id'] = ['required', User::inCurrentSaccoRule()];
         }
 
         return $rules;

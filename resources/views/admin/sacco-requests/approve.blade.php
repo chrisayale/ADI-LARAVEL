@@ -67,16 +67,6 @@
                             <div class="row g-3">
                                 <div class="col-12 col-md-6">
                                     <div class="mb-3">
-                                        <label class="form-label">{{ __('unique_sacco_code') }} <span class="text-danger">*</span></label>
-                                        <input type="text" name="code" class="form-control" required
-                                               value="{{ old('code', $requestSacco->code ?: '') }}"
-                                               placeholder="{{ __('leave_empty_for_auto_generate') }}" style="min-height: 44px;">
-                                        <small class="text-muted">{{ __('auto_generate_code_note') }}</small>
-                                    </div>
-                                </div>
-
-                                <div class="col-12 col-md-6">
-                                    <div class="mb-3">
                                         <label class="form-label">{{ __('latitude') }}</label>
                                         <input type="number" name="latitude" class="form-control" step="0.000001"
                                                value="{{ old('latitude') }}" placeholder="-4.3250" style="min-height: 44px;">
