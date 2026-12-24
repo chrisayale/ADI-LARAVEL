@@ -407,7 +407,7 @@
                             </thead>
                             <tbody>
                                 @foreach($loan->repayments->take(5) as $repayment)
-                                <tr class="{{ $repayment->due_date < now() && $repayment->status != 'paid' ? 'table-danger' : '' }}">
+                                <tr class="{{ $repayment->due_date < today() && $repayment->status != 'paid' ? 'table-danger' : '' }}">
                                     <td data-label="#">{{ $repayment->installment_number }}</td>
                                     <td data-label="{{ __('due_date') }}">{{ $repayment->due_date->format('d M Y') }}</td>
                                     <td data-label="{{ __('amount_due') }}" class="text-end">CDF {{ number_format($repayment->amount_due, 2) }}</td>
@@ -486,7 +486,7 @@
                     <div class="text-center mb-3">
                         <h3 class="font-weight-bold">CDF {{ number_format($nextPayment->amount_due - $nextPayment->amount_paid, 2) }}</h3>
                         <p class="mb-0">{{ __('due') }}: {{ $nextPayment->due_date->format('d F Y') }}</p>
-                        @if($nextPayment->due_date < now())
+                        @if($nextPayment->due_date < today())
                             <span class="badge bg-danger mt-2">{{ __('overdue_badge') }}</span>
                         @endif
                     </div>

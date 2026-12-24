@@ -81,8 +81,8 @@
         @else
             <!-- Active Loans -->
             @foreach($loans as $loan)
-                <div class="card mb-3 border-{{ $loan->repayments->where('due_date', '<', now())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }}">
-                    <div class="card-header bg-{{ $loan->repayments->where('due_date', '<', now())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }} text-white">
+                <div class="card mb-3 border-{{ $loan->repayments->where('due_date', '<', today())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }}">
+                    <div class="card-header bg-{{ $loan->repayments->where('due_date', '<', today())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }} text-white">
                         <div class="d-flex justify-content-between align-items-center">
                             <h5 class="mb-0">
                                 <i class="fas fa-file-invoice"></i>
@@ -118,7 +118,7 @@
                                     @php
                                         $effectiveDue = $repayment->effective_amount_due;
                                         $balance = $effectiveDue - $repayment->amount_paid;
-                                        $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
+                                        $isOverdue = $repayment->due_date < today() && $repayment->status != 'paid';
                                         $difference = $repayment->difference_amount;
                                         $differenceClass = $repayment->difference_type === 'surplus' ? 'text-success' : ($repayment->difference_type === 'shortfall' ? 'text-danger' : '');
                                     @endphp

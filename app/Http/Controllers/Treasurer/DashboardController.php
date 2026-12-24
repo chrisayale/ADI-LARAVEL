@@ -73,7 +73,7 @@ class DashboardController extends Controller
                     ->join('loan_applications', 'loan_repayments.loan_application_id', '=', 'loan_applications.id')
                     ->where('loan_applications.treasurer_id', $treasurerId)
                     ->whereIn('loan_repayments.status', ['pending', 'partial'])
-                    ->where('loan_repayments.due_date', '<', now())
+                    ->where('loan_repayments.due_date', '<', today()->toDateString())
                     ->count() ?? 0;
             } catch (\Exception $e) {
                 Log::warning('Could not fetch pending repayments: ' . $e->getMessage());

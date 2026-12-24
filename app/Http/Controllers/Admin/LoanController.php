@@ -363,7 +363,7 @@ class LoanController extends Controller
         if ($loan->repayments) {
             $upcomingPayments = $loan->repayments()
                 ->whereIn('status', ['pending', 'partial'])
-                ->where('due_date', '>=', now())
+                ->where('due_date', '>=', today()->toDateString())
                 ->orderBy('due_date')
                 ->limit(5)
                 ->get();

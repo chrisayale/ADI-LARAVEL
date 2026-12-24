@@ -163,7 +163,7 @@
 
                             // Check if loan is overdue
                             $hasOverdue = $loan->repayments->filter(function($repayment) {
-                                return $repayment->status == 'pending' && $repayment->due_date < now();
+                                return $repayment->status == 'pending' && $repayment->due_date < today();
                             })->isNotEmpty();
                         @endphp
                         <tr class="{{ $hasOverdue ? 'table-warning' : '' }}">

@@ -485,7 +485,7 @@
                                                                     $totalDue = $effectiveDue + $currentPenalty;
                                                                     $totalPaid = $repayment->total_paid;
                                                                     $balance = max(0, $totalDue - $totalPaid);
-                                                                    $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
+                                                                    $isOverdue = $repayment->due_date < today() && $repayment->status != 'paid';
                                                                 @endphp
                                                                 <tr class="{{ $isOverdue ? 'table-danger' : '' }}">
                                                                     <td data-label="{{ __('installment') }}">{{ $repayment->installment_number }}</td>

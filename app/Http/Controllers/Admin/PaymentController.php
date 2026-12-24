@@ -80,7 +80,7 @@ public function collect(Request $request)
         $totalPenalties = $loan->repayments->sum('penalty_amount');
 
         $overdueCount = $loan->repayments->filter(function($repayment) {
-            return $repayment->due_date < now() && $repayment->status != 'paid';
+            return $repayment->due_date < today() && $repayment->status != 'paid';
         })->count();
 
         return response()->json([
@@ -287,7 +287,7 @@ public function collect(Request $request)
                 $balance = $repayment->effective_amount_due - $repayment->amount_paid;
                 $totalDue += $balance;
 
-                if ($repayment->due_date < now()) {
+                if ($repayment->due_date < today()) {
                     $overdueAmount += $balance;
                 }
 

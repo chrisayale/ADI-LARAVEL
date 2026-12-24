@@ -203,11 +203,11 @@
                                     'overdue' => 'danger'
                                 ];
                             @endphp
-                        <tr class="{{ $repayment->due_date < now() && $repayment->status != 'paid' ? 'table-danger' : '' }}">
+                        <tr class="{{ $repayment->due_date < today() && $repayment->status != 'paid' ? 'table-danger' : '' }}">
                             <td>{{ $repayment->installment_number }}</td>
                             <td>
                                 {{ $repayment->due_date->format('d M Y') }}
-                                @if($repayment->due_date < now() && $repayment->status != 'paid')
+                                @if($repayment->due_date < today() && $repayment->status != 'paid')
                                     <br><span class="badge badge-danger">{{ __('overdue_badge') }}</span>
                                 @endif
                             </td>

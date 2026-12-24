@@ -474,7 +474,7 @@ public function createRepaymentSchedule()
     {
         return $this->hasMany(LoanRepayment::class)
             ->whereIn('status', ['pending', 'partial'])
-            ->where('due_date', '<', now());
+            ->where('due_date', '<', today()->toDateString());
     }
 
     public function defaulterTracking()
@@ -543,7 +543,7 @@ public function createRepaymentSchedule()
     {
         return $this->repayments()
             ->whereIn('status', ['pending', 'partial'])
-            ->where('due_date', '<', now())
+            ->where('due_date', '<', today()->toDateString())
             ->exists();
     }
 
@@ -551,7 +551,7 @@ public function createRepaymentSchedule()
     {
         $latestOverdue = $this->repayments()
             ->whereIn('status', ['pending', 'partial'])
-            ->where('due_date', '<', now())
+            ->where('due_date', '<', today()->toDateString())
             ->orderBy('due_date')
             ->first();
 

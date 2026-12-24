@@ -189,6 +189,41 @@ class PenaltyDisplayTest extends TestCase
         }
     }
 
+    public function test_installment_is_overdue_only_from_the_day_after_the_due_date(): void
+    {
+        $this->repayment->update(['due_date' => '2026-06-10']);
+
+        foreach (['2026-06-10 18:00:00' => false, '2026-06-11 08:00:00' => true] as $now => $overdue) {
+            $this->travelTo($now);
+            $count = $overdue ? 1 : 0;
+
+            $this->assertSame($overdue, $this->repayment->fresh()->is_overdue, $now);
+            $this->assertSame($overdue, $this->loan->fresh()->is_overdue, $now);
+            $this->assertSame($count, $this->loan->overdueRepayments()->count(), $now);
+            $this->assertSame($count, LoanRepayment::overdue()->count(), $now);
+
+            $this->actingAs($this->admin)
+                ->getJson("/admin/payments/loan-repayments?loan_id={$this->loan->id}")
+                ->assertOk()
+                ->assertJsonPath('overdue_count', $count);
+
+            $pages = [
+                [$this->member, "/member/loans/{$this->loan->id}/schedule"],
+                [$this->treasurer, route('treasurer.repayments.collect', ['search' => $this->member->membership_number])],
+                [$this->treasurer, route('treasurer.repayments.loan-repayments', $this->loan)],
+                [$this->collector, "/collector/members/{$this->member->id}"],
+            ];
+            foreach ($pages as [$user, $uri]) {
+                $html = $this->actingAs($user)->get($uri)->assertOk()->getContent();
+                $this->assertSame($overdue, str_contains($html, '<tr class="table-danger"'), "{$now} {$uri}");
+            }
+
+            // An installment due today is still upcoming on the member dashboard.
+            $upcoming = $this->actingAs($this->member)->get('/member/dashboard')->assertOk()->viewData('upcomingRepayments');
+            $this->assertCount($overdue ? 0 : 1, $upcoming, $now);
+        }
+    }
+
     /** Open a page and check that it neither fails nor writes to loan_repayments. */
     private function viewWithoutWriting(User $user, string $uri)
     {

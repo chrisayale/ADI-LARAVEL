@@ -65,7 +65,7 @@ class LoanRepayment extends Model
 
     public function getIsOverdueAttribute()
     {
-        return in_array($this->status, ['pending', 'overdue', 'partial']) && $this->due_date < now();
+        return in_array($this->status, ['pending', 'overdue', 'partial']) && $this->due_date < today();
     }
 
     public function getProgressPercentageAttribute()
@@ -125,7 +125,7 @@ class LoanRepayment extends Model
     public function scopeOverdue($query)
     {
         return $query->whereIn('status', ['pending', 'partial'])
-                     ->where('due_date', '<', now());
+                     ->where('due_date', '<', today()->toDateString());
     }
 
     public function scopePaid($query)

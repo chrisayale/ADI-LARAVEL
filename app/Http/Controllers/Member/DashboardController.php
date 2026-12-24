@@ -42,7 +42,7 @@ class DashboardController extends Controller
         $upcomingRepayments = [];
         foreach ($user->loanApplications as $loan) {
             foreach ($loan->repayments as $repayment) {
-                if ($repayment->status != 'paid' && $repayment->due_date >= now()) {
+                if ($repayment->status != 'paid' && $repayment->due_date >= today()) {
                     $upcomingRepayments[] = [
                         'loan' => $loan,
                         'repayment' => $repayment

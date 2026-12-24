@@ -219,7 +219,7 @@
                             </thead>
                             <tbody>
                                 @forelse($upcomingRepayments as $item)
-                                <tr class="{{ $item['repayment']->due_date < now() ? 'table-danger' : '' }}">
+                                <tr class="{{ $item['repayment']->due_date < today() ? 'table-danger' : '' }}">
                                     <td data-label="{{ __('loan_no') }}">
                                         <a href="{{ route('member.loans.show', $item['loan']) }}">
                                             {{ $item['loan']->application_number }}
@@ -228,7 +228,7 @@
                                     <td data-label="{{ __('installment') }}">{{ __('installment') }} #{{ $item['repayment']->installment_number }}</td>
                                     <td data-label="{{ __('due_date') }}">
                                         {{ $item['repayment']->due_date->format('d M Y') }}
-                                        @if($item['repayment']->due_date < now())
+                                        @if($item['repayment']->due_date < today())
                                             <span class="badge bg-danger px-3 py-2">{{ __('overdue_badge') }}</span>
                                         @endif
                                     </td>

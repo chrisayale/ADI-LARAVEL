@@ -115,14 +115,14 @@
 
     <!-- Next Payment Alert -->
     @if($nextPayment)
-    <div class="alert alert-{{ $nextPayment->due_date < now() ? 'danger' : 'info' }} mb-4">
+    <div class="alert alert-{{ $nextPayment->due_date < today() ? 'danger' : 'info' }} mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <i class="fas fa-{{ $nextPayment->due_date < now() ? 'exclamation-circle' : 'info-circle' }} me-2"></i>
+                <i class="fas fa-{{ $nextPayment->due_date < today() ? 'exclamation-circle' : 'info-circle' }} me-2"></i>
                 <strong>{{ __('next_payment') }}:</strong>
                 CDF {{ number_format($nextPayment->amount_due - $nextPayment->amount_paid, 2) }}
                 {{ __('due_on') }} {{ $nextPayment->due_date->format('d F Y') }}
-                @if($nextPayment->due_date < now())
+                @if($nextPayment->due_date < today())
                     <span class="badge bg-danger ms-2">{{ __('overdue_badge') }}</span>
                 @endif
             </div>
@@ -155,7 +155,7 @@
                         @foreach($loan->repayments as $repayment)
                         @php
                             $balance = $repayment->amount_due - $repayment->amount_paid;
-                            $isOverdue = $repayment->due_date < now() && $repayment->status != 'paid';
+                            $isOverdue = $repayment->due_date < today() && $repayment->status != 'paid';
                             $rowClass = $isOverdue ? 'table-danger' : ($repayment->status == 'paid' ? 'table-success' : '');
                         @endphp
                         <tr class="{{ $rowClass }}">
@@ -231,7 +231,7 @@
             <div class="card bg-danger text-white">
                 <div class="card-body">
                     <small>{{ __('overdue') }}</small>
-                    <h4>{{ $loan->repayments->where('due_date', '<', now())->where('status', '!=', 'paid')->count() }}</h4>
+                    <h4>{{ $loan->repayments->where('due_date', '<', today())->where('status', '!=', 'paid')->count() }}</h4>
                 </div>
             </div>
         </div>

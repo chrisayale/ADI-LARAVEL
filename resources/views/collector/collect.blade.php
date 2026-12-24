@@ -496,7 +496,7 @@
                                                             $paidInstallments++;
                                                         }
 
-                                                        if ($repayment->due_date < now() && $repayment->status != 'paid') {
+                                                        if ($repayment->due_date < today() && $repayment->status != 'paid') {
                                                             $hasOverdue = true;
                                                             $daysOverdue = (int) \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now());
                                                             if ($daysOverdue > $maxOverdueDays) {
@@ -652,7 +652,7 @@
                             <!-- Active Loans with Repayments -->
                             @foreach($loans as $loan)
                                 @php
-                                    $hasOverdue = $loan->repayments->where('due_date', '<', now())->where('status', '!=', 'paid')->count() > 0;
+                                    $hasOverdue = $loan->repayments->where('due_date', '<', today())->where('status', '!=', 'paid')->count() > 0;
                                     $totalPrincipalDue = $loan->repayments->sum('effective_amount_due');
                                     $totalPrincipalPaid = $loan->repayments->sum('amount_paid');
                                     $totalPenalty = $loan->repayments->sum('calculated_penalty');
@@ -712,7 +712,7 @@
                                                         $totalDue = $repayment->total_due_with_penalty ?? ($effectiveDue + $currentPenalty);
                                                         $totalPaid = $repayment->total_paid_amount ?? $repayment->total_paid;
                                                         $balance = $repayment->balance_with_penalty ?? max(0, $totalDue - $totalPaid);
-                                                        $isOverdue = $repayment->is_overdue_flag ?? ($repayment->due_date < now() && $repayment->status != 'paid');
+                                                        $isOverdue = $repayment->is_overdue_flag ?? ($repayment->due_date < today() && $repayment->status != 'paid');
                                                         $daysOverdue = $repayment->days_overdue ?? ($isOverdue ? (int) \Carbon\Carbon::parse($repayment->due_date)->diffInDays(now()) : 0);
                                                         $isPartial = $repayment->is_partial_flag ?? ($repayment->status === 'partial' || ($totalPaid > 0 && $totalPaid < $totalDue));
                                                         $progressPercentage = $repayment->progress_percentage ?? ($totalDue > 0 ? min(100, round(($totalPaid / $totalDue) * 100, 1)) : 0);
