@@ -113,7 +113,7 @@
                 </div>
 
                 <div class="lg-field">
-                    <label for="password">{{ __('password') }}</label>
+                    <label for="password">{{ __('lg_secret') }}</label>
                     <div class="lg-input">
                         <i class="fas fa-lock" aria-hidden="true"></i>
                         <input type="password" name="password" id="password" autocomplete="current-password" required

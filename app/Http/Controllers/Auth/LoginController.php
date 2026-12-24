@@ -4,6 +4,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\LoginService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -25,46 +26,24 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request, LoginService $logins)
     {
-        $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required',
+        $data = $request->validate([
+            'email' => 'required|string|email',
+            'password' => 'required|string',
         ]);
 
-        if (Auth::attempt($credentials, $request->filled('remember'))) {
-            $request->session()->regenerate();
+        $user = $logins->attempt($data['email'], $data['password'], $request->filled('remember'));
+        $request->session()->regenerate();
 
-            $user = Auth::user();
-
-            // Check if account is active
-            if ($user->status !== 'active') {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-
-                return back()->withErrors([
-                    'email' => __('lg_inactive'),
-                ])->onlyInput('email');
+        // Redirect based on role using Spatie
+        foreach (['admin', 'treasurer', 'collector', 'member'] as $role) {
+            if ($user->hasRole($role)) {
+                return redirect()->intended(route("{$role}.dashboard"));
             }
-
-            // Redirect based on role using Spatie
-            if ($user->hasRole('admin')) {
-                return redirect()->intended(route('admin.dashboard'));
-            } elseif ($user->hasRole('treasurer')) {
-                return redirect()->intended(route('treasurer.dashboard'));
-            } elseif ($user->hasRole('collector')) {
-                return redirect()->intended(route('collector.dashboard'));
-            } elseif ($user->hasRole('member')) {
-                return redirect()->intended(route('member.dashboard'));
-            }
-
-            return redirect()->intended(route('dashboard'));
         }
 
-        return back()->withErrors([
-            'email' => __('lg_bad_credentials'),
-        ])->onlyInput('email');
+        return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request)
