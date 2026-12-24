@@ -28,7 +28,8 @@ class StoreLoanApplicationRequest extends FormRequest
             'repayment_frequency' => 'nullable|in:daily,weekly,monthly',
             'duration_value' => 'nullable|integer|min:1|max:365',
             'amortization_method' => 'nullable|in:french,flat_rate,constant_capital,pato_ndogo',
-            'interest_rate' => 'nullable|numeric|min:0|max:100',
+            // Pato Ndogo: 10% per month, so more than 100% after 10 months
+            'interest_rate' => 'nullable|numeric|min:0|max:' . ($this->input('amortization_method') === 'pato_ndogo' ? 999 : 100),
             'has_collateral' => 'nullable|boolean',
             'collateral_type' => 'required_if:has_collateral,1,true|nullable|string|max:255',
             'collateral_description' => 'required_if:has_collateral,1,true|nullable|string',

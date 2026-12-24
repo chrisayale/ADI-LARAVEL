@@ -46,7 +46,12 @@ class LoanApplication extends Model
         'adjusted_daily_amount',
         'theoretical_daily_amount',
         'total_surplus_amount',
-        'surplus_type'
+        'surplus_type',
+        'surplus_to_penalties',
+        'surplus_to_savings',
+        'surplus_refunded',
+        'surplus_settled_at',
+        'surplus_settled_by'
     ];
 
     protected $casts = [
@@ -59,6 +64,10 @@ class LoanApplication extends Model
         'adjusted_daily_amount' => 'decimal:2',
         'theoretical_daily_amount' => 'decimal:2',
         'total_surplus_amount' => 'decimal:2',
+        'surplus_to_penalties' => 'decimal:2',
+        'surplus_to_savings' => 'decimal:2',
+        'surplus_refunded' => 'decimal:2',
+        'surplus_settled_at' => 'datetime',
         'has_collateral' => 'boolean',
         'verified_at' => 'datetime',
         'approved_at' => 'datetime',
@@ -124,10 +133,8 @@ public function calculateRepayment($principal, $annualRate, $frequency, $duratio
 
     // AUTO-CALCULATE INTEREST RATE for Daily Flat Rate
     // When frequency is daily AND amortization is flat_rate: Taux (%) = (Durée en jours / 30) * 10%
-    // For Pato Ndogo daily: same rate auto-calculation but with French amortization
     $isDailyFlatRate = ($frequency === 'daily' && $amortizationMethod === 'flat_rate');
-    $isPatoNdogoDaily = ($frequency === 'daily' && $amortizationMethod === 'pato_ndogo');
-    if ($isDailyFlatRate || $isPatoNdogoDaily) {
+    if ($isDailyFlatRate) {
         // Override annualRate based on duration in days: Taux (%) = (Durée en jours / 30) * 10%
         $annualRate = (($durationValue / 30) * 10) / 100;
     }
@@ -184,7 +191,7 @@ public function calculateRepayment($principal, $annualRate, $frequency, $duratio
 
         case 'pato_ndogo':
             // Pato Ndogo: Exact Theoretical Calculation (No Compounding)
-            // For daily: auto-calculates rate as (Duration in days / 30) * 10%
+            // Rate = (Duration in days / 30) * 10%, whatever the frequency
             // THEORETICAL (Exact, no rounding):
             //   Total with interest = Principal * (1 + Rate) where Rate = (Days/30) * 10%
             //   Daily Theoretical = Total / Days (exact division, all decimals preserved)
@@ -193,14 +200,8 @@ public function calculateRepayment($principal, $annualRate, $frequency, $duratio
             // ADJUSTED: Practical rounded amount (e.g., 4000 CDF/day)
             // GAP = Adjusted - Theoretical
 
-            // Auto-calculate theoretical rate for daily Pato Ndogo
-            if ($isPatoNdogoDaily) {
-                $annualRate = (($durationValue / 30) * 10) / 100;
-                $periodicRate = $annualRate / 365;
-            }
-
             // Theoretical calculation: Simple interest over period, divided equally
-            $theoreticalRate = ($durationValue / 30) * 10 / 100; // e.g., 0.10 for 30 days
+            $theoreticalRate = self::patoNdogoRate($frequency, $durationValue); // e.g., 0.10 for 30 days
             $theoreticalTotalInterest = $principal * $theoreticalRate; // Exact: 100000 * 0.10 = 10000
             $theoreticalTotalRepayable = $principal + $theoreticalTotalInterest; // Exact: 110000
             $theoreticalPeriodicPayment = $theoreticalTotalRepayable / $periods; // Exact: 110000/30 = 3666.6666...
@@ -259,6 +260,76 @@ public function calculateRepayment($principal, $annualRate, $frequency, $duratio
     ];
 }
 
+/**
+ * Pato Ndogo interest for the whole loan: 10% per month of 30 days.
+ */
+public static function patoNdogoRate(string $frequency, int $periods): float
+{
+    $daysPerPeriod = match ($frequency) {
+        'daily' => 1,
+        'weekly' => 7,
+        default => 30,
+    };
+
+    return $periods * $daysPerPeriod / 30 * 0.10;
+}
+
+/**
+ * Pato Ndogo loans repaid in equal, rounded installments. Weekly and monthly
+ * loans approved before this rule have no adjusted amount and keep their schedule.
+ */
+public function getUsesFixedInstallmentsAttribute(): bool
+{
+    return $this->amortization_method === 'pato_ndogo'
+        && ($this->repayment_frequency === 'daily' || $this->adjusted_daily_amount !== null);
+}
+
+/**
+ * Amount collected each period when no adjusted amount is given: the theoretical
+ * amount rounded up to the next 100 CDF.
+ */
+public static function roundedDailyAmount(float $theoreticalAmount): float
+{
+    // Round to cents first, so that 5500.0000001 does not become 5600.
+    return ceil(round($theoreticalAmount, 2) / 100) * 100;
+}
+
+/**
+ * Move the installments so that they start when the member receives the money.
+ * Installments are kept, not recreated: payments may already refer to them.
+ */
+public function startScheduleAtDisbursement(): void
+{
+    if (!$this->repayments()->exists()) {
+        $this->createRepaymentSchedule();
+    }
+
+    $frequency = $this->repayment_frequency ?? 'monthly';
+    $dueDate = ($this->disbursed_at ?? now())->copy();
+    $firstPaymentDate = null;
+
+    foreach ($this->repayments()->orderBy('installment_number')->get() as $repayment) {
+        $dueDate = match ($frequency) {
+            'daily' => $dueDate->copy()->addDay(),
+            'weekly' => $dueDate->copy()->addWeek(),
+            default => $dueDate->copy()->addMonth(),
+        };
+        $firstPaymentDate ??= $dueDate;
+
+        $repayment->due_date = $dueDate;
+        if ($repayment->status !== 'paid') {
+            // Nothing can be late before the money was handed over.
+            $repayment->penalty_amount = 0;
+            if ($repayment->status === 'overdue') {
+                $repayment->status = $repayment->amount_paid > 0 ? 'partial' : 'pending';
+            }
+        }
+        $repayment->save();
+    }
+
+    $this->update(['first_payment_date' => $firstPaymentDate, 'maturity_date' => $dueDate]);
+}
+
 // Make sure createRepaymentSchedule method exists
 public function createRepaymentSchedule()
 {
@@ -273,10 +344,9 @@ public function createRepaymentSchedule()
 
     // AUTO-CALCULATE INTEREST RATE for Daily Flat Rate
     // When frequency is daily AND amortization is flat_rate: Taux (%) = (Durée en jours / 30) * 10%
-    // For Pato Ndogo daily: same rate auto-calculation but with Flat Rate amortization
     $isDailyFlatRate = ($frequency === 'daily' && $amortizationMethod === 'flat_rate');
-    $isPatoNdogoDaily = ($frequency === 'daily' && $amortizationMethod === 'pato_ndogo');
-    if ($isDailyFlatRate || $isPatoNdogoDaily) {
+    $isPatoNdogo = ($amortizationMethod === 'pato_ndogo');
+    if ($isDailyFlatRate) {
         // Override annualRate based on duration in days: Taux (%) = (Durée en jours / 30) * 10%
         $annualRate = (($durationValue / 30) * 10) / 100;
     }
@@ -313,23 +383,19 @@ public function createRepaymentSchedule()
         $dailyInterest = $totalInterest / $durationValue;
     }
 
-    // Pre-calculate for Pato Ndogo daily (Exact Theoretical - Simple Division)
-    if ($isPatoNdogoDaily) {
+    // Pre-calculate for Pato Ndogo (Exact Theoretical - Simple Division)
+    if ($isPatoNdogo) {
         // Constant components - EXACT (no rounding)
         $dailyPrincipal = $principal / $durationValue; // Constant principal per day
-        $theoreticalRate = (($durationValue / 30) * 10) / 100; // e.g., 0.10
+        $theoreticalRate = self::patoNdogoRate($frequency, (int) $durationValue); // e.g., 0.10
         $theoreticalTotalInterest = $principal * $theoreticalRate; // Total interest
         $dailyInterest = $theoreticalTotalInterest / $durationValue; // Constant interest per day
         $theoreticalDailyPayment = $dailyPrincipal + $dailyInterest; // Exact theoretical (3666.6666...)
 
         // Adjusted amount (from loan model, set during approval)
-        $adjustedDailyAmount = $this->adjusted_daily_amount ?? ceil($theoreticalDailyPayment / 100) * 100;
-
-        // Store exact theoretical components for view calculations
-        $theoreticalAnnualRate = $theoreticalRate;
-        $theoreticalPeriodicRate = $theoreticalRate / $durationValue; // Not used, kept for compatibility
+        $adjustedDailyAmount = $this->adjusted_daily_amount ?? self::roundedDailyAmount($theoreticalDailyPayment);
     } else {
-        // For non-Pato Ndogo daily loans, ensure adjustedDailyAmount is defined
+        // For other loans, ensure adjustedDailyAmount is defined
         $adjustedDailyAmount = null;
     }
 
@@ -362,23 +428,9 @@ public function createRepaymentSchedule()
                 // Gap = Adjusted - Theoretical
                 // Stored amount_due = Theoretical Amount EXACT
 
-                $principalDue = $principal / $durationValue; // Constant principal
-
-                if ($isPatoNdogoDaily) {
-                    // Theoretical interest: CONSTANT per day (Total Interest / Days)
-                    $theoreticalRate = (($durationValue / 30) * 10) / 100;
-                    $theoreticalTotalInterest = $principal * $theoreticalRate;
-                    $interestDue = $theoreticalTotalInterest / $durationValue; // Constant interest
-                    $theoreticalAmount = $principalDue + $interestDue; // EXACT theoretical
-
-                    // Store EXACT theoretical amount in database
-                    $amountDue = $theoreticalAmount;
-                } else {
-                    // Weekly/Monthly Pato Ndogo: standard declining balance
-                    $interestDue = $remainingBalance * $periodicRate;
-                    $amountDue = $principalDue + $interestDue;
-                }
-                $remainingBalance -= $principalDue;
+                $principalDue = $dailyPrincipal;
+                $interestDue = $dailyInterest;
+                $amountDue = $theoreticalDailyPayment;
                 break;
 
             case 'constant_capital':
@@ -415,8 +467,8 @@ public function createRepaymentSchedule()
             'status' => 'pending'
         ];
 
-        // For Pato Ndogo daily loans, set the adjusted_amount to the practical daily amount
-        if ($isPatoNdogoDaily && isset($adjustedDailyAmount)) {
+        // For Pato Ndogo loans, set the adjusted_amount to the practical amount
+        if ($isPatoNdogo && isset($adjustedDailyAmount)) {
             $repaymentData['adjusted_amount'] = round($adjustedDailyAmount, 2);
             // Also set difference_amount and difference_type to track the gap
             $difference = round($adjustedDailyAmount - $amountDue, 2);
@@ -586,12 +638,12 @@ public function createRepaymentSchedule()
     }
 
     /**
-     * Get the effective periodic payment (adjusted for Pato Ndongo daily loans)
+     * Get the effective periodic payment (adjusted for Pato Ndogo loans)
      */
     public function getEffectivePeriodicPaymentAttribute()
     {
-        // For Pato Ndongo daily loans, use the adjusted daily amount
-        if ($this->repayment_frequency === 'daily' && $this->amortization_method === 'pato_ndogo') {
+        // For Pato Ndogo loans, use the adjusted amount
+        if ($this->amortization_method === 'pato_ndogo') {
             return $this->adjusted_daily_amount ?? $this->monthly_repayment;
         }
         return $this->monthly_repayment;

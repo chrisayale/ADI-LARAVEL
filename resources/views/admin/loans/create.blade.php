@@ -1332,8 +1332,9 @@
             let calculatedInterestRate = interestRate;
             let isAutoCalculatedRate = false;
 
-            if (frequency === 'daily' && (amortizationMethod === 'flat_rate' || amortizationMethod === 'pato_ndogo')) {
-                calculatedInterestRate = (duration / 30) * 10;
+            if (amortizationMethod === 'pato_ndogo' || (frequency === 'daily' && amortizationMethod === 'flat_rate')) {
+                // 10% per month of 30 days
+                calculatedInterestRate = (duration * { daily: 1, weekly: 7, monthly: 30 }[frequency] / 30) * 10;
                 interestRateEl.value = calculatedInterestRate.toFixed(2);
                 isAutoCalculatedRate = true;
             }
@@ -1377,7 +1378,7 @@
             switch (amortizationMethod) {
                 case 'flat_rate':
                 case 'pato_ndogo':
-                    if (frequency === 'daily') {
+                    if (frequency === 'daily' || amortizationMethod === 'pato_ndogo') {
                         totalInterest = amount * annualRate;
                         totalPayment = amount + totalInterest;
                         periodicPayment = totalPayment / periods;
@@ -1420,10 +1421,10 @@
             // Show/hide adjusted amount row for Pato Ndogo daily
             const adjustedRow = document.getElementById('adjustedAmountRow');
             if (adjustedRow) {
-                if (amortizationMethod === 'pato_ndogo' && frequency === 'daily') {
+                if (amortizationMethod === 'pato_ndogo') {
                     adjustedRow.style.display = 'flex';
                     const adjustedAmountEl = document.getElementById('adjusted_daily_amount');
-                    if (adjustedAmountEl) adjustedAmountEl.value = periodicPayment.toFixed(2);
+                    if (adjustedAmountEl) adjustedAmountEl.value = Math.ceil(Number(periodicPayment.toFixed(2)) / 100) * 100;
                     calculateSurplus();
                 } else {
                     adjustedRow.style.display = 'none';
@@ -1486,7 +1487,7 @@
                 switch (amortizationMethod) {
                     case 'flat_rate':
                 case 'pato_ndogo':
-                        if (frequency === 'daily') {
+                        if (frequency === 'daily' || amortizationMethod === 'pato_ndogo') {
                             principalPayment = amount / periods;
                             interestPayment = totalInterest / periods;
                         } else {
