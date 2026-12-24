@@ -450,10 +450,12 @@
                                             <th data-label="{{ __('member') }}">{{ __('member') }}</th>
                                             <th data-label="{{ __('zone') }}">{{ __('zone') }}</th>
                                             <th class="text-end" data-label="{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('amount_due') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
-                                            <th class="text-end" data-label="{{ __('total_balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('total_balance') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-end" data-label="{{ __('amount_already_paid') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('amount_already_paid') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-end" data-label="{{ __('left_to_pay') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('left_to_pay') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-end" data-label="{{ __('penalties_to_pay') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('penalties_to_pay') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
+                                            <th class="text-end" data-label="{{ __('total_to_collect') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('total_to_collect') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                             <th class="text-center" style="min-width: 150px;" data-label="{{ __('repayment_progress') }}">{{ __('repayment_progress') }}</th>
                                             <th data-label="{{ __('status') }}">{{ __('status') }}</th>
-                                            <th class="text-end" data-label="{{ __('total_penalties') }} ({{ $sacco->primary_currency ?? 'CDF' }})">{{ __('total_penalties') }} ({{ $sacco->primary_currency ?? 'CDF' }})</th>
                                             <th width="120" data-label="{{ __('actions') }}">{{ __('actions') }}</th>
                                         </tr>
                                     </thead>
@@ -471,8 +473,7 @@
 
                                                 // Aggregate loan data
                                                 $totalAmountDue = 0;
-                                                $totalBalance = 0;
-                                                $totalPenalties = 0;
+                                                $summaries = $portfolioMember->activeLoans->pluck('summary');
                                                 $totalInstallments = 0;
                                                 $paidInstallments = 0;
                                                 $hasOverdue = false;
@@ -482,14 +483,12 @@
                                                     $loan = $loanData['loan'];
                                                     foreach ($loan->repayments as $repayment) {
                                                         $effectiveDue = $repayment->effective_amount_due ?? $repayment->amount_due;
-                                                        $currentPenalty = $repayment->calculated_penalty ?? 0;
+                                                        $currentPenalty = $repayment->charged_penalty;
                                                         $totalDue = $effectiveDue + $currentPenalty;
                                                         $totalPaid = $repayment->total_paid ?? $repayment->amount_paid;
                                                         $balance = max(0, $totalDue - $totalPaid);
 
                                                         $totalAmountDue += $effectiveDue;
-                                                        $totalBalance += $balance;
-                                                        $totalPenalties += $currentPenalty;
                                                         $totalInstallments++;
 
                                                         if ($repayment->status === 'paid') {
@@ -577,9 +576,10 @@
                                                     @endif
                                                 </td>
                                                 <td class="text-end amount-cell font-weight-bold" data-label="{{ __('amount_due') }}">{{ number_format($totalAmountDue, 2) }}</td>
-                                                <td class="text-end amount-cell font-weight-bold {{ $totalBalance > 0 ? 'text-danger' : 'text-success' }}" data-label="{{ __('total_balance') }}">
-                                                    {{ number_format($totalBalance, 2) }}
-                                                </td>
+                                                <td class="text-end amount-cell font-weight-bold text-success" data-label="{{ __('amount_already_paid') }}">{{ number_format($summaries->sum('paid'), 2) }}</td>
+                                                <td class="text-end amount-cell font-weight-bold " data-label="{{ __('left_to_pay') }}">{{ number_format($summaries->sum('remaining'), 2) }}</td>
+                                                <td class="text-end amount-cell font-weight-bold penalty" data-label="{{ __('penalties_to_pay') }}">{{ number_format($summaries->sum('penalties'), 2) }}</td>
+                                                <td class="text-end amount-cell font-weight-bold {{ $summaries->sum('total') > 0 ? 'text-danger' : 'text-success' }}" data-label="{{ __('total_to_collect') }}">{{ number_format($summaries->sum('total'), 2) }}</td>
                                                 <td class="text-center" data-label="{{ __('repayment_progress') }}">
                                                     <div class="d-flex flex-column align-items-center">
                                                         <div class="progress progress-sm w-100" style="height: 8px; min-width: 120px;" title="{{ $progressPercentage }}% {{ __('repaid') }}">
@@ -606,7 +606,6 @@
                                                     </div>
                                                     @endif
                                                 </td>
-                                                <td class="text-end amount-cell penalty font-weight-bold" data-label="{{ __('total_penalties') }}">{{ number_format($totalPenalties, 2) }}</td>
                                                 <td class="text-center" data-label="{{ __('actions') }}">
                                                     <a href="{{ route('collector.payments.collect') }}?search={{ $portfolioMember->membership_number }}"
                                                        class="btn btn-sm btn-outline-success w-100 w-md-auto" title="{{ __('collect_from_member') }}" style="min-height: 44px;">
@@ -649,33 +648,38 @@
                                 {{ __('no_active_loans_found_for_member') }}
                             </div>
                         @else
+                            @php
+                                $loanSummaries = $loans->mapWithKeys(fn ($loan) => [$loan->id => $loan->collectionSummary()]);
+                                $clientSummary = collect(['paid', 'remaining', 'penalties', 'total'])
+                                    ->mapWithKeys(fn ($key) => [$key => $loanSummaries->sum($key)])->all();
+                            @endphp
+                            <div class="mb-3">
+                                @include('collector.partials.collection-summary', ['summary' => $clientSummary, 'currency' => $sacco->primary_currency ?? 'CDF'])
+                            </div>
+
                             <!-- Active Loans with Repayments -->
                             @foreach($loans as $loan)
                                 @php
+                                    $loanSummary = $loanSummaries[$loan->id];
                                     $hasOverdue = $loan->repayments->where('due_date', '<', today())->where('status', '!=', 'paid')->count() > 0;
-                                    $totalPrincipalDue = $loan->repayments->sum('effective_amount_due');
-                                    $totalPrincipalPaid = $loan->repayments->sum('amount_paid');
-                                    $totalPenalty = $loan->repayments->sum('calculated_penalty');
-                                    $totalDue = $totalPrincipalDue + $totalPenalty;
-                                    $totalPaid = $loan->repayments->sum('total_paid');
-                                    $totalBalance = max(0, $totalDue - $totalPaid);
                                 @endphp
                                 <div class="card mb-3 border-{{ $hasOverdue ? 'danger' : 'success' }}">
                                     <div class="card-header bg-{{ $hasOverdue ? 'danger' : 'success' }} text-white">
                                         <div class="d-flex justify-content-between align-items-center">
                                             <h5 class="mb-0">
                                                 <i class="fas fa-file-invoice"></i>
-                                                {{ __('loan') }} #{{ $loan->loan_reference }}
+                                                {{ __('loan') }} #{{ $loan->application_number }}
                                             </h5>
                                             <div class="text-right">
                                                 <div class="small">
-                                                    {{ __('principal_balance') }}: {{ number_format($totalPrincipalDue - $totalPrincipalPaid, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
-                                                    @if($totalPenalty > 0)
-                                                        <br>{{ __('penalties') }}: {{ number_format($totalPenalty, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                                    {{ __('amount_already_paid') }}: {{ number_format($loanSummary['paid'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                                    <br>{{ __('left_to_pay') }}: {{ number_format($loanSummary['remaining'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                                    @if($loanSummary['penalties'] > 0)
+                                                        <br>{{ __('penalties_to_pay') }}: {{ number_format($loanSummary['penalties'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
                                                     @endif
                                                 </div>
                                                 <span class="badge bg-light text-dark">
-                                                    {{ __('total_due') }}: {{ number_format($totalBalance, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
+                                                    {{ __('total_to_collect') }}: {{ number_format($loanSummary['total'], 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
                                                 </span>
                                             </div>
                                         </div>
@@ -704,11 +708,11 @@
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @foreach($loan->repayments as $repayment)
+                                                @foreach($loan->repayments->each(fn ($repayment) => $repayment->setRelation('loanApplication', $loan))->filter(fn ($repayment) => $repayment->collectable_amount > 0) as $repayment)
                                                     @php
                                                         // Use enriched data from controller if available, otherwise calculate
                                                         $effectiveDue = $repayment->effective_due ?? $repayment->effective_amount_due;
-                                                        $currentPenalty = $repayment->current_penalty ?? $repayment->calculated_penalty;
+                                                        $currentPenalty = $repayment->current_penalty ?? $repayment->charged_penalty;
                                                         $totalDue = $repayment->total_due_with_penalty ?? ($effectiveDue + $currentPenalty);
                                                         $totalPaid = $repayment->total_paid_amount ?? $repayment->total_paid;
                                                         $balance = $repayment->balance_with_penalty ?? max(0, $totalDue - $totalPaid);
@@ -719,9 +723,10 @@
 
                                                         // Dynamic badge class
                                                         if ($repayment->status === 'paid') {
-                                                            $badgeClass = 'bg-success';
-                                                            $badgeLabel = __('paid');
-                                                            $badgeIcon = 'fas fa-check-circle';
+                                                            // Listed only because its penalty is not paid
+                                                            $badgeClass = 'bg-danger';
+                                                            $badgeLabel = __('penalties_to_pay');
+                                                            $badgeIcon = 'fas fa-exclamation-triangle';
                                                         } elseif ($isPartial) {
                                                             $badgeClass = 'bg-warning text-dark';
                                                             $badgeLabel = __('partial');
@@ -784,11 +789,24 @@
                                                             @endif
                                                         </td>
                                                         <td class="amount-cell" data-label="{{ __('amount_due') }}">{{ number_format($effectiveDue, 2) }}</td>
-                                                        <td class="amount-cell" data-label="{{ __('amount_paid') }}">{{ number_format($totalPaid - min($totalPaid, $currentPenalty), 2) }}</td>
+                                                        <td class="amount-cell" data-label="{{ __('amount_paid') }}">{{ number_format($repayment->amount_paid, 2) }}</td>
                                                         <td class="amount-cell penalty" data-label="{{ __('penalty') }}">
                                                             @if($currentPenalty > 0)
                                                                 {{ number_format($currentPenalty, 2) }}
-                                                                <small class="text-muted d-block">({{ __('penalty_applied') }})</small>
+                                                                @if($repayment->total_paid > $repayment->amount_paid)
+                                                                    <small class="text-success d-block">{{ __('amount_already_paid') }}: {{ number_format($repayment->total_paid - $repayment->amount_paid, 2) }}</small>
+                                                                @endif
+                                                                @if($repayment->notes)
+                                                                    <small class="text-muted d-block" style="white-space: pre-line;">{{ $repayment->notes }}</small>
+                                                                @endif
+                                                                <details>
+                                                                    <summary class="small text-primary">{{ __('add_penalty_note') }}</summary>
+                                                                    <form method="POST" action="{{ route('collector.payments.penalty-note', $repayment) }}" class="mt-1">
+                                                                        @csrf
+                                                                        <textarea name="penalty_note" class="form-control form-control-sm" rows="2" maxlength="500" required aria-label="{{ __('add_penalty_note') }}"></textarea>
+                                                                        <button type="submit" class="btn btn-sm btn-outline-primary mt-1">{{ __('save') }}</button>
+                                                                    </form>
+                                                                </details>
                                                             @else
                                                                 <span class="text-muted">-</span>
                                                             @endif
@@ -810,7 +828,7 @@
                                                             <small class="text-muted d-block text-center mt-1">{{ $progressPercentage }}%</small>
                                                         </td>
                                                         <td data-label="{{ __('status') }}">
-                                                            <span class="status-badge-dynamic {{ $repayment->status === 'paid' ? 'paid' : ($isPartial ? 'partial' : ($isOverdue ? 'overdue' : 'pending')) }}">
+                                                            <span class="status-badge-dynamic {{ $repayment->status === 'paid' ? 'overdue' : ($isPartial ? 'partial' : ($isOverdue ? 'overdue' : 'pending')) }}">
                                                                 <i class="{{ $badgeIcon }}"></i> {{ $badgeLabel }}
                                                             </span>
                                                         </td>

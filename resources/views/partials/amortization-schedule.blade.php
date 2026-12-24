@@ -159,6 +159,9 @@
                             <td class="text-end px-3 py-3 align-middle monospace
                                 {{ ($repayment->penalty_amount ?? 0) > 0 ? 'fw-bold text-danger' : 'text-muted' }}">
                                 {{ number_format($repayment->penalty_amount ?? 0, 2, ',', ' ') }} {{ __('CDF') }}
+                                @if($repayment->notes)
+                                    <small class="d-block text-muted fw-normal" style="white-space: pre-line;">{{ $repayment->notes }}</small>
+                                @endif
                             </td>
                             <td class="text-end px-3 py-3 align-middle monospace fw-bold text-dark">
                                 {{ number_format($rowGlobalBalance, 2, ',', ' ') }} {{ __('CDF') }}

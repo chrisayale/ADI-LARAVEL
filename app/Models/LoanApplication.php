@@ -275,6 +275,47 @@ public static function patoNdogoRate(string $frequency, int $periods): float
 }
 
 /**
+ * Loans a collector works on: the active ones, and those repaid with penalties left.
+ */
+public function scopeCollectable($query, array $activeStatuses = ['disbursed'])
+{
+    return $query->where(fn ($query) => $query
+        ->whereIn('status', $activeStatuses)
+        ->orWhere(fn ($query) => $query
+            ->where('status', 'completed')
+            ->whereHas('repayments', fn ($repayments) => $repayments->collectable())));
+}
+
+/**
+ * What the member paid and still owes today. Needs every installment loaded.
+ *
+ * @return array{paid: float, remaining: float, penalties: float, total: float}
+ */
+public function collectionSummary(): array
+{
+    $summary = ['paid' => 0, 'remaining' => 0, 'penalties' => 0, 'total' => 0];
+
+    foreach ($this->repayments as $repayment) {
+        // Lend the loan to the installment to avoid one query each
+        $hadLoan = $repayment->relationLoaded('loanApplication');
+        if (!$hadLoan) {
+            $repayment->setRelation('loanApplication', $this);
+        }
+
+        $summary['paid'] += $repayment->amount_paid;
+        $summary['penalties'] += $repayment->unpaid_penalty;
+        $summary['total'] += $repayment->collectable_amount;
+
+        if (!$hadLoan) {
+            $repayment->unsetRelation('loanApplication');
+        }
+    }
+    $summary['remaining'] = $summary['total'] - $summary['penalties'];
+
+    return array_map(fn ($amount) => round($amount, 2), $summary);
+}
+
+/**
  * Pato Ndogo loans repaid in equal, rounded installments. Weekly and monthly
  * loans approved before this rule have no adjusted amount and keep their schedule.
  */

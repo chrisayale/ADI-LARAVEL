@@ -66,15 +66,11 @@ class LoanOverpaymentService
 
     private static function balance(LoanRepayment $repayment, bool $withPenalties): float
     {
-        if ($repayment->status === 'paid') {
-            return 0;
+        // A paid installment may still have a penalty to collect.
+        if ($withPenalties) {
+            return $repayment->collectable_amount;
         }
 
-        // total_paid includes penalties, amount_paid does not.
-        $penalty = $withPenalties
-            ? max(0, $repayment->calculated_penalty - ($repayment->total_paid - $repayment->amount_paid))
-            : 0;
-
-        return round($repayment->principal_balance + $penalty, 2);
+        return $repayment->status === 'paid' ? 0 : round($repayment->principal_balance, 2);
     }
 }

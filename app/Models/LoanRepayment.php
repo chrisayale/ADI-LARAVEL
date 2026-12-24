@@ -132,6 +132,35 @@ class LoanRepayment extends Model
         return LoanPenaltyService::calculatePenalty($this);
     }
 
+    /**
+     * Penalty charged on this installment: it grows until the installment is paid,
+     * then stays as it was that day. Paying the installment does not cancel it.
+     */
+    public function getChargedPenaltyAttribute(): float
+    {
+        return (float) ($this->status === 'paid' ? $this->penalty_amount : $this->calculated_penalty);
+    }
+
+    /** Part of the penalty not paid yet (total_paid includes penalties, amount_paid does not). */
+    public function getUnpaidPenaltyAttribute(): float
+    {
+        return max(0, round($this->charged_penalty - ($this->total_paid - $this->amount_paid), 2));
+    }
+
+    /** Everything a collector may still collect on this installment. */
+    public function getCollectableAmountAttribute(): float
+    {
+        return round(($this->status === 'paid' ? 0 : $this->principal_balance) + $this->unpaid_penalty, 2);
+    }
+
+    /** Installments with money left to collect, penalties included. */
+    public function scopeCollectable($query)
+    {
+        return $query->where(fn ($query) => $query
+            ->whereIn('status', ['pending', 'partial'])
+            ->orWhereRaw('penalty_amount - (total_paid - amount_paid) > 0.004'));
+    }
+
     public function getSurplusBalanceAttribute()
     {
         // Cumulative surplus across all repayments for this loan

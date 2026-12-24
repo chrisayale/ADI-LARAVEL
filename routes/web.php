@@ -404,6 +404,9 @@ Route::middleware(['auth', 'role:collector'])->prefix('collector')->name('collec
         // Member details AJAX (for refresh button)
         Route::get('/get-member-details', [\App\Http\Controllers\Collector\CollectorController::class, 'getMemberDetails'])->name('get-member-details');
 
+        // Note about a late penalty (a collector can never cancel one)
+        Route::post('/installments/{repayment}/penalty-note', [\App\Http\Controllers\Collector\CollectorController::class, 'storePenaltyNote'])->name('penalty-note');
+
         // Receipt
         Route::get('/receipt/{transaction}', [\App\Http\Controllers\Collector\CollectorController::class, 'printReceipt'])->name('receipt');
     });

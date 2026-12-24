@@ -348,6 +348,7 @@ class CollectorMemberController extends Controller
             $hasOverdue = $loan->repayments->where('due_date', '<', Carbon::today())
                 ->where('status', '!=', 'paid')->count() > 0;
 
+            $loan->summary = $loan->collectionSummary();
             $loan->total_due = $totalDue;
             $loan->paid_amount = $paidAmount;
             $loan->remaining_balance = $remainingBalance;

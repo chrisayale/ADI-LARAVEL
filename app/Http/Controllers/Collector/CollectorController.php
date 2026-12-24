@@ -81,7 +81,7 @@ class CollectorController extends Controller
 
         // Eager load active loans with repayments
         $membersQuery->with(['zone', 'loanApplications' => function ($query) {
-            $query->whereIn('status', ['disbursed', 'approved'])
+            $query->collectable(['disbursed', 'approved'])
                 ->with(['repayments' => function ($q) {
                     $q->whereIn('status', ['pending', 'partial'])
                       ->orderBy('due_date');
@@ -98,11 +98,8 @@ class CollectorController extends Controller
             // Get detailed loans for this member (same logic as getMemberDetails)
             $loans = LoanApplication::where('user_id', $member->id)
                 ->where('sacco_id', $saccoId)
-                ->where('status', 'disbursed')
-                ->with(['repayments' => function ($q) {
-                    $q->whereIn('status', ['pending', 'partial'])
-                      ->orderBy('due_date');
-                }])
+                ->collectable()
+                ->with(['repayments' => fn ($q) => $q->orderBy('due_date')])
                 ->get();
 
             // Show today's penalties (display only, nothing is saved)
@@ -152,6 +149,7 @@ class CollectorController extends Controller
 
                 return [
                     'loan' => $loan,
+                    'summary' => $loan->collectionSummary(),
                     'total_due' => $totalDue,
                     'paid_amount' => $paidAmount,
                     'remaining_balance' => $remainingBalance,
@@ -203,10 +201,10 @@ class CollectorController extends Controller
         ];
 
         // Enrich member loans with detailed installment info
-        foreach ($membersWithLoans as $member) {
-            if (!isset($member->activeLoans)) continue;
+        foreach ($membersWithLoans as $portfolioMember) {
+            if (!isset($portfolioMember->activeLoans)) continue;
 
-            foreach ($member->activeLoans as &$activeLoan) {
+            foreach ($portfolioMember->activeLoans as $activeLoan) {
                 // Installments and today's penalties were already loaded above
                 $loan = $activeLoan['loan'];
 
@@ -214,7 +212,7 @@ class CollectorController extends Controller
                     if (!in_array($repayment->status, ['pending', 'partial', 'paid'])) continue;
 
                     $effectiveDue = $repayment->effective_amount_due;
-                    $currentPenalty = $repayment->calculated_penalty;
+                    $currentPenalty = $repayment->charged_penalty;
                     $totalDue = $effectiveDue + $currentPenalty;
                     $totalPaid = $repayment->total_paid;
                     $balance = max(0, $totalDue - $totalPaid);
@@ -364,7 +362,7 @@ class CollectorController extends Controller
         // Get member's active loans with pending repayments
         $loans = LoanApplication::where('user_id', $member->id)
             ->where('sacco_id', $saccoId)
-            ->where('status', 'disbursed')
+            ->collectable()
             ->with(['repayments' => function ($q) {
                 $q->whereIn('status', ['pending', 'partial', 'paid'])
                   ->orderBy('due_date');
@@ -384,7 +382,7 @@ class CollectorController extends Controller
                 if (!in_array($repayment->status, ['pending', 'partial', 'paid'])) continue;
 
                 $effectiveDue = $repayment->effective_amount_due;
-                $currentPenalty = $repayment->calculated_penalty;
+                $currentPenalty = $repayment->charged_penalty;
                 $totalDue = $effectiveDue + $currentPenalty;
                 $totalPaid = $repayment->total_paid;
                 $balance = max(0, $totalDue - $totalPaid);
@@ -509,7 +507,7 @@ class CollectorController extends Controller
                 ->orderBy('due_date')
                 ->get();
 
-            if ($repayments->every(fn ($repayment) => $repayment->status === 'paid')) {
+            if ($repayments->every(fn ($repayment) => $repayment->collectable_amount <= 0)) {
                 throw new \Exception('Ces échéances sont déjà payées. Aucun paiement n\'a été enregistré.');
             }
 
@@ -540,6 +538,7 @@ class CollectorController extends Controller
 
             // Distribute payment across selected repayments (oldest first)
             // PAYMENT ALLOCATION PRIORITY: Penalties → Interest → Principal
+            $penaltyCollected = 0;
             foreach ($repayments as $repayment) {
                 if ($remainingAmount <= 0) break;
 
@@ -547,7 +546,7 @@ class CollectorController extends Controller
                 $repayment->refresh();
 
                 // Calculate current penalty for this repayment
-                $currentPenalty = $repayment->calculated_penalty;
+                $currentPenalty = $repayment->charged_penalty;
 
                 // Unpaid penalty amount (penalty not yet covered by payments)
                 $unpaidPenalty = max(0, $currentPenalty - ($repayment->total_paid - $repayment->amount_paid));
@@ -601,6 +600,8 @@ class CollectorController extends Controller
 
                 $totalPaymentApplied = $paymentToPenalty + $paymentToInterest + $paymentToPrincipal;
 
+                $penaltyCollected += $paymentToPenalty;
+
                 if ($totalPaymentApplied > 0) {
                     // Update repayment amounts
                     $repayment->amount_paid += $paymentToInterest + $paymentToPrincipal; // Principal + Interest
@@ -610,7 +611,9 @@ class CollectorController extends Controller
                     // Update status based on TOTAL due (principal + interest + penalty)
                     $totalDue = $repayment->effective_amount_due + $currentPenalty;
 
-                    if ($repayment->total_paid >= $totalDue) {
+                    if ($repayment->status === 'paid') {
+                        // Only its penalty was left: keep the date, and do not let it grow again
+                    } elseif ($repayment->total_paid >= $totalDue) {
                         $repayment->status = 'paid';
                         $repayment->paid_date = now();
                     } elseif ($repayment->total_paid > 0) {
@@ -620,6 +623,13 @@ class CollectorController extends Controller
                     $repayment->recorded_by = $collector->id;
                     $repayment->save();
                 }
+            }
+
+            // Show on the receipt how much of the payment went to penalties
+            if (round($penaltyCollected, 2) > 0) {
+                $transaction->update(['notes' => trim($transaction->notes . "\n" . __('penalty_part_of_payment', [
+                    'amount' => number_format($penaltyCollected, 2),
+                ]))]);
             }
 
             // Check if loan is fully paid (including all penalties)
@@ -642,6 +652,36 @@ class CollectorController extends Controller
                 ->with('error', 'Erreur lors du traitement du paiement : ' . $e->getMessage())
                 ->withInput();
         }
+    }
+
+    /**
+     * Add a note about a late penalty. Collectors cannot change or cancel the
+     * penalty itself, and earlier notes are kept.
+     */
+    public function storePenaltyNote(Request $request, LoanRepayment $repayment)
+    {
+        $collector = auth()->user();
+        $loan = $repayment->loanApplication;
+
+        if (!$loan
+            || (int) $loan->sacco_id !== (int) $collector->sacco_id
+            || !$this->getCollectorZoneIds()->contains($loan->user?->zone_id)) {
+            abort(403, 'Vous n\'êtes pas autorisé à accéder à ce prêt.');
+        }
+
+        $data = $request->validate(['penalty_note' => 'required|string|max:500']);
+
+        if ($repayment->charged_penalty <= 0) {
+            return redirect()->back()->with('error', __('no_penalty_on_installment'));
+        }
+
+        DB::transaction(function () use ($repayment, $collector, $data) {
+            $repayment = LoanRepayment::whereKey($repayment->id)->lockForUpdate()->firstOrFail();
+            $line = now()->format('d/m/Y H:i') . ' - ' . $collector->name . ' : ' . trim($data['penalty_note']);
+            $repayment->update(['notes' => trim($repayment->notes . "\n" . $line)]);
+        });
+
+        return redirect()->back()->with('success', __('penalty_note_saved'));
     }
 
     /**
@@ -893,7 +933,7 @@ class CollectorController extends Controller
         // Get member's active loans with pending repayments
         $loans = LoanApplication::where('user_id', $member->id)
             ->where('sacco_id', $saccoId)
-            ->where('status', 'disbursed')
+            ->collectable()
             ->with(['repayments' => function ($q) {
                 $q->whereIn('status', ['pending', 'partial', 'paid'])
                   ->orderBy('due_date');
@@ -914,7 +954,7 @@ class CollectorController extends Controller
                 if (!in_array($repayment->status, ['pending', 'partial', 'paid'])) continue;
 
                 $effectiveDue = $repayment->effective_amount_due;
-                $currentPenalty = $repayment->calculated_penalty;
+                $currentPenalty = $repayment->charged_penalty;
                 $totalDue = $effectiveDue + $currentPenalty;
                 $totalPaid = $repayment->total_paid;
                 $balance = max(0, $totalDue - $totalPaid);

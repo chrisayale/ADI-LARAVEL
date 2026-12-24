@@ -415,40 +415,14 @@
                                             </div>
                                         </div>
                                         <div class="loan-body">
-                                            <div class="row g-4">
-                                                <div class="col-12 col-md-4">
-                                                    <div class="info-label">{{ __('total_due') }}</div>
-                                                    <div class="info-value fw-bold text-primary">{{ number_format($loan->total_due, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
-                                                </div>
-                                                <div class="col-12 col-md-4">
-                                                    <div class="info-label">{{ __('amount_paid') }}</div>
-                                                    <div class="info-value fw-bold text-success">{{ number_format($loan->paid_amount, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
-                                                </div>
-                                                <div class="col-12 col-md-4">
-                                                    <div class="info-label">{{ __('remaining_balance') }}</div>
-                                                    <div class="info-value fw-bold {{ $loan->remaining_balance > 0 ? 'text-danger' : 'text-success' }}">{{ number_format($loan->remaining_balance, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
-                                                </div>
-                                            </div>
-
-                                            @if($loan->total_penalty > 0)
-                                            <div class="row g-4 mt-2">
-                                                <div class="col-md-6">
-                                                    <div class="info-label">{{ __('penalties') }}</div>
-                                                    <div class="info-value fw-bold text-warning">{{ number_format($loan->total_penalty, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
-                                                </div>
-                                                <div class="col-md-6">
-                                                    <div class="info-label">{{ __('total_due_with_penalty') }}</div>
-                                                    <div class="info-value fw-bold text-danger">{{ number_format($loan->total_due + $loan->total_penalty, 2) }} {{ $member->sacco->primary_currency ?? 'CDF' }}</div>
-                                                </div>
-                                            </div>
-                                            @endif
+                                            @include('collector.partials.collection-summary', ['summary' => $loan->summary, 'currency' => $member->sacco->primary_currency ?? 'CDF'])
 
                                             <!-- Progress Bar -->
                                             <div class="mt-3">
                                                 <div class="d-flex justify-content-between mb-1">
                                                     <span class="info-label">{{ __('progress') }}</span>
                                                     @php
-                                                        $progress = $loan->total_due > 0 ? min(100, round(($loan->paid_amount / ($loan->total_due + $loan->total_penalty)) * 100, 1)) : 0;
+                                                        $progress = $loan->total_due > 0 ? min(100, round(($loan->paid_amount / $loan->total_due) * 100, 1)) : 0;
                                                         $progressClass = $progress >= 70 ? 'bg-success' : ($loan->has_overdue ? 'bg-warning' : 'bg-primary');
                                                     @endphp
                                                     <span class="info-value fw-bold {{ $progressClass === 'bg-success' ? 'text-success' : ($progressClass === 'bg-warning' ? 'text-warning' : 'text-primary') }}">{{ $progress }}%</span>
