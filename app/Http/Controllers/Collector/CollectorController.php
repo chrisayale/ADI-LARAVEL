@@ -345,8 +345,12 @@ class CollectorController extends Controller
 
         $member = $memberQuery->where(function ($q) use ($qrCode) {
             $q->where('membership_number', $qrCode)
-              ->orWhere('phone_number', $qrCode)
-              ->orWhere('id', $qrCode);
+              ->orWhere('phone_number', $qrCode);
+
+            // PostgreSQL refuses to compare an id with text
+            if (preg_match('/^\d{1,18}$/', (string) $qrCode)) {
+                $q->orWhere('id', $qrCode);
+            }
         })->first();
 
         if (!$member) {

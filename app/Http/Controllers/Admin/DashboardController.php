@@ -43,10 +43,10 @@ class DashboardController extends Controller
 
         // Monthly savings chart data
         $monthlySavings = $savings()->select(
-                DB::raw('CAST(strftime(\'%m\', transaction_date) AS INTEGER) as month'),
-                DB::raw('CAST(strftime(\'%Y\', transaction_date) AS INTEGER) as year'),
-                DB::raw('SUM(CASE WHEN transaction_type = "deposit" THEN amount ELSE 0 END) as deposits'),
-                DB::raw('SUM(CASE WHEN transaction_type = "withdrawal" THEN amount ELSE 0 END) as withdrawals')
+                \App\Support\SqlDate::month('transaction_date'),
+                \App\Support\SqlDate::year('transaction_date'),
+                DB::raw('SUM(CASE WHEN transaction_type = \'deposit\' THEN amount ELSE 0 END) as deposits'),
+                DB::raw('SUM(CASE WHEN transaction_type = \'withdrawal\' THEN amount ELSE 0 END) as withdrawals')
             )
             ->where('status', 'approved')
             ->whereYear('transaction_date', date('Y'))

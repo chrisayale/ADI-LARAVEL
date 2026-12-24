@@ -98,7 +98,8 @@ return [
             'search_path' => 'public',
             'sslmode' => 'prefer',
             'options' => [
-                PDO::ATTR_EMULATE_PREPARES => true,
+                // Emulated prepares send false as 0, which boolean columns refuse
+                PDO::ATTR_EMULATE_PREPARES => false,
                 PDO::ATTR_PERSISTENT => false,
             ],
         ],

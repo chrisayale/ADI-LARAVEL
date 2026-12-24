@@ -30,8 +30,8 @@ class SavingsController extends Controller
         // Monthly summary for chart
         $monthlyData = $user->savingsTransactions()
             ->select(
-                \DB::raw('CAST(strftime(\'%m\', created_at) AS INTEGER) as month'),
-                \DB::raw('CAST(strftime(\'%Y\', created_at) AS INTEGER) as year'),
+                \App\Support\SqlDate::month('created_at'),
+                \App\Support\SqlDate::year('created_at'),
                 \DB::raw("SUM(CASE WHEN transaction_type = 'deposit' THEN amount ELSE 0 END) as deposits"),
                 \DB::raw("SUM(CASE WHEN transaction_type = 'withdrawal' THEN amount ELSE 0 END) as withdrawals")
             )

@@ -477,8 +477,8 @@ class SavingsController extends Controller
         $monthlyStats = SavingsTransaction::where('user_id', $request->user_id)
             ->where('status', 'approved')
             ->select(
-                DB::raw('CAST(strftime(\'%m\', transaction_date) AS INTEGER) as month'),
-                DB::raw('CAST(strftime(\'%Y\', transaction_date) AS INTEGER) as year'),
+                \App\Support\SqlDate::month('transaction_date'),
+                \App\Support\SqlDate::year('transaction_date'),
                 DB::raw("SUM(CASE WHEN transaction_type = 'deposit' THEN amount ELSE 0 END) as deposits"),
                 DB::raw("SUM(CASE WHEN transaction_type = 'withdrawal' THEN amount ELSE 0 END) as withdrawals")
             )

@@ -95,6 +95,13 @@ class RolePermissionSeeder extends Seeder
         );
         $superAdminRole->givePermissionTo(Permission::all());
 
+        // The users below are demo accounts with public passwords: never in production.
+        if (app()->isProduction()) {
+            $this->command->info('Roles and permissions created. Demo users skipped in production.');
+
+            return;
+        }
+
         // Create users (idempotent)
         $admin = User::firstOrCreate(
             ['email' => 'admin@sacco.com'],
