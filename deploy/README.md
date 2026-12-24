@@ -81,9 +81,12 @@ copiez-les dans `storage/app/public` du conteneur `app`.
 Pour une base vide, lancez après le premier déploiement :
 
 ```bash
-docker compose exec app php artisan db:seed --class=RolePermissionSeeder --force
-docker compose exec app php artisan tinker
+docker compose exec -u www-data -e HOME=/tmp app php artisan db:seed --class=RolePermissionSeeder --force
+docker compose exec -u www-data -e HOME=/tmp app php artisan tinker
 ```
+
+Gardez `-u www-data` pour toute commande `artisan` : lancée en `root`, elle crée des fichiers de
+cache que le site ne peut plus modifier, et des pages répondent alors par une erreur 500.
 
 Le premier crée les rôles. Dans le second, créez votre super administrateur, puis tapez `exit` :
 
