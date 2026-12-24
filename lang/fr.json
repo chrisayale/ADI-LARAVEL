@@ -47,6 +47,8 @@
     "surplus_settled": "L'écart a été réglé.",
     "surplus_settled_at_end": "L'écart sera réglé quand toutes les échéances seront payées.",
     "surplus_cannot_be_settled": "L'écart ne peut pas être réglé : il l'est déjà, ou le crédit n'est pas entièrement payé.",
+    "installment_below_minimum": "L'échéance n° :number ne peut pas être inférieure à :minimum. Aucun paiement n'a été enregistré.",
+    "installment_minimum_hint": "Cette échéance ne peut pas être inférieure à :minimum.",
     "payment_single_loan_only": "Sélectionnez les échéances d'un seul crédit à la fois.",
     "payment_exceeds_loan_balance": "Le montant (:amount) dépasse ce qui reste à payer sur le crédit (:balance). Aucun paiement n'a été enregistré.",
     "payment_excess_carried_over": "Excédent de :amount reporté sur l'échéance n° :installments.",

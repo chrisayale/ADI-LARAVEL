@@ -734,9 +734,6 @@
             $(selectElement).find('.select2-selection').addClass('is-valid');
             setTimeout(() => $(selectElement).find('.select2-selection').removeClass('is-valid'), 2000);
         }
-
-        // Load full member details (balance, transactions) via the savings endpoint
-        loadMemberDetails(member.id);
     }
 
     // Global function: Toast notification helper
@@ -888,7 +885,7 @@
                     } else if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMessage = xhr.responseJSON.message;
                     }
-                    toastr.error(errorMessage);
+                    showToast('error', errorMessage);
                 }
             });
         }
@@ -993,7 +990,7 @@
 
             if (currentBalanceText === pageConfig.saccoCurrency + ' undefined' || currentBalanceText === pageConfig.saccoCurrency + ' NaN') {
                 e.preventDefault();
-                toastr.error(pageConfig.translations.pleaseSelectValidMember);
+                showToast('error', pageConfig.translations.pleaseSelectValidMember);
                 return false;
             }
 
@@ -1001,7 +998,7 @@
 
             if (type === 'withdrawal' && amount > currentBalance) {
                 e.preventDefault();
-                toastr.error(pageConfig.translations.insufficientBalance + '! ' + pageConfig.translations.currentBalance + ': ' + pageConfig.saccoCurrency + ' ' +
+                showToast('error', pageConfig.translations.insufficientBalance + '! ' + pageConfig.translations.currentBalance + ': ' + pageConfig.saccoCurrency + ' ' +
                       new Intl.NumberFormat(undefined, {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2
@@ -1012,7 +1009,7 @@
             // Make sure user_id is set
             if (!$('#selected_user_id').val()) {
                 e.preventDefault();
-                toastr.error(pageConfig.translations.pleaseSelectMemberFirst);
+                showToast('error', pageConfig.translations.pleaseSelectMemberFirst);
                 return false;
             }
         });

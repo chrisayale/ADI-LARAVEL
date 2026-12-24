@@ -677,11 +677,13 @@ class CollectorController extends Controller
     public function storeSavings(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|exists:users,id',
+            'member_id' => 'required|integer',
             'transaction_type' => 'required|in:deposit,withdrawal',
-            'amount' => 'required|numeric|min:0.001',
+            'amount' => 'required|numeric|min:0.01|max:10000000',
+            'transaction_date' => 'required|date',
+            'status' => 'required|in:completed,pending',
             'payment_method' => 'required|in:cash,mpesa,airtel_money,bank_transfer,cheque',
-            'reference_number' => 'nullable|string|max:255',
+            'transaction_reference' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:500',
         ]);
 
@@ -692,76 +694,64 @@ class CollectorController extends Controller
         }
 
         $collector = auth()->user();
-        $saccoId = $collector->sacco_id;
-        $zoneIds = $this->getCollectorZoneIds();
-
-        // Verify member is in collector's zones (strict zone control)
-        $member = User::where('id', $request->user_id)
-            ->where('sacco_id', $saccoId)
-            ->where('status', 'active')
-            ->whereHas('roles', function ($q) {
-                $q->where('name', 'member');
-            });
-
-        if (!empty($zoneIds)) {
-            $member->whereIn('zone_id', $zoneIds);
-        }
-
-        $member = $member->first();
-
-        if (!$member) {
-            return redirect()->back()
-                ->with('error', 'Membre non trouvé dans vos zones assignées.')
-                ->withInput();
-        }
-
-        // Check balance for withdrawals
-        if ($request->transaction_type === 'withdrawal') {
-            if ($member->total_savings < $request->amount) {
-                return redirect()->back()
-                    ->with('error', 'Solde insuffisant pour ce retrait.')
-                    ->withInput();
-            }
-        }
 
         try {
-            DB::beginTransaction();
+            $transaction = DB::transaction(function () use ($request, $collector) {
+                // Lock the member: two withdrawals must not both use the same balance.
+                // Members outside the collector's zones cannot be chosen.
+                $member = User::where('id', $request->member_id)
+                    ->where('sacco_id', $collector->sacco_id)
+                    ->where('status', 'active')
+                    ->whereIn('zone_id', $this->getCollectorZoneIds())
+                    ->whereHas('roles', fn ($query) => $query->where('name', 'member'))
+                    ->lockForUpdate()
+                    ->first();
 
-            $transactionNumber = 'SAV-' . date('Y') . '-' . str_pad(SavingsTransaction::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT);
+                if (!$member) {
+                    throw new \DomainException('Membre non trouvé dans vos zones assignées.');
+                }
 
-            $transaction = SavingsTransaction::create([
-                'transaction_number' => $transactionNumber,
-                'user_id' => $member->id,
-                'sacco_id' => $saccoId,
-                'transaction_type' => $request->transaction_type,
-                'amount' => $request->amount,
-                'payment_method' => $request->payment_method,
-                'reference_number' => $request->reference_number,
-                'transaction_date' => now(),
-                'recorded_by' => $collector->id,
-                'notes' => $request->notes,
-                'status' => 'completed'
-            ]);
+                $balance = $member->total_savings;
+                $isDeposit = $request->transaction_type === 'deposit';
 
-            // Update member savings balance
-            if ($request->transaction_type === 'deposit') {
-                $member->total_savings += $request->amount;
-            } else {
-                $member->total_savings -= $request->amount;
-            }
-            $member->save();
+                if (!$isDeposit && $request->amount > $balance) {
+                    throw new \DomainException('Solde insuffisant pour ce retrait.');
+                }
 
-            DB::commit();
+                $nextId = SavingsTransaction::allSaccos()->withTrashed()->max('id') + 1;
+                $isApproved = $request->status === 'completed';
 
-            return redirect()->route('collector.savings.create')
-                ->with('success', 'Transaction d\'épargne enregistrée avec succès. Référence : ' . $transactionNumber);
+                // The table has no column for these two, so keep them with the notes.
+                $payment = $request->payment_method === 'cash' && !$request->transaction_reference
+                    ? null
+                    : trim(__($request->payment_method) . ' ' . $request->transaction_reference);
 
+                return SavingsTransaction::create([
+                    'transaction_number' => 'SAV-' . date('Y') . '-' . str_pad($nextId, 6, '0', STR_PAD_LEFT),
+                    'user_id' => $member->id,
+                    'sacco_id' => $collector->sacco_id,
+                    'transaction_type' => $request->transaction_type,
+                    'amount' => $request->amount,
+                    'transaction_date' => $request->transaction_date,
+                    'receipt_number' => $isApproved ? 'RCT-' . date('Ymd') . '-' . str_pad($nextId, 6, '0', STR_PAD_LEFT) : null,
+                    'recorded_by' => $collector->id,
+                    'notes' => trim($request->notes . "\n" . $payment) ?: null,
+                    'status' => $isApproved ? 'approved' : 'pending',
+                    'balance_after' => $isDeposit ? $balance + $request->amount : $balance - $request->amount,
+                ]);
+            });
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
         } catch (\Exception $e) {
-            DB::rollBack();
+            report($e);
+
             return redirect()->back()
-                ->with('error', 'Erreur lors de l\'enregistrement : ' . $e->getMessage())
+                ->with('error', 'Erreur lors de l\'enregistrement. Aucune transaction n\'a été enregistrée.')
                 ->withInput();
         }
+
+        return redirect()->route('collector.savings.create')
+            ->with('success', 'Transaction d\'épargne enregistrée avec succès. Référence : ' . $transaction->transaction_number);
     }
 
     /**
@@ -784,7 +774,7 @@ class CollectorController extends Controller
         // Build base query for SavingsTransactions
         $savingsQuery = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
-            ->with('member.zone')
+            ->with('user.zone')
             ->orderByDesc('transaction_date');
 
         // Apply date filters
@@ -819,13 +809,13 @@ class CollectorController extends Controller
         $totalDeposits = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'deposit')
-            ->where('status', 'completed')
+            ->where('status', 'approved')
             ->sum('amount');
 
         $totalWithdrawals = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'withdrawal')
-            ->where('status', 'completed')
+            ->where('status', 'approved')
             ->sum('amount');
 
         return view('collector.transactions.index', compact(
@@ -991,6 +981,16 @@ class CollectorController extends Controller
                 'phone_number' => $member->phone_number,
                 'zone' => $member->zone?->name ?? 'N/A',
                 'total_savings' => $member->total_savings,
+                'email' => $member->email,
+                'collection_zone' => $member->zone?->name,
+                'savings_balance' => (float) $member->total_savings,
+                'recent_transactions' => $member->savingsTransactions()->latest('id')->limit(5)->get()
+                    ->map(fn ($transaction) => [
+                        'date' => $transaction->transaction_date->format('d/m/Y'),
+                        'type' => $transaction->transaction_type,
+                        'amount' => (float) $transaction->amount,
+                        'balance' => number_format($transaction->balance_after, 2),
+                    ]),
             ],
             'loans' => $loans
         ]);

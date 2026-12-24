@@ -87,6 +87,28 @@ class LoanRepayment extends Model
     }
 
     /**
+     * Amount planned when the loan was granted: the practical rounded amount for
+     * Pato Ndogo loans, the exact amount due for the others.
+     */
+    public function getPlannedAmountAttribute()
+    {
+        $loan = $this->loanApplication;
+
+        return $loan?->uses_fixed_installments
+            ? round($loan->adjusted_daily_amount ?? LoanApplication::roundedDailyAmount((float) $this->amount_due), 2)
+            : (float) $this->amount_due;
+    }
+
+    /**
+     * Lowest amount a treasurer may set: never below the planned amount, unless
+     * the installment is already lower.
+     */
+    public function getMinimumAdjustedAmountAttribute()
+    {
+        return min((float) $this->effective_amount_due, $this->planned_amount);
+    }
+
+    /**
      * Get remaining principal balance (excluding penalties)
      */
     public function getPrincipalBalanceAttribute()

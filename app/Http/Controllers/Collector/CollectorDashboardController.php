@@ -89,14 +89,14 @@ class CollectorDashboardController extends Controller
         $todayDeposits = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'deposit')
-            ->where('status', 'completed')
+            ->where('status', 'approved')
             ->whereDate('transaction_date', Carbon::today())
             ->sum('amount');
 
         $todayWithdrawals = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'withdrawal')
-            ->where('status', 'completed')
+            ->where('status', 'approved')
             ->whereDate('transaction_date', Carbon::today())
             ->sum('amount');
 
@@ -104,7 +104,7 @@ class CollectorDashboardController extends Controller
         $monthlyDeposits = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'deposit')
-            ->where('status', 'completed')
+            ->where('status', 'approved')
             ->whereMonth('transaction_date', Carbon::now()->month)
             ->whereYear('transaction_date', Carbon::now()->year)
             ->sum('amount');
@@ -112,7 +112,7 @@ class CollectorDashboardController extends Controller
         $monthlyWithdrawals = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
             ->where('transaction_type', 'withdrawal')
-            ->where('status', 'completed')
+            ->where('status', 'approved')
             ->whereMonth('transaction_date', Carbon::now()->month)
             ->whereYear('transaction_date', Carbon::now()->year)
             ->sum('amount');
@@ -129,8 +129,8 @@ class CollectorDashboardController extends Controller
 
         $recentSavings = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
-            ->where('status', 'completed')
-            ->with('member')
+            ->where('status', 'approved')
+            ->with('user')
             ->latest('transaction_date')
             ->limit(10)
             ->get();
@@ -149,10 +149,10 @@ class CollectorDashboardController extends Controller
             return [
                 'date' => $t->transaction_date->format('d/m/Y H:i'),
                 'type' => $t->transaction_type,
-                'member' => $t->member?->name ?? 'N/A',
+                'member' => $t->user?->name ?? 'N/A',
                 'amount' => $t->amount,
                 'currency' => $t->sacco?->primary_currency ?? 'CDF',
-                'reference' => $t->transaction_reference,
+                'reference' => $t->transaction_number,
             ];
         }))->sortByDesc('date')->take(10)->values();
 

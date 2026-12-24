@@ -1560,11 +1560,11 @@ $(document).ready(function() {
                 if (response.success) {
                     location.reload();
                 } else {
-                    toastr.error(response.message || '{{ __('error_occurred') }}');
+                    showToast('error', response.message || '{{ __('error_occurred') }}');
                 }
             },
             error: function() {
-                toastr.error('{{ __('error_occurred') }}');
+                showToast('error', '{{ __('error_occurred') }}');
             },
             complete: function() {
                 btn.html(originalHtml).prop('disabled', false);

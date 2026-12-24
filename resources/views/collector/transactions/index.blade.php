@@ -147,7 +147,7 @@
                                         <strong>{{ $transaction->user->name }}</strong><br>
                                         <small class="text-muted">{{ $transaction->user->membership_number }}</small>
                                     </td>
-                                    <td><code>{{ $transaction->loanRepayment->loanApplication->loan_reference }}</code></td>
+                                    <td><code>{{ $transaction->loanRepayment->loanApplication->application_number }}</code></td>
                                     <td>#{{ $transaction->loanRepayment->installment_number }}</td>
                                     <td class="font-weight-bold text-success">{{ number_format($transaction->amount, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</td>
                                     <td>
@@ -167,7 +167,7 @@
                     </table>
                 </div>
 
-                {{ $loanTransactions->links('loan_page') }}
+                {{ $loanTransactions->links() }}
             @endif
         </div>
     </div>
@@ -194,7 +194,7 @@
                                 <th>{{ __('type') }}</th>
                                 <th>{{ __('amount') }}</th>
                                 <th>{{ __('balance_after') }}</th>
-                                <th>{{ __('payment_method') }}</th>
+                                <th>{{ __('notes') }}</th>
                                 <th>{{ __('reference') }}</th>
                                 <th>{{ __('status') }}</th>
                             </tr>
@@ -204,8 +204,8 @@
                                 <tr>
                                     <td>{{ $transaction->transaction_date->format('d/m/Y H:i') }}</td>
                                     <td>
-                                        <strong>{{ $transaction->member->name }}</strong><br>
-                                        <small class="text-muted">{{ $transaction->member->membership_number }}</small>
+                                        <strong>{{ $transaction->user->name }}</strong><br>
+                                        <small class="text-muted">{{ $transaction->user->membership_number }}</small>
                                     </td>
                                     <td>
                                         <span class="badge badge-{{ $transaction->transaction_type === 'deposit' ? 'success' : 'warning' }}">
@@ -218,13 +218,11 @@
                                     </td>
                                     <td>{{ number_format($transaction->balance_after, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</td>
                                     <td>
-                                        <span class="badge badge-{{ $transaction->payment_method === 'cash' ? 'success' : ($transaction->payment_method === 'mpesa' ? 'info' : 'secondary') }}">
-                                            {{ ucfirst(str_replace('_', ' ', $transaction->payment_method)) }}
-                                        </span>
+                                        {{ $transaction->notes ?? '-' }}
                                     </td>
-                                    <td>{{ $transaction->transaction_reference ?? '-' }}</td>
+                                    <td>{{ $transaction->transaction_number }}</td>
                                     <td>
-                                        <span class="badge badge-{{ $transaction->status === 'completed' ? 'success' : 'warning' }}">
+                                        <span class="badge badge-{{ $transaction->status === 'approved' ? 'success' : 'warning' }}">
                                             {{ ucfirst($transaction->status) }}
                                         </span>
                                     </td>
@@ -234,7 +232,7 @@
                     </table>
                 </div>
 
-                {{ $savingsTransactions->links('savings_page') }}
+                {{ $savingsTransactions->links() }}
             @endif
         </div>
     </div>

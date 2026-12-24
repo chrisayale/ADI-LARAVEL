@@ -116,6 +116,7 @@
                             <tbody>
                                 @foreach($loan->repayments as $repayment)
                                     @php
+                                        $repayment->setRelation('loanApplication', $loan);
                                         $effectiveDue = $repayment->effective_amount_due;
                                         $balance = $effectiveDue - $repayment->amount_paid;
                                         $isOverdue = $repayment->due_date < today() && $repayment->status != 'paid';
@@ -131,6 +132,7 @@
                                                    data-amount="{{ $balance }}"
                                                    data-theoretical="{{ $effectiveDue }}"
                                                    data-adjusted="{{ $repayment->adjusted_amount ?? $repayment->amount_due }}"
+                                                   data-paid="{{ $repayment->amount_paid }}"
                                                    data-penalty="{{ $repayment->penalty_amount ?? 0 }}"
                                                    data-loan="{{ $loan->id }}">
                                         </td>
@@ -143,7 +145,7 @@
                                                    data-repayment-id="{{ $repayment->id }}"
                                                    value="{{ number_format($repayment->adjusted_amount ?? $repayment->amount_due, 2, '.', '') }}"
                                                    step="0.01"
-                                                   min="0.01"
+                                                   min="{{ number_format($repayment->minimum_adjusted_amount, 2, '.', '') }}"
                                                    style="width: 100px;">
                                         </td>
                                         <td>CDF {{ number_format($repayment->amount_paid, 2) }}</td>
@@ -355,9 +357,19 @@ $(document).ready(function() {
 
     // Handle adjusted amount input changes
     $(document).on('change', '.adjusted-amount-input', function() {
-        const repaymentId = $(this).data('repayment-id');
-        const currentEffectiveDue = parseFloat($(this).closest('tr').find('input.repayment-checkbox').data('theoretical'));
-        const adjustedAmount = parseFloat($(this).val()) || 0;
+        const repaymentId = String($(this).data('repayment-id'));
+        const checkbox = $(this).closest('tr').find('input.repayment-checkbox');
+        const currentEffectiveDue = parseFloat(checkbox.data('theoretical'));
+        const paid = parseFloat(checkbox.data('paid')) || 0;
+        const minimum = parseFloat($(this).attr('min'));
+        let adjustedAmount = parseFloat($(this).val()) || 0;
+
+        // The server refuses it too: a treasurer cannot reduce an installment
+        if (adjustedAmount !== currentEffectiveDue && (adjustedAmount < minimum || adjustedAmount <= paid)) {
+            alert(@json(__('installment_minimum_hint')).replace(':minimum', Math.max(minimum, paid).toFixed(2)));
+            adjustedAmount = currentEffectiveDue;
+            $(this).val(adjustedAmount.toFixed(2));
+        }
 
         // Update the difference display (difference between new adjusted and current effective due)
         const difference = adjustedAmount - currentEffectiveDue;
@@ -374,21 +386,22 @@ $(document).ready(function() {
             diffCell.removeClass('text-success text-danger');
         }
 
-        // Update the checkbox data-amount to use adjusted amount
-        $(this).closest('tr').find('input.repayment-checkbox').data('amount', adjustedAmount.toFixed(2));
-        $(this).closest('tr').find('input.repayment-checkbox').data('adjusted', adjustedAmount.toFixed(2));
-        // Update the theoretical/effective due to the new adjusted amount
-        $(this).closest('tr').find('input.repayment-checkbox').data('theoretical', adjustedAmount.toFixed(2));
+        // Balance left once the adjustment is applied. The current amount due stays in
+        // data-theoretical, so that the form can tell which installments changed.
+        const newBalance = parseFloat((adjustedAmount - paid).toFixed(2));
+        checkbox.data('amount', newBalance);
+        checkbox.data('adjusted', adjustedAmount);
+        $(this).closest('tr').find('td:nth-child(8)').text('CDF ' + newBalance.toFixed(2));
 
         // Recalculate totals if this repayment is selected
         if (selectedRepayments.has(repaymentId)) {
             selectedRepayments.set(repaymentId, {
                 ...selectedRepayments.get(repaymentId),
-                amount: adjustedAmount,
-                theoreticalAmount: adjustedAmount
+                amount: newBalance,
+                adjustedAmount: adjustedAmount
             });
-            updateTotals();
         }
+        updateTotals();
     });
 
     // Handle checkbox changes
@@ -410,6 +423,7 @@ $(document).ready(function() {
                 id: repaymentId,
                 amount: parseFloat(amount.toFixed(2)),
                 theoreticalAmount: effectiveDue,
+                adjustedAmount: parseFloat($(this).data('adjusted')),
                 penaltyAmount: penaltyAmount,
                 loanId: loanId
             });
@@ -464,7 +478,7 @@ $(document).ready(function() {
             totalTheoretical = parseFloat((totalTheoretical + value.theoreticalAmount).toFixed(2));
             totalAdjusted = parseFloat((totalAdjusted + value.amount).toFixed(2));
             totalPenalty = parseFloat((totalPenalty + (value.penaltyAmount || 0)).toFixed(2));
-            totalDifference = parseFloat((totalDifference + (value.amount - value.theoreticalAmount)).toFixed(2));
+            totalDifference = parseFloat((totalDifference + (value.adjustedAmount - value.theoreticalAmount)).toFixed(2));
         });
 
         $('#totalTheoreticalAmount').text(totalTheoretical.toFixed(2));

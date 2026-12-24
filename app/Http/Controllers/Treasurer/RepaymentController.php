@@ -198,11 +198,23 @@ class RepaymentController extends Controller
             // Process adjusted amounts if provided
             $adjustedAmounts = $request->input('adjusted_amounts', []);
             foreach ($repayments as $repayment) {
-                if (isset($adjustedAmounts[$repayment->id])) {
-                    $adjusted = (float)$adjustedAmounts[$repayment->id];
+                if (isset($adjustedAmounts[$repayment->id]) && $repayment->status !== 'paid') {
+                    $adjusted = round((float) $adjustedAmounts[$repayment->id], 2);
                     $theoretical = (float)$repayment->amount_due;
 
-                    if ($adjusted > 0 && $adjusted != $theoretical) {
+                    if ($adjusted == $repayment->effective_amount_due) {
+                        continue;
+                    }
+
+                    // A treasurer may raise an installment, or undo a raise, but not reduce the debt
+                    if ($adjusted < $repayment->minimum_adjusted_amount || $adjusted <= $repayment->amount_paid) {
+                        throw new \DomainException(__('installment_below_minimum', [
+                            'number' => $repayment->installment_number,
+                            'minimum' => number_format(max($repayment->minimum_adjusted_amount, $repayment->amount_paid), 2),
+                        ]));
+                    }
+
+                    if ($adjusted != $theoretical) {
                         $repayment->adjusted_amount = $adjusted;
                         $difference = $adjusted - $theoretical;
                         $repayment->difference_amount = $difference;
