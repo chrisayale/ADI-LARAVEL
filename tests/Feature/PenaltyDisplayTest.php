@@ -224,6 +224,16 @@ class PenaltyDisplayTest extends TestCase
         }
     }
 
+    public function test_loan_days_overdue_is_a_positive_whole_number(): void
+    {
+        $this->repayment->update(['due_date' => '2026-06-10']);
+
+        foreach (['2026-06-10 18:00:00' => 0, '2026-06-11 08:00:00' => 1, '2026-06-20 18:00:00' => 10] as $now => $days) {
+            $this->travelTo($now);
+            $this->assertSame($days, $this->loan->fresh()->days_overdue, $now);
+        }
+    }
+
     /** Open a page and check that it neither fails nor writes to loan_repayments. */
     private function viewWithoutWriting(User $user, string $uri)
     {

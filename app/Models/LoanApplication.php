@@ -549,13 +549,14 @@ public function createRepaymentSchedule()
 
     public function getDaysOverdueAttribute()
     {
-        $latestOverdue = $this->repayments()
+        $oldestOverdue = $this->repayments()
             ->whereIn('status', ['pending', 'partial'])
             ->where('due_date', '<', today()->toDateString())
             ->orderBy('due_date')
             ->first();
 
-        return $latestOverdue ? now()->diffInDays($latestOverdue->due_date) : 0;
+        // Whole days, counted from the due date to today so the result is positive.
+        return $oldestOverdue ? (int) round($oldestOverdue->due_date->diffInDays(today())) : 0;
     }
 
     /**
