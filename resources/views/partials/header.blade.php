@@ -9,10 +9,7 @@
                 </button>
 
                 <!-- Brand Logo -->
-                <a class="navbar-brand d-flex align-items-center me-auto me-md-0" href="{{
-                    auth()->check() && auth()->user()->hasRole('admin') ? route('admin.dashboard') :
-                    (auth()->check() && auth()->user()->hasRole('treasurer') ? route('treasurer.dashboard') : route('member.dashboard'))
-                }}">
+                <a class="navbar-brand d-flex align-items-center me-auto me-md-0" href="{{ route('dashboard') }}">
                     <div class="d-flex align-items-center">
                         <div class="brand-icon me-2">
                             <img src="{{ asset('logo.png') }}" alt="ADI-digital" class="d-block" style="width: 38px; height: 38px;">
@@ -73,7 +70,7 @@
 
                 <!-- Mobile Stats -->
                 <div class="d-flex d-md-none align-items-center ms-auto me-2">
-                    <div class="text-white text-end me-2">
+                    <div class="text-white text-end me-2 {{ auth()->user()?->hasRole('super_admin') ? 'd-none' : '' }}">
                         <small class="d-block opacity-75" style="font-size: 0.7rem;">{{ __('total_savings_short') }}</small>
                         <strong class="d-block fw-semibold" style="font-size: 0.85rem;">CDF {{ number_format(auth()->check() ? auth()->user()->total_savings ?? 0 : 0, 0) }}</strong>
                     </div>
@@ -327,7 +324,7 @@
         right: 0;
         height: 90px;
         z-index: 1030;
-        background: linear-gradient(135deg, #146c43 0%, #0d5030 100%);
+        background: #0b5a2f;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
     }
 

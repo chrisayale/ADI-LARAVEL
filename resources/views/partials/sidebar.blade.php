@@ -16,6 +16,8 @@
                     {{ __('treasurer') }}
                 @elseif(auth()->user()->hasRole('collector'))
                     {{ __('collector') }}
+                @elseif(auth()->user()->hasRole('super_admin'))
+                    {{ __('super_admin') }}
                 @else
                     {{ __('member') }}
                 @endif
@@ -71,8 +73,8 @@
                         <span style="font-size: 13px;">{{ __('dashboard') }}</span>
                     </a>
                 @elseif(auth()->check())
-                    <a class="nav-link py-2 px-3 {{ request()->routeIs('member.dashboard') ? 'active' : '' }}"
-                       href="{{ route('member.dashboard') }}">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('member.dashboard', 'dashboard') ? 'active' : '' }}"
+                       href="{{ route('dashboard') }}">
                         <i class="fas fa-chart-pie me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('dashboard') }}</span>
                     </a>
@@ -524,6 +526,34 @@
                     </a>
                 </li>
 
+            @elseif(auth()->check() && auth()->user()->hasRole('super_admin'))
+                <!-- SUPER ADMIN MENU -->
+                <li class="nav-section mt-3 mb-1 px-3">
+                    <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('sd_platform') }}</small>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.request-sacco.*', 'super-admin.request-sacco.*') ? 'active' : '' }}" href="{{ route('admin.request-sacco.index') }}">
+                        <i class="fas fa-file-alt me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('sacco_requests') }}</span>
+                        @php $pendingSaccoRequests = \App\Models\RequestSacco::where('status', 'pending')->count(); @endphp
+                        @if($pendingSaccoRequests > 0)
+                            <span class="sidebar-badge">{{ $pendingSaccoRequests }}</span>
+                        @endif
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('super-admin.sacos.*', 'admin.sacos.*') && ! request()->routeIs('super-admin.sacos.create') ? 'active' : '' }}" href="{{ route('super-admin.sacos.index') }}">
+                        <i class="fas fa-university me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('saccos') }}</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('super-admin.sacos.create') ? 'active' : '' }}" href="{{ route('super-admin.sacos.create') }}">
+                        <i class="fas fa-plus-circle me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('sd_create') }}</span>
+                    </a>
+                </li>
+
             @else
                 <!-- MEMBER MENU - Flat structure -->
                 <li class="nav-section mt-3 mb-1 px-3">
@@ -615,7 +645,7 @@
     /* Sidebar Variables */
     :root {
         --sidebar-width: 280px;
-        --sidebar-bg: linear-gradient(180deg, #146c43 0%, #0d5030 100%);
+        --sidebar-bg: #063d20;
         --sidebar-border: rgba(255, 255, 255, 0.1);
         --sidebar-text: rgba(255, 255, 255, 0.9);
         --sidebar-hover: rgba(255, 255, 255, 0.12);

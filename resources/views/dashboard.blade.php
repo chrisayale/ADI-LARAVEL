@@ -23,8 +23,6 @@
                                         <span class="badge bg-success">{{ __('treasurer') }}</span>
                                     @elseif(auth()->user()->hasRole('member'))
                                         <span class="badge bg-info">{{ __('member') }}</span>
-                                    @elseif(auth()->user()->hasRole('super_admin'))
-                                        <span class="badge bg-dark">{{ __('super_admin') }}</span>
                                     @else
                                         <span class="badge bg-secondary">{{ __('no_role_assigned') }}</span>
                                     @endif
@@ -88,25 +86,6 @@
                                     <a href="{{ route('member.loans.apply') }}" class="btn btn-outline-primary w-100 py-3">
                                         <i class="fas fa-file-invoice fa-2x d-block mb-2"></i>
                                         {{ __('apply_for_loan') }}
-                                    </a>
-                                </div>
-                            @elseif(auth()->user()->hasRole('super_admin'))
-                                <div class="col-md-4">
-                                    <a href="{{ route('super-admin.sacos.index') }}" class="btn btn-outline-dark w-100 py-3">
-                                        <i class="fas fa-university fa-2x d-block mb-2"></i>
-                                        {{ __('sacco_management') }}
-                                    </a>
-                                </div>
-                                <div class="col-md-4">
-                                    <a href="{{ route('admin.request-sacco.index') }}" class="btn btn-outline-primary w-100 py-3">
-                                        <i class="fas fa-file-alt fa-2x d-block mb-2"></i>
-                                        {{ __('sacco_requests') }}
-                                    </a>
-                                </div>
-                                <div class="col-md-4">
-                                    <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary w-100 py-3">
-                                        <i class="fas fa-tachometer-alt fa-2x d-block mb-2"></i>
-                                        {{ __('admin_dashboard_short') }}
                                     </a>
                                 </div>
                             @else

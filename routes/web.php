@@ -84,6 +84,8 @@ Route::middleware('auth')->get('/dashboard', function () {
         return redirect()->route('collector.dashboard');
     } elseif ($user->hasRole('member')) {
         return redirect()->route('member.dashboard');
+    } elseif ($user->hasRole('super_admin')) {
+        return app()->call(\App\Http\Controllers\SuperAdmin\DashboardController::class);
     }
 
     return view('dashboard');

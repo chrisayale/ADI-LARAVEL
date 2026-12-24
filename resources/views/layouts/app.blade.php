@@ -29,7 +29,7 @@
             --card-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
             --card-shadow-hover: 0 0.5rem 1rem rgba(0, 0, 0, 0.1);
             --sidebar-width: 280px;
-            --header-height: 60px;
+            --header-height: 90px;
             --border-radius: 10px;
         }
 
