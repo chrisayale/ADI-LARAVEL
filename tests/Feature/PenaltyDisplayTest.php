@@ -163,12 +163,29 @@ class PenaltyDisplayTest extends TestCase
 
     public function test_weekly_and_monthly_penalties_count_started_periods(): void
     {
-        $this->travelTo('2026-06-20 10:00:00'); // 10 days late
         $this->repayment->update(['due_date' => '2026-06-10']);
 
-        foreach (['weekly' => 1000, 'monthly' => 500] as $frequency => $penalty) {
+        $expected = [
+            'weekly' => [
+                '2026-06-10 18:00:00' => 0,    // due today: not late yet
+                '2026-06-11 10:00:00' => 500,
+                '2026-06-17 18:00:00' => 500,  // day 7: still the first week
+                '2026-06-18 10:00:00' => 1000,
+            ],
+            'monthly' => [
+                '2026-06-10 18:00:00' => 0,
+                '2026-06-11 10:00:00' => 500,
+                '2026-07-10 18:00:00' => 500,  // day 30: still the first month
+                '2026-07-11 10:00:00' => 1000,
+            ],
+        ];
+
+        foreach ($expected as $frequency => $dates) {
             $this->loan->update(['repayment_frequency' => $frequency]);
-            $this->assertEquals($penalty, LoanPenaltyService::calculatePenalty($this->repayment->fresh()), $frequency);
+            foreach ($dates as $now => $penalty) {
+                $this->travelTo($now);
+                $this->assertEquals($penalty, LoanPenaltyService::calculatePenalty($this->repayment->fresh()), "{$frequency} {$now}");
+            }
         }
     }
 
