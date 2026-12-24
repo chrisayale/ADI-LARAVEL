@@ -572,6 +572,8 @@
             <!-- Amortization Schedule -->
             @include('partials.amortization-schedule', ['loan' => $loan])
 
+            @include('partials.loan-surplus', ['loan' => $loan])
+
             <!-- Processing Information -->
             <div class="card shadow mb-4">
                 <div class="card-header py-3">
@@ -789,7 +791,7 @@
                         <div class="col-12 col-md-6">
                             <div class="form-group mb-3">
                                 <label for="interest_rate" class="form-label">{{ __('interest_rate_percent') }}</label>
-                                <input type="number" step="0.1" class="form-control" id="interest_rate"
+                                <input type="number" step="any" class="form-control" id="interest_rate"
                                        name="interest_rate" value="12" required min="0" max="100" style="min-height: 44px;">
                             </div>
                         </div>
@@ -856,8 +858,8 @@
                             <div class="form-group mb-3">
                                 <label for="adjusted_daily_amount2" class="form-label">Montant ajusté / Arrondi (CDF) <span class="text-info">*</span></label>
                                 <input type="number" step="0.01" class="form-control" id="adjusted_daily_amount2"
-                                       name="adjusted_daily_amount" placeholder="Entrez le montant journalier arrondi" min="1" style="min-height: 44px;">
-                                <small class="text-muted">Modifiez le montant journalier théorique pour un arrondi pratique. L'écart sera suivi comme surplus/manquant.</small>
+                                       name="adjusted_daily_amount" placeholder="Entrez le montant arrondi de l'échéance" min="1" style="min-height: 44px;">
+                                <small class="text-muted">Arrondi à la centaine supérieure. Il ne peut pas être inférieur au montant théorique. L'écart est réglé à la fin du crédit.</small>
                             </div>
                         </div>
                         <div class="col-12 col-md-6">
@@ -1038,9 +1040,13 @@
                 // When frequency is daily AND amortization is flat_rate: Taux (%) = (Durée en jours / 30) * 10%
                 let calculatedRate = rate;
                 let isAutoCalculatedRate = false;
+                // Pato Ndogo sets its own rate, above 100% for long loans
+                interestInput.readOnly = amortizationMethod === 'pato_ndogo';
+                interestInput.max = interestInput.readOnly ? '' : 100;
 
-                if (frequency === 'daily' && (amortizationMethod === 'flat_rate' || amortizationMethod === 'pato_ndogo')) {
-                    calculatedRate = (duration / 30) * 10;
+                if (amortizationMethod === 'pato_ndogo' || (frequency === 'daily' && amortizationMethod === 'flat_rate')) {
+                    // 10% per month of 30 days
+                    calculatedRate = (duration * { daily: 1, weekly: 7, monthly: 30 }[frequency] / 30) * 10;
                     // Update the UI field
                     interestInput.value = calculatedRate.toFixed(2);
                     isAutoCalculatedRate = true;
@@ -1076,7 +1082,7 @@
                 switch (amortizationMethod) {
                     case 'flat_rate':
                     case 'pato_ndogo':
-                        if (frequency === 'daily') {
+                        if (frequency === 'daily' || amortizationMethod === 'pato_ndogo') {
                             // DAILY FLAT RATE: Special calculation per requirements
                             // Intérêt Total = Capital × Taux (%)
                             // Montant Total = Capital + Intérêt Total
@@ -1126,12 +1132,12 @@
                 // Store calculated periodic payment for adjusted amount feature
                 calculatedPeriodicPayment2 = periodicPayment;
 
-                // Show/hide adjusted amount row for Pato Ndogo daily
+                // Show/hide adjusted amount row for Pato Ndogo
                 const adjustedRow = document.getElementById('adjustedAmountRow2');
-                if (amortizationMethod === 'pato_ndogo' && frequency === 'daily') {
+                if (amortizationMethod === 'pato_ndogo') {
                     adjustedRow.style.display = 'flex';
-                    // Pre-fill with calculated amount
-                    document.getElementById('adjusted_daily_amount2').value = periodicPayment.toFixed(2);
+                    // Pre-fill with the amount rounded up to the next 100
+                    document.getElementById('adjusted_daily_amount2').value = Math.ceil(Number(periodicPayment.toFixed(2)) / 100) * 100;
                     // Trigger surplus calculation
                     calculateSurplus2();
                 } else {

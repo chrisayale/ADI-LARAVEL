@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreLoanApplicationRequest;
 use App\Models\LoanApplication;
+use App\Services\LoanSurplusService;
 use App\Models\User;
 use App\Models\LoanRepayment;
 use App\Models\DefaulterTracking;
@@ -698,11 +699,14 @@ class LoanController extends Controller
                 ->with('error', 'Loan must be verified before approval.');
         }
 
+        // Pato Ndogo: 10% per month of 30 days, whatever rate was typed
+        $isPatoNdogo = $request->amortization_method === 'pato_ndogo';
+
         $validator = Validator::make($request->all(), [
             'amount_approved' => 'required|numeric|min:1|max:' . $loan->amount_applied,
-            'interest_rate' => 'required|numeric|min:0|max:100',
+            'interest_rate' => $isPatoNdogo ? 'nullable|numeric' : 'required|numeric|min:0|max:100',
             'duration_months' => 'nullable|integer|min:1|max:60',
-            'duration_value' => 'required|integer|min:1|max:365',
+            'duration_value' => 'required|integer|min:1|max:' . ($request->repayment_frequency === 'monthly' ? 60 : 365),
             'repayment_frequency' => 'required|in:daily,weekly,monthly',
             'amortization_method' => 'required|in:french,flat_rate,constant_capital,pato_ndogo',
             'approval_notes' => 'nullable|string|max:500',
@@ -715,7 +719,9 @@ class LoanController extends Controller
         ]);
 
         if ($validator->fails()) {
+            // The page only displays the 'error' message
             return redirect()->back()
+                ->with('error', $validator->errors()->first())
                 ->withErrors($validator)
                 ->withInput();
         }
@@ -723,17 +729,19 @@ class LoanController extends Controller
         // Use the model's calculateRepayment method
         $calculation = $loan->calculateRepayment(
             $request->amount_approved,
-            $request->interest_rate / 100,
+            ($request->interest_rate ?? 0) / 100,
             $request->repayment_frequency,
             $request->duration_value,
             $request->amortization_method
         );
 
-        // Handle adjusted daily amount for pato_ndogo daily
-        $isDailyPatoNdogo = ($request->repayment_frequency === 'daily' && $request->amortization_method === 'pato_ndogo');
+        // Handle the adjusted installment for pato_ndogo
+        $interestRate = $isPatoNdogo
+            ? round(LoanApplication::patoNdogoRate($request->repayment_frequency, (int) $request->duration_value) * 100, 2)
+            : $request->interest_rate;
         $adjustedDailyAmount = $request->adjusted_daily_amount ?? null;
         // Use EXACT theoretical value from calculation, not rounded form value
-        $theoreticalDailyAmount = $isDailyPatoNdogo ? $calculation['periodic_payment'] : null;
+        $theoreticalDailyAmount = $isPatoNdogo ? $calculation['periodic_payment'] : null;
         $totalSurplusAmount = 0;
         $surplusType = 'none';
 
@@ -741,13 +749,14 @@ class LoanController extends Controller
         $totalRepayable = $calculation['total_repayable'];
         $totalInterest = $calculation['total_interest'];
 
-        if ($isDailyPatoNdogo) {
+        if ($isPatoNdogo) {
             $suggestedAmount = LoanApplication::roundedDailyAmount($theoreticalDailyAmount);
             $adjustedDailyAmount = round((float) ($adjustedDailyAmount ?? $suggestedAmount), 2);
 
             // The adjusted amount of the application was chosen for its own amount and duration.
             $termsChanged = (float) $request->amount_approved !== (float) $loan->amount_applied
-                || (int) $request->duration_value !== (int) $loan->duration_value;
+                || (int) $request->duration_value !== (int) $loan->duration_value
+                || $request->repayment_frequency !== ($loan->repayment_frequency ?? 'daily');
             $isOutdated = $termsChanged
                 && $loan->adjusted_daily_amount !== null
                 && $adjustedDailyAmount === (float) $loan->adjusted_daily_amount
@@ -781,11 +790,11 @@ class LoanController extends Controller
             }
         }
 
-        DB::transaction(function () use ($loan, $request, $calculation, $periodicPayment, $totalRepayable, $totalInterest, $isDailyPatoNdogo, $adjustedDailyAmount, $theoreticalDailyAmount, $totalSurplusAmount, $surplusType) {
+        DB::transaction(function () use ($loan, $request, $calculation, $periodicPayment, $totalRepayable, $totalInterest, $interestRate, $isPatoNdogo, $adjustedDailyAmount, $theoreticalDailyAmount, $totalSurplusAmount, $surplusType) {
             $loan->update([
                 'status' => 'approved',
                 'amount_approved' => $request->amount_approved,
-                'interest_rate' => $request->interest_rate,
+                'interest_rate' => $interestRate,
                 'duration_months' => $request->repayment_frequency === 'monthly' ? $request->duration_value : null,
                 'duration_value' => $request->duration_value,
                 'repayment_frequency' => $request->repayment_frequency,
@@ -799,10 +808,10 @@ class LoanController extends Controller
                 'maturity_date' => $calculation['maturity_date'],
                 'apply_late_penalty' => $request->boolean('apply_late_penalty', true),
                 'late_penalty_amount' => $request->late_penalty_amount ?? 2000,
-                'adjusted_daily_amount' => $isDailyPatoNdogo ? ($adjustedDailyAmount ?? null) : null,
-                'theoretical_daily_amount' => $isDailyPatoNdogo ? ($theoreticalDailyAmount ?? null) : null,
-                'total_surplus_amount' => $isDailyPatoNdogo ? $totalSurplusAmount : 0,
-                'surplus_type' => $isDailyPatoNdogo ? $surplusType : 'none'
+                'adjusted_daily_amount' => $isPatoNdogo ? ($adjustedDailyAmount ?? null) : null,
+                'theoretical_daily_amount' => $isPatoNdogo ? ($theoreticalDailyAmount ?? null) : null,
+                'total_surplus_amount' => $isPatoNdogo ? $totalSurplusAmount : 0,
+                'surplus_type' => $isPatoNdogo ? $surplusType : 'none'
             ]);
 
             // Create repayment schedule
@@ -811,6 +820,29 @@ class LoanController extends Controller
 
         return redirect()->route('admin.loans.show', $loan)
             ->with('success', 'Loan approved successfully.');
+    }
+
+    /**
+     * Refund the rounding surplus of a repaid loan, move it to savings, or pay penalties with it.
+     */
+    public function settleSurplus(Request $request, LoanApplication $loan)
+    {
+        $validator = Validator::make($request->all(), [
+            'destination' => 'required|in:refund,savings',
+            'pay_penalties' => 'nullable|boolean',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->errors()->first());
+        }
+
+        try {
+            LoanSurplusService::settle($loan, $request->destination, $request->boolean('pay_penalties'), auth()->user());
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('admin.loans.show', $loan)->with('success', __('surplus_settled'));
     }
 
     /**

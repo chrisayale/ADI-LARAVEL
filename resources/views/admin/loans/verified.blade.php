@@ -349,7 +349,7 @@
                                    id="interest_rate{{ $loan->id }}"
                                    class="form-control"
                                    required
-                                   step="0.1"
+                                   step="any"
                                    min="0"
                                    max="100"
                                    value="{{ $loan->interest_rate ?? 12 }}" style="min-height: 44px;">
@@ -614,7 +614,7 @@
     });
 
     // An adjusted amount only suits the amount and duration it was chosen for
-    $('#amount_approved' + loanId + ', #duration_value' + loanId).on('input', function() {
+    $('#amount_approved' + loanId + ', #duration_value' + loanId + ', #repayment_frequency' + loanId).on('input', function() {
         $('#adjusted_daily_amount' + loanId).val('');
         calculateLoan(loanId);
     });
@@ -641,6 +641,14 @@
         let duration = parseInt($('#duration_value' + loanId).val()) || 1;
         let frequency = $('#repayment_frequency' + loanId).val() || 'monthly';
         let method = $('#amortization_method' + loanId).val() || 'pato_ndogo';
+
+        // Pato Ndogo sets its own rate (10% per month of 30 days), above 100% for long loans
+        const isPatoNdogo = method === 'pato_ndogo';
+        $('#interest_rate' + loanId).prop('readonly', isPatoNdogo).prop('max', isPatoNdogo ? '' : 100);
+        if (isPatoNdogo) {
+            rate = duration * { daily: 1, weekly: 7, monthly: 30 }[frequency] / 30 * 10;
+            $('#interest_rate' + loanId).val(rate.toFixed(2));
+        }
 
         // Validate amount doesn't exceed max
         if (principal > maxAmount) {
@@ -694,8 +702,9 @@
 
         // Pato Ndogo daily exact theoretical calculation (matches PHP model)
         function calculatePatoNdogoTheoretical(principal, duration) {
-            // Theoretical rate = (duration / 30) * 10%
-            const theoreticalRate = (duration / 30) * 0.10;
+            // Theoretical rate = (duration in days / 30) * 10%
+            const daysPerPeriod = { daily: 1, weekly: 7, monthly: 30 }[frequency];
+            const theoreticalRate = (duration * daysPerPeriod / 30) * 0.10;
             const theoreticalTotalInterest = principal * theoreticalRate;
             const theoreticalTotalRepayable = principal + theoreticalTotalInterest;
             const theoreticalPeriodicPayment = theoreticalTotalRepayable / duration;
@@ -707,7 +716,7 @@
             };
         }
 
-        if (frequency === 'daily' && (method === 'flat_rate' || method === 'pato_ndogo')) {
+        if (method === 'pato_ndogo' || (frequency === 'daily' && method === 'flat_rate')) {
             // For daily flat rate / pato_ndogo: rate is per 30 days
             if (method === 'pato_ndogo') {
                 const adjustedAmount = currentAdjustedAmount(calculatePatoNdogoTheoretical(principal, duration).periodicPayment);
@@ -767,15 +776,6 @@
                 periodicPayment = (firstPayment + lastPayment) / 2;
                 totalRepayable = (firstPayment + lastPayment) * totalPeriods / 2;
                 totalInterest = totalRepayable - principal;
-            } else {
-                // Default: pato_ndogo for non-daily
-                if (ratePerPeriod > 0) {
-                    periodicPayment = principal * (ratePerPeriod * Math.pow(1 + ratePerPeriod, totalPeriods)) / (Math.pow(1 + ratePerPeriod, totalPeriods) - 1);
-                } else {
-                    periodicPayment = principal / totalPeriods;
-                }
-                totalRepayable = periodicPayment * totalPeriods;
-                totalInterest = totalRepayable - principal;
             }
         }
 
@@ -784,10 +784,12 @@
         $('#periodicPaymentDisplay' + loanId).text(formatCDF(periodicPayment));
         $('#interest' + loanId).text(formatCDF(totalInterest));
         $('#total' + loanId).text(formatCDF(totalRepayable));
-        $('#rateDisplay' + loanId).text(rate + ' % ' + ratePeriodLabels[frequency].toLowerCase());
+        $('#rateDisplay' + loanId).text(method === 'pato_ndogo'
+            ? '10 % ' + translations.per30days.toLowerCase()
+            : rate + ' % ' + ratePeriodLabels[frequency].toLowerCase());
 
         // Show/hide adjusted amount row for pato_ndogo daily
-        if (frequency === 'daily' && method === 'pato_ndogo') {
+        if (method === 'pato_ndogo') {
             $('#adjustedAmountRow' + loanId).show();
 
             // Update adjusted amount summary

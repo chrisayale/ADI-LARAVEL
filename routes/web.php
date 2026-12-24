@@ -180,6 +180,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::post('/{loan}/reject', [AdminLoanController::class, 'reject'])->name('reject');
         Route::post('/{loan}/disburse', [AdminLoanController::class, 'disburse'])->name('disburse');
         Route::post('/{loan}/mark-completed', [AdminLoanController::class, 'markCompleted'])->name('mark-completed');
+        Route::post('/{loan}/settle-surplus', [AdminLoanController::class, 'settleSurplus'])->name('settle-surplus');
 
 
         // Document download route - ADD THIS

@@ -1,7 +1,7 @@
 @if($loan->repayments && $loan->repayments->count() > 0)
     @php
         $periodCount = $loan->repayments->count();
-        $isPatoNdogoDaily = ($loan->amortization_method === 'pato_ndogo' && $loan->repayment_frequency === 'daily');
+        $isPatoNdogoDaily = $loan->uses_fixed_installments; // every frequency since the 10% per month rule
 
         // Adjusted amount (rounded for Pato Ndogo daily)
         $adjustedAmount = $loan->adjusted_daily_amount ?? ($isPatoNdogoDaily
@@ -17,7 +17,7 @@
 
         // Theoretical components for Pato Ndogo daily: EXACT simple division
         if ($isPatoNdogoDaily) {
-            $theoreticalRate = (($periodCount / 30) * 10) / 100;
+            $theoreticalRate = \App\Models\LoanApplication::patoNdogoRate($loan->repayment_frequency, $periodCount);
             $theoreticalTotalInterest = $loan->amount_approved * $theoreticalRate;
             $constantInterest = $theoreticalTotalInterest / $periodCount;
             $theoreticalAmount = $constantPrincipal + $constantInterest;

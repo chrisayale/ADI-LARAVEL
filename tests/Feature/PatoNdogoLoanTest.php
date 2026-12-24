@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LoanApplication;
+use App\Models\SavingsTransaction;
 use App\Models\Sacco;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -202,6 +203,144 @@ class PatoNdogoLoanTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/loans/verified')->assertOk()->assertSee('roundedDailyAmount');
     }
 
+    /** Frequency, duration, theoretical total, installment, total to pay and rate for 100 000 CDF. */
+    public static function tenPercentPerMonth(): array
+    {
+        return [
+            '30 days' => ['daily', 30, 110000, 3700, 111000, 10],
+            '1 month' => ['monthly', 1, 110000, 110000, 110000, 10],
+            '3 months' => ['monthly', 3, 130000, 43400, 130200, 30],
+            '12 months' => ['monthly', 12, 220000, 18400, 220800, 120],
+            '12 weeks' => ['weekly', 12, 128000, 10700, 128400, 28],
+        ];
+    }
+
+    #[DataProvider('tenPercentPerMonth')]
+    public function test_interest_is_ten_percent_per_month(
+        string $frequency, int $periods, float $theoretical, float $installment, float $total, float $rate
+    ): void {
+        // The typed rate is ignored: the rule is always 10% per month.
+        $loan = $this->approve($this->makeLoan(), [
+            'repayment_frequency' => $frequency, 'duration_value' => $periods, 'interest_rate' => 25,
+        ]);
+        $rows = $loan->repayments;
+
+        $this->assertCount($periods, $rows);
+        $this->assertEquals($rate, $loan->interest_rate);
+        $this->assertEquals($total, $loan->total_repayable);
+        $this->assertEquals($total, $rows->sum('effective_amount_due'));
+        $this->assertEquals([$installment], $rows->pluck('adjusted_amount')->map(fn ($v) => (float) $v)->unique()->values()->all());
+        $this->assertEqualsWithDelta(100000, $rows->sum('principal_due'), 0.01);
+        $this->assertEqualsWithDelta($theoretical - 100000, $rows->sum('interest_due'), 0.01);
+        $this->assertEquals($total - $theoretical, $loan->total_surplus_amount);
+    }
+
+    public function test_surplus_is_refunded_once(): void
+    {
+        $loan = $this->repaidLoan();
+        $this->showLoan($loan)->assertSee('1 000,00 CDF')->assertSee('settle-surplus');
+
+        $this->settle($loan, ['destination' => 'refund'])->assertSessionMissing('error');
+        $this->settle($loan, ['destination' => 'savings'])->assertSessionHas('error');
+
+        $loan->refresh();
+        $this->assertEquals(1000, $loan->surplus_refunded);
+        $this->assertEquals(0, $loan->surplus_to_savings);
+        $this->assertSame($this->admin->id, $loan->surplus_settled_by);
+        $this->assertSame(0, SavingsTransaction::count());
+        $this->showLoan($loan)->assertDontSee('settle-surplus');
+    }
+
+    public function test_surplus_is_moved_to_savings(): void
+    {
+        $loan = $this->repaidLoan();
+        $this->settle($loan, ['destination' => 'savings'])->assertSessionMissing('error');
+
+        $deposit = SavingsTransaction::sole();
+        $this->assertEquals(1000, $deposit->amount);
+        $this->assertEquals(1000, $deposit->balance_after);
+        $this->assertSame($this->member->id, $deposit->user_id);
+        $this->assertEquals(1000, $this->member->fresh()->total_savings);
+        $this->assertEquals(1000, $loan->fresh()->surplus_to_savings);
+    }
+
+    public static function penalties(): array
+    {
+        return [
+            'smaller than the surplus' => [400, 400, 600],
+            'larger than the surplus' => [2500, 1000, 0],
+        ];
+    }
+
+    #[DataProvider('penalties')]
+    public function test_surplus_pays_penalties_first(float $penalty, float $toPenalties, float $toSavings): void
+    {
+        $loan = $this->repaidLoan();
+        $row = $loan->repayments()->first();
+        $row->update(['penalty_amount' => $penalty]);
+
+        $this->settle($loan, ['destination' => 'savings', 'pay_penalties' => 1])->assertSessionMissing('error');
+
+        $loan->refresh();
+        $this->assertEquals($toPenalties, $loan->surplus_to_penalties);
+        $this->assertEquals($toSavings, $loan->surplus_to_savings);
+        $this->assertEquals($toPenalties, $row->fresh()->total_paid - $row->fresh()->amount_paid);
+        $this->assertEquals($toSavings, $this->member->fresh()->total_savings);
+    }
+
+    public function test_surplus_cannot_be_settled_before_the_end(): void
+    {
+        $loan = $this->repaidLoan(29);
+        $this->assertSame('disbursed', $loan->status);
+        $this->showLoan($loan)->assertDontSee('settle-surplus');
+        $this->settle($loan, ['destination' => 'refund'])->assertSessionHas('error');
+
+        // Closing the loan by hand does not make the missing installment paid.
+        $loan->update(['status' => 'completed']);
+        $this->settle($loan, ['destination' => 'refund'])->assertSessionHas('error');
+        $this->assertNull($loan->fresh()->surplus_settled_at);
+    }
+
+    public function test_only_an_admin_of_the_sacco_can_settle_the_surplus(): void
+    {
+        $loan = $this->repaidLoan();
+        $this->actingAs($this->member)->post("/admin/loans/{$loan->id}/settle-surplus", ['destination' => 'refund']);
+        $this->assertNull($loan->fresh()->surplus_settled_at);
+
+        $other = Sacco::forceCreate(['name' => 'SACCO B', 'code' => 'TB0001', 'status' => 'active']);
+        $this->admin->update(['sacco_id' => $other->id]);
+        $this->settle($loan, ['destination' => 'refund']);
+        $this->assertNull(LoanApplication::allSaccos()->find($loan->id)->surplus_settled_at);
+    }
+
+    /** Loan of 100 000 CDF over 30 days, paid through the admin payment form. */
+    private function repaidLoan(int $installments = 30): LoanApplication
+    {
+        $loan = $this->approve($this->makeLoan());
+        $this->disburse($loan);
+        $this->actingAs($this->admin)->post('/admin/payments/process', [
+            'user_id' => $this->member->id,
+            'repayment_ids' => $loan->repayments()->orderBy('installment_number')->limit($installments)->pluck('id')->all(),
+            'amount' => 3700 * $installments,
+            'payment_method' => 'cash',
+        ])->assertSessionMissing('error');
+
+        return $loan->fresh();
+    }
+
+    private function settle(LoanApplication $loan, array $data)
+    {
+        // Each request starts without the message of the previous one.
+        $this->flushSession();
+
+        return $this->actingAs($this->admin->fresh())->post("/admin/loans/{$loan->id}/settle-surplus", $data);
+    }
+
+    private function showLoan(LoanApplication $loan)
+    {
+        return $this->actingAs($this->admin)->get("/admin/loans/{$loan->id}")->assertOk();
+    }
+
     private function makeUser(string $role): User
     {
         $user = User::forceCreate([
@@ -223,6 +362,7 @@ class PatoNdogoLoanTest extends TestCase
             'user_id' => $this->member->id,
             'sacco_id' => $this->sacco->id,
             'amount_applied' => 100000,
+            'repayment_frequency' => 'daily',
             'status' => 'verified',
         ]);
     }
