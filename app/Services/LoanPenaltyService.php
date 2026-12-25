@@ -8,8 +8,14 @@ use Carbon\Carbon;
 
 class LoanPenaltyService
 {
+    /** Installments of a loan, read once per loan object. */
+    private static ?\WeakMap $installments = null;
+
     /**
-     * Calculate the late penalty for an overdue repayment.
+     * Late penalty of one installment.
+     *
+     * A loan pays one penalty per day late (per started week or month for weekly and
+     * monthly loans), however many installments are late. See penaltiesFor().
      *
      * @param LoanRepayment $repayment
      * @param Carbon|null $paymentDate
@@ -17,56 +23,80 @@ class LoanPenaltyService
      */
     public static function calculatePenalty(LoanRepayment $repayment, $paymentDate = null): float
     {
-        $loan = $repayment->loanApplication;
-
-        // Check if loan has late penalty enabled
-        if (!$loan->apply_late_penalty) {
-            return 0;
-        }
-
-        // Check if repayment is overdue
         if (!$repayment->is_overdue) {
             return 0;
         }
 
-        $paymentDate = $paymentDate ?? now();
+        return self::penaltiesFor($repayment->loanApplication, $paymentDate)[$repayment->id] ?? 0;
+    }
 
-        // Whole calendar days overdue: the time of day must not change the amount,
-        // and nothing is owed yet on the due date itself.
-        $daysOverdue = (int) round(
-            $repayment->due_date->copy()->startOfDay()->diffInDays($paymentDate->copy()->startOfDay())
-        );
-
-        // Get penalty amount from loan (fixed amount per period)
-        $penaltyAmount = $loan->late_penalty_amount ?? 0;
-
-        if ($penaltyAmount <= 0) {
-            return 0;
+    /**
+     * Penalty of every unpaid late installment of a loan, by installment id.
+     *
+     * Each late day counts once and is carried by the oldest unpaid installment. When it
+     * is paid, the next late one carries on from that day: no day is counted twice, and
+     * none is lost.
+     *
+     * @return array<int, float>
+     */
+    private static function penaltiesFor(LoanApplication $loan, $asOfDate = null): array
+    {
+        $amount = (float) ($loan->late_penalty_amount ?? 0);
+        if (!$loan->apply_late_penalty || $amount <= 0) {
+            return [];
         }
 
-        // Calculate penalty based on days overdue
-        // Default: penalty is applied per period (month/week/day) overdue
-        $penalty = 0;
+        $today = ($asOfDate ?? now())->copy()->startOfDay();
+        $penalties = [];
+        $lateSince = null;    // first due date of the current stretch of late days
+        $countedUntil = null; // last late day already carried by an older installment
 
-        switch ($loan->repayment_frequency) {
-            case 'daily':
-                // Penalty per day overdue
-                $penalty = $penaltyAmount * $daysOverdue;
-                break;
-            case 'weekly':
-                // Penalty per week overdue (rounded up)
-                $weeksOverdue = ceil($daysOverdue / 7);
-                $penalty = $penaltyAmount * $weeksOverdue;
-                break;
-            case 'monthly':
-            default:
-                // Penalty per month overdue (rounded up)
-                $monthsOverdue = ceil($daysOverdue / 30);
-                $penalty = $penaltyAmount * $monthsOverdue;
-                break;
+        foreach (self::installments($loan) as $installment) {
+            $due = $installment->due_date->copy()->startOfDay();
+            $isPaid = $installment->status === 'paid';
+            // Without a payment date, a paid installment is taken as paid on time
+            $end = $isPaid ? ($installment->paid_date?->copy()->startOfDay() ?? $due) : $today;
+
+            if ($end <= $due) {
+                continue; // never late
+            }
+
+            if ($countedUntil === null || $due >= $countedUntil) {
+                $lateSince = $countedUntil = $due; // the loan was up to date in between
+            }
+
+            if (!$isPaid) {
+                $periods = self::periods($loan, $lateSince, $end) - self::periods($loan, $lateSince, $countedUntil);
+                $penalties[$installment->id] = round($amount * max(0, $periods), 2);
+            }
+
+            $countedUntil = $countedUntil->max($end);
         }
 
-        return round($penalty, 2);
+        return $penalties;
+    }
+
+    /** Whole calendar days, or started weeks or months: nothing is owed on the due date itself. */
+    private static function periods(LoanApplication $loan, Carbon $from, Carbon $to): int
+    {
+        $days = (int) round($from->diffInDays($to));
+
+        return match ($loan->repayment_frequency) {
+            'daily' => $days,
+            'weekly' => (int) ceil($days / 7),
+            default => (int) ceil($days / 30),
+        };
+    }
+
+    /**
+     * All the installments, oldest first. Pages often load only some of them on the loan,
+     * and the paid ones are needed to know which days were already counted.
+     */
+    private static function installments(LoanApplication $loan)
+    {
+        self::$installments ??= new \WeakMap();
+
+        return self::$installments[$loan] ??= $loan->repayments()->reorder('due_date')->orderBy('installment_number')->get();
     }
 
     /**

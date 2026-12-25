@@ -277,7 +277,7 @@
                                                 <div class="form-group">
                                                     <label for="late_penalty_amount">Montant de la pénalité (CDF)</label>
                                                     <input type="number" step="1" class="form-control" id="late_penalty_amount" name="late_penalty_amount" value="{{ old('late_penalty_amount', 2000) }}" min="0">
-                                                    <small class="text-muted">Montant fixe appliqué par paiement en retard. Par défaut : 2 000 CDF (modifiable manuellement)</small>
+                                                    <small class="text-muted">{{ __('late_penalty_hint') }}</small>
                                                 </div>
                                             </div>
                                         </div>

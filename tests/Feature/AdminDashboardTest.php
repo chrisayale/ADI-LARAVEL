@@ -67,7 +67,7 @@ class AdminDashboardTest extends TestCase
         $this->saving($member, 30000, 'withdrawal', '2026-03-10');
         $this->saving($member, 20000, 'deposit', '2025-12-10');
         $this->saving($member, 5000, 'deposit', '2026-06-10', 'pending');
-        // Late since June 5: 10,000 + 6,000 already due, penalties of 2 weeks + 1 week; 10,000 due later
+        // Late since June 5: 10,000 + 6,000 already due, one penalty of 2 weeks for the whole loan; 10,000 due later
         $late = $this->loan($member, 'disbursed', [['2026-06-05', 'overdue', 0], ['2026-06-12', 'partial', 4000], ['2026-06-20', 'pending', 0]]);
         $this->loan($member, 'disbursed', [['2026-06-01', 'paid', 10000], ['2026-06-15', 'pending', 0]]);
         foreach (['pending', 'pending', 'verified', 'approved', 'rejected'] as $status) {
@@ -86,7 +86,7 @@ class AdminDashboardTest extends TestCase
             ->assertViewHas('memberCount', 1)
             ->assertViewHas('lateCount', 1)
             ->assertViewHas('todo', ['pending' => 2, 'verified' => 1, 'approved' => 1, 'savings' => 1])
-            ->assertSee('17 500 CDF')->assertDontSee('999');
+            ->assertSee('17 000 CDF')->assertDontSee('999');
 
         $this->assertDoesNotMatchRegularExpression('/\bad_[a-z]/', $page->getContent());
         $this->assertSame([$late->id], $page->viewData('lateLoans')->pluck('id')->all());

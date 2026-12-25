@@ -282,8 +282,10 @@ class RepaymentController extends Controller
                     $repayment->amount_paid += $paymentToApply;
                     $repayment->total_paid += $paymentToApply;
 
-                    // Apply manual penalty to the first repayment if provided (legacy support)
-                    if ($index === 0 && $penaltyAmount > 0 && $repayment->penalty_amount == 0) {
+                    // Apply manual penalty to the first repayment if provided (legacy support),
+                    // but not on top of the penalty that the loan already pays for being late
+                    $isAutomatic = $loan->apply_late_penalty && $repayment->is_overdue;
+                    if ($index === 0 && $penaltyAmount > 0 && $repayment->penalty_amount == 0 && !$isAutomatic) {
                         $repayment->penalty_amount += $penaltyAmount;
                     }
 
