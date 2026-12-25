@@ -2,176 +2,130 @@
 
 @section('title', __('receipt') . ' - ' . $transaction->receipt_number)
 
+@include('partials.dashboard-styles')
+
+@php
+    $currency = $transaction->sacco?->primary_currency ?? 'CDF';
+    $money = fn ($amount) => number_format((float) $amount, 2) . ' ' . $currency;
+    // Saved with the payment; receipts older than this have none
+    $details = $transaction->details;
+    $loan = $transaction->loanRepayment?->loanApplication;
+    // The penalty has its own line below
+    $notes = $details ? trim(str_replace(__('penalty_part_of_payment', ['amount' => number_format($details['penalty'], 2)]), '', (string) $transaction->notes)) : $transaction->notes;
+@endphp
+
+@push('styles')
+<style>
+    .rcp { max-width: 560px; margin: 0 auto 24px; padding: clamp(20px, 4vw, 36px); background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+    .rcp header { padding-bottom: 18px; border-bottom: 2px solid var(--green); text-align: center; }
+    .rcp header h2 { font-size: 1.5rem; }
+    .rcp header p { margin: 4px 0 0; color: var(--muted); }
+    .rcp-paid { padding: 22px 0 18px; text-align: center; }
+    .rcp-paid span { display: block; color: var(--muted); }
+    .rcp-paid strong { font: 700 clamp(1.7rem, 6vw, 2.2rem) Montserrat, sans-serif; color: var(--green); }
+    .rcp h3 { margin: 24px 0 6px; font-size: 1.05rem; font-weight: 700; }
+    .rcp dl { margin: 0; }
+    .rcp dl div { display: flex; justify-content: space-between; gap: 20px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .rcp dt { font-weight: 400; color: var(--muted); }
+    .rcp dt small { display: block; }
+    .rcp dd { margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+    .rcp .num { flex-shrink: 0; white-space: nowrap; padding: 0; font-variant-numeric: tabular-nums; }
+    .rcp dl .sum { border-top: 2px solid #17231c; }
+    .rcp dl .sum dt, .rcp dl .sum dd { color: #17231c; font-weight: 700; }
+    .rcp-notes { margin: 20px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .rcp-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 64px; text-align: center; }
+    .rcp-sign div { padding-top: 8px; border-top: 1px solid #17231c; }
+    .rcp-sign span { display: block; color: var(--muted); font-size: .92rem; }
+    .rcp footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: .95rem; }
+    .rcp-bar { max-width: 560px; margin: 0 auto 20px; display: flex; flex-wrap: wrap; gap: 12px; }
+    .rcp-bar .sd-btn { flex: 1 0 auto; border: 1px solid var(--green); }
+    @media print {
+        @page { margin: 10mm; }
+        body, .main-wrapper, .main-content { margin: 0 !important; padding: 0 !important; background: #fff !important; min-height: 0 !important; }
+        .sidebar, .overlay, .header, .main-wrapper > footer, .toast-container, .toast, .alert, .rcp-bar { display: none !important; }
+        .sd { padding: 0; }
+        .rcp { max-width: 120mm; margin: 0 auto; padding: 0; border: 0; font-size: 10pt; line-height: 1.35; }
+        .rcp dl div { padding: 5px 0; }
+        .rcp h3 { margin-top: 14px; font-size: 11pt; }
+        .rcp-paid { margin: 0; padding: 12px 0; }
+        .rcp-paid strong { font-size: 18pt; }
+        .rcp-sign { margin-top: 48px; }
+        .rcp footer { margin-top: 14px; font-size: 9pt; }
+        .rcp section, .rcp dl div, .rcp-sign { break-inside: avoid; }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="container-fluid">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h6 class="m-0 font-weight-bold text-primary">
-                            <i class="fas fa-receipt"></i> {{ __('payment_receipt') }}
-                        </h6>
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-primary" onclick="window.print()">
-                                <i class="fas fa-print"></i> {{ __('print') }}
-                            </button>
-                            <a href="{{ route('collector.dashboard') }}" class="btn btn-outline-secondary">
-                                <i class="fas fa-arrow-left"></i> {{ __('back_to_collection') }}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <!-- Receipt Header -->
-                    <div class="text-center mb-4">
-                        @include('partials.receipt-sacco', ['record' => $transaction])
-                        <hr class="my-3">
-                        <h5 class="mb-0">{{ __('receipt_number') }}: <strong>{{ $transaction->receipt_number }}</strong></h5>
-                        <small class="text-muted">{{ __('transaction_number') }}: {{ $transaction->transaction_number }}</small>
-                    </div>
-
-                    <!-- Member Info -->
-                    <div class="row mb-4">
-                        <div class="col-md-6">
-                            <h6 class="text-primary">{{ __('member_info') }}</h6>
-                            <table class="table table-sm table-borderless">
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('name') }}:</td>
-                                    <td>{{ $transaction->user->name }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('membership_number') }}:</td>
-                                    <td>{{ $transaction->user->membership_number ?? 'N/A' }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('phone') }}:</td>
-                                    <td>{{ $transaction->user->phone_number ?? 'N/A' }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('zone') }}:</td>
-                                    <td>{{ $transaction->user->collection_zone ?? 'N/A' }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        <div class="col-md-6">
-                            <h6 class="text-primary">{{ __('payment_details') }}</h6>
-                            <table class="table table-sm table-borderless">
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('date') }}:</td>
-                                    <td>{{ $transaction->payment_date->format('d/m/Y H:i') }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('payment_method') }}:</td>
-                                    <td>
-                                        <span class="badge badge-{{ $transaction->payment_method === 'cash' ? 'success' : ($transaction->payment_method === 'mpesa' || $transaction->payment_method === 'mobile_money' ? 'info' : 'secondary') }}">
-                                            {{ ucfirst(str_replace('_', ' ', $transaction->payment_method)) }}
-                                        </span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('reference') }}:</td>
-                                    <td>{{ $transaction->reference_number ?? 'N/A' }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="font-weight-bold">{{ __('collected_by') }}:</td>
-                                    <td>{{ $transaction->recorder->name ?? 'N/A' }}</td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- Loan Details -->
-                    @if($transaction->loanRepayment && $transaction->loanRepayment->loanApplication)
-                    <div class="card bg-light mb-4">
-                        <div class="card-header">
-                            <h6 class="m-0 font-weight-bold text-primary">{{ __('loan_details') }}</h6>
-                        </div>
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <p class="mb-1"><strong>{{ __('loan_reference') }}:</strong> {{ $transaction->loanRepayment->loanApplication->loan_reference }}</p>
-                                    <p class="mb-1"><strong>{{ __('installment') }}:</strong> #{{ $transaction->loanRepayment->installment_number }}</p>
-                                </div>
-                                <div class="col-md-6">
-                                    <p class="mb-1"><strong>{{ __('due_date') }}:</strong> {{ $transaction->loanRepayment->due_date->format('d/m/Y') }}</p>
-                                    <p class="mb-1"><strong>{{ __('status') }}:</strong>
-                                        <span class="badge badge-{{ $transaction->loanRepayment->status === 'paid' ? 'success' : ($transaction->loanRepayment->status === 'partial' ? 'warning' : 'secondary') }}">
-                                            {{ ucfirst($transaction->loanRepayment->status) }}
-                                        </span>
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    @endif
-
-                    <!-- Amount Breakdown -->
-                    <div class="card mb-4">
-                        <div class="card-header bg-primary text-white">
-                            <h6 class="m-0 font-weight-bold">{{ __('amount_breakdown') }} ({{ $sacco->primary_currency ?? 'CDF' }})</h6>
-                        </div>
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <table class="table table-sm table-borderless">
-                                        <tr>
-                                            <td>{{ __('principal_paid') }}</td>
-                                            <td class="text-right font-weight-bold">{{ number_format($transaction->amount, 2) }}</td>
-                                        </tr>
-                                    </table>
-                                </div>
-                                <div class="col-md-6 text-right">
-                                    <h5 class="text-primary">
-                                        {{ __('total_paid') }}: <strong>{{ number_format($transaction->amount, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</strong>
-                                    </h5>
-                                </div>
-                            </div>
-                            @if($transaction->notes)
-                            <hr>
-                            <p class="mb-0"><strong>{{ __('notes') }}:</strong> {{ $transaction->notes }}</p>
-                            @endif
-                        </div>
-                    </div>
-
-                    <!-- Signature Area -->
-                    <div class="row mt-5">
-                        <div class="col-md-6 text-center">
-                            <div class="border-top pt-2">
-                                <small class="text-muted">{{ __('collector_signature') }}</small>
-                                <br>
-                                <span class="font-weight-bold">{{ $transaction->recorder->name ?? '' }}</span>
-                            </div>
-                        </div>
-                        <div class="col-md-6 text-center">
-                            <div class="border-top pt-2">
-                                <small class="text-muted">{{ __('member_signature') }}</small>
-                                <br>
-                                <span class="font-weight-bold">{{ $transaction->user->name }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Footer -->
-                    <div class="text-center mt-4 text-muted small">
-                        <p class="mb-1">{{ __('thank_you_for_payment') }}</p>
-                        <p class="mb-0">{{ __('keep_this_receipt') }}</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="sd">
+    <div class="rcp-bar">
+        <button type="button" class="sd-btn" onclick="window.print()">{{ __('print_receipt') }}</button>
+        <a class="sd-btn light" href="{{ route('collector.payments.collect') }}">{{ __('rp_collect_again') }}</a>
     </div>
+
+    <article class="rcp">
+        <header>@include('partials.receipt-sacco', ['record' => $transaction])</header>
+
+        <p class="rcp-paid"><span>{{ __('rp_received') }}</span><strong>{{ $money($transaction->amount) }}</strong></p>
+
+        <dl>
+            @foreach (array_filter([
+                'receipt_number' => $transaction->receipt_number,
+                'date' => $transaction->payment_date->format('d/m/Y') . ' ' . $transaction->created_at->format('H:i'),
+                'member' => $transaction->user?->name,
+                'membership_number' => $transaction->user?->membership_number,
+                'rp_loan' => $loan?->application_number,
+                'payment_method' => __($transaction->payment_method),
+                'reference_number' => $transaction->reference_number,
+                'collected_by' => $transaction->recorder?->name,
+            ]) as $label => $value)
+                <div><dt>{{ __($label) }}</dt><dd>{{ $value }}</dd></div>
+            @endforeach
+        </dl>
+
+        @if ($details)
+            <section>
+                <h3>{{ __('rp_covers') }}</h3>
+                <dl>
+                    @foreach ($details['installments'] as $installment)
+                        <div><dt>{{ __('rp_installment', ['number' => $installment['number'], 'date' => \Carbon\Carbon::parse($installment['due_date'])->format('d/m/Y')]) }}<small>{{ __($installment['settled'] ? 'rp_settled' : 'rp_partial') }}</small></dt><dd class="num">{{ $money($installment['amount']) }}</dd></div>
+                    @endforeach
+                    @if ($details['penalty'] > 0)
+                        <div><dt>{{ __('rp_penalty') }}</dt><dd class="num">{{ $money($details['penalty']) }}</dd></div>
+                    @endif
+                    <div class="sum"><dt>{{ __('total_paid') }}</dt><dd class="num">{{ $money($transaction->amount) }}</dd></div>
+                </dl>
+            </section>
+            <section>
+                <h3>{{ __('rp_left') }}</h3>
+                @if ($details['left']['total'] > 0)
+                    <dl>
+                        <div><dt>{{ __('rp_left_loan') }}</dt><dd class="num">{{ $money($details['left']['remaining']) }}</dd></div>
+                        @if ($details['left']['penalties'] > 0)
+                            <div><dt>{{ __('rp_penalty') }}</dt><dd class="num">{{ $money($details['left']['penalties']) }}</dd></div>
+                        @endif
+                        <div class="sum"><dt>{{ __('rp_left_total') }}</dt><dd class="num">{{ $money($details['left']['total']) }}</dd></div>
+                    </dl>
+                @else
+                    <p>{{ __('rp_nothing_left') }}</p>
+                @endif
+            </section>
+        @endif
+
+        @if ($notes)<p class="rcp-notes">{{ $notes }}</p>@endif
+
+        <div class="rcp-sign">
+            <div><span>{{ __('collector_signature') }}</span>{{ $transaction->recorder?->name }}</div>
+            <div><span>{{ __('member_signature') }}</span>{{ $transaction->user?->name }}</div>
+        </div>
+        <footer>{{ __('thank_you_for_payment') }}. {{ __('keep_this_receipt') }}.</footer>
+    </article>
 </div>
 @endsection
 
 @push('scripts')
 <script>
-    // Auto-print if URL has ?print=true
-    $(document).ready(function() {
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get('print') === 'true') {
-            window.print();
-        }
-    });
+    // ?print=true opens the print window at once
+    if (new URLSearchParams(location.search).get('print') === 'true') window.addEventListener('load', () => window.print());
 </script>
 @endpush

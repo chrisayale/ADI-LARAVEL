@@ -81,7 +81,7 @@
                 </tr>
                 <tr>
                     <td><strong>{{ __('date') }}:</strong></td>
-                    <td class="text-right">{{ $transaction->payment_date->format('d/m/Y H:i') }}</td>
+                    <td class="text-right">{{ $transaction->payment_date->format('d/m/Y') }} {{ $transaction->created_at->format('H:i') }}</td>
                 </tr>
                 <tr>
                     <td><strong>{{ __('member') }}:</strong></td>

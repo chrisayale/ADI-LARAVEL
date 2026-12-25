@@ -539,6 +539,7 @@ class CollectorController extends Controller
             // Distribute payment across selected repayments (oldest first)
             // PAYMENT ALLOCATION PRIORITY: Penalties → Interest → Principal
             $penaltyCollected = 0;
+            $covered = [];
             foreach ($repayments as $repayment) {
                 if ($remainingAmount <= 0) break;
 
@@ -622,8 +623,24 @@ class CollectorController extends Controller
 
                     $repayment->recorded_by = $collector->id;
                     $repayment->save();
+
+                    if (round($paymentToInterest + $paymentToPrincipal, 2) > 0) {
+                        $covered[] = [
+                            'number' => $repayment->installment_number,
+                            'due_date' => $repayment->due_date->toDateString(),
+                            'amount' => round($paymentToInterest + $paymentToPrincipal, 2),
+                            'settled' => $repayment->collectable_amount <= 0,
+                        ];
+                    }
                 }
             }
+
+            // Kept for the receipt: the balance of the loan changes with the next payments
+            $transaction->update(['details' => [
+                'installments' => $covered,
+                'penalty' => round($penaltyCollected, 2),
+                'left' => $loan->fresh('repayments')->collectionSummary(),
+            ]]);
 
             // Show on the receipt how much of the payment went to penalties
             if (round($penaltyCollected, 2) > 0) {
@@ -891,11 +908,9 @@ class CollectorController extends Controller
             abort(403, 'Accès non autorisé à ce reçu.');
         }
 
-        $transaction->load('user.zone', 'loanRepayment.loanApplication');
+        $transaction->load('user', 'sacco', 'recorder', 'loanRepayment.loanApplication');
 
-        $sacco = $collector->sacco;
-
-        return view('collector.payments.receipt', compact('collector', 'sacco', 'transaction'));
+        return view('collector.payments.receipt', compact('transaction'));
     }
 
     /**

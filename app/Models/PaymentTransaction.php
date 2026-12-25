@@ -21,6 +21,7 @@ class PaymentTransaction extends Model
         'payment_date',
         'receipt_number',
         'notes',
+        'details',
         'recorded_by',
         'status',
         'sacco_id'
@@ -28,6 +29,7 @@ class PaymentTransaction extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'details' => 'array',
         'payment_date' => 'date'
     ];
 
