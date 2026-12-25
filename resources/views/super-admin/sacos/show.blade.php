@@ -1,114 +1,90 @@
 @extends('layouts.app')
 
+@section('title', $sacco->name . ' - ADI-digital')
+
+@include('partials.dashboard-styles')
+@include('partials.form-styles')
+@include('partials.detail-styles')
+
+@php
+    // SACCOs created with the former form kept these answers in the settings only
+    $value = fn (string $column, ?string $setting = null) => $sacco->$column ?? $sacco->settings[$setting ?? $column] ?? null;
+    $phone = fn (?string $number) => [$number, 'tel:' . preg_replace('/[^\d+]/', '', (string) $number)];
+    $mail = fn (?string $address) => [$address, "mailto:{$address}"];
+    $toggle = $sacco->isActive() ? 'deactivate' : 'activate';
+@endphp
+
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="title">Détails du SACCO</h2>
-
-                    @if (auth()->user()->hasRole('super_admin'))
-                        <a href="{{ route('super-admin.sacos.edit', $sacco->id) }}" class="btn btn-warning btn-sm float-end">
-                            Modifier
-                        </a>
-                    @endif
-                </div>
-
-                <div class="card-body">
-                    @if (session('success'))
-                        <div class="alert alert-success alert-dismissible fade show" role="alert">
-                            {{ session('success') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    @endif
-
-                    @if (session('error'))
-                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                            {{ session('error') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    @endif
-
-                    <dl class="row">
-                        <dt class="col-sm-3">ID</dt>
-                        <dd class="col-sm-9">{{ $sacco->id }}</dd>
-
-                        <dt class="col-sm-3">Nom</dt>
-                        <dd class="col-sm-9">{{ $sacco->name }}</dd>
-
-                        <dt class="col-sm-3">Code</dt>
-                        <dd class="col-sm-9">{{ $sacco->code }}</dd>
-
-                        <dt class="col-sm-3">Numéro d'enregistrement</dt>
-                        <dd class="col-sm-9">{{ $sacco->registration_number ?? 'N/A' }}</dd>
-
-                        <dt class="col-sm-3">Téléphone</dt>
-                        <dd class="col-sm-9">{{ $sacco->phone ?? 'N/A' }}</dd>
-
-                        <dt class="col-sm-3">Email</dt>
-                        <dd class="col-sm-9">{{ $sacco->email ?? 'N/A' }}</dd>
-
-                        <dt class="col-sm-3">Adresse</dt>
-                        <dd class="col-sm-9">{{ $sacco->address ?? 'N/A' }}</dd>
-
-                        <dt class="col-sm-3">Devise primaire</dt>
-                        <dd class="col-sm-9">
-                            @php
-                                $currencies = [
-                                    'USD' => 'Dollar américain (USD)',
-                                    'EUR' => 'Euro (EUR)',
-                                    'CDF' => 'Franc congolais (CDF)',
-                                    'UGX' => 'Shilling ougandais (UGX)',
-                                    'KES' => 'Shilling kényan (KES)',
-                                    'TZS' => 'Shilling tanzanien (TZS)',
-                                ];
-                                echo $currencies[$sacco->primary_currency] ?? $sacco->primary_currency;
-                            @endphp
-                        </dd>
-
-                        <dt class="col-sm-3">Devise secondaire</dt>
-                        <dd class="col-sm-9">
-                            @php
-                                $currencies = [
-                                    'USD' => 'Dollar américain (USD)',
-                                    'EUR' => 'Euro (EUR)',
-                                    'CDF' => 'Franc congolais (CDF)',
-                                    'UGX' => 'Shilling ougandais (UGX)',
-                                    'KES' => 'Shilling kényan (KES)',
-                                    'TZS' => 'Shilling tanzanien (TZS)',
-                                ];
-                                echo $currencies[$sacco->secondary_currency] ?? $sacco->secondary_currency;
-                            @endphp
-                        </dd>
-
-                        <dt class="col-sm-3">Statut</dt>
-                        <dd class="col-sm-9">
-                            <span class="badge bg-{{ $sacco->status === 'active' ? 'success' : ($sacco->status === 'inactive' ? 'secondary' : 'warning') }}">
-                                {{ translate_status($sacco->status) }}
-                            </span>
-                        </dd>
-
-                        @if (!empty($sacco->settings))
-                            <dt class="col-sm-3">Paramètres</dt>
-                            <dd class="col-sm-9">
-                                <pre class="bg-light p-3 rounded">{{ json_encode($sacco->settings, JSON_PRETTY_PRINT) }}</pre>
-                            </dd>
-                        @endif
-
-                        <dt class="col-sm-3">Date de création</dt>
-                        <dd class="col-sm-9">{{ $sacco->created_at->format('d/m/Y H:i') }}</dd>
-
-                        <dt class="col-sm-3">Dernière mise à jour</dt>
-                        <dd class="col-sm-9">{{ $sacco->updated_at->format('d/m/Y H:i') }}</dd>
-                    </dl>
-                </div>
-
-                <div class="card-footer">
-                    <a href="{{ route('super-admin.sacos.index') }}" class="btn btn-secondary">Retour à la liste</a>
-                </div>
-            </div>
+<div class="sd">
+    <div class="sd-head">
+        <div>
+            <h1>{{ $sacco->name }}</h1>
+            <p>{{ __('sd_code') }} {{ $sacco->code }} · <span @class(['sd-state', 'off' => ! $sacco->isActive()])>{{ __("sd_status_{$sacco->status}") }}</span></p>
         </div>
+        <a class="sd-btn light" href="{{ route('super-admin.sacos.index') }}">{{ __('sd_all_saccos') }}</a>
+    </div>
+
+    <dl class="sd-figures">
+        @foreach (['sv_members' => $members, 'sv_staff' => $staff, 'sv_zones' => $zones] as $label => $count)
+            <div><dt>{{ __($label) }}</dt><dd>{{ $count }}</dd></div>
+        @endforeach
+        <svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path fill="#4fae12" d="M0 22c300 22 800 10 1200-22v34H0z"/></svg>
+    </dl>
+
+    <div class="fm">
+        <div>
+            <section class="sd-box">
+                <h2>{{ __('sr_step_sacco') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('official_mobile_money_number') => $phone($sacco->mobile_money),
+                    __('sv_contact_email') => $mail($sacco->settings['contact_email'] ?? null),
+                    __('sv_registration') => $sacco->registration_number,
+                    __('sv_currencies') => implode(' · ', array_unique([$sacco->primary_currency, $sacco->secondary_currency])),
+                    __('sv_created') => $sacco->created_at?->format('d/m/Y'),
+                ]])
+                @if ($value('description'))<p class="dt-text">{!! nl2br(e($value('description'))) !!}</p>@endif
+            </section>
+            <section class="sd-box">
+                <h2>{{ __('sr_step_location') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('province') => $value('province'),
+                    __('territory_commune') => $value('territory'),
+                    __('city_village_quarter') => $value('city_quartier', 'city_village'),
+                    __('sv_address') => $sacco->physical_address,
+                ]])
+            </section>
+            <section class="sd-box">
+                <h2>{{ __('sc_contact') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('sc_contact_name') => $value('applicant_name'),
+                    __('applicant_role') => $value('applicant_role'),
+                    __('sc_contact_phone') => $phone($value('applicant_phone')),
+                    __('email') => $mail($value('applicant_email')),
+                ]])
+            </section>
+        </div>
+        <aside class="fm-side">
+            <section class="sd-box dt-side">
+                <h2>{{ __('oa_title') }}</h2>
+                @if ($officialUser)
+                    <p>{{ $officialUser->email }}<br><span @class(['sd-state', 'off' => $officialUser->status !== 'active'])>{{ __($officialUser->status === 'active' ? 'oa_access_active' : 'oa_access_inactive') }}</span></p>
+                @else
+                    <p>{{ __('oa_create_intro') }}</p>
+                @endif
+                <a @class(['sd-btn', 'light' => $officialUser]) href="{{ route('super-admin.sacos.official-account', $sacco) }}">{{ __($officialUser ? 'sv_manage_account' : 'sd_add_admin') }}</a>
+            </section>
+            <section class="sd-box dt-side">
+                <h2>{{ __('sv_manage') }}</h2>
+                <a class="sd-btn" href="{{ route('super-admin.sacos.edit', $sacco) }}">{{ __('sv_edit') }}</a>
+                <form method="POST" action="{{ route('super-admin.sacos.toggle-status', $sacco) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__("sl_confirm_{$toggle}", ['name' => $sacco->name])) }})">
+                    @csrf
+                    <button @class(['sd-btn light', 'danger' => $sacco->isActive()]) type="submit">{{ __("sl_{$toggle}") }}</button>
+                </form>
+                @if ($sourceRequest)
+                    <a class="sd-btn light" href="{{ route('admin.request-sacco.show', $sourceRequest) }}">{{ __('sv_request') }}</a>
+                @endif
+            </section>
+        </aside>
     </div>
 </div>
 @endsection

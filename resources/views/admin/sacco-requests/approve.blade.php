@@ -1,135 +1,49 @@
 @extends('layouts.app')
 
-@section('title', __('approve_sacco_request'))
+@section('title', __('rv_approve') . ' - ' . $requestSacco->name)
+
+@include('partials.dashboard-styles')
+@include('partials.form-styles')
+@include('partials.detail-styles')
 
 @section('content')
-<div class="container-fluid px-4 py-4">
-    <!-- Page Heading -->
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ __('approve_sacco_request') }}</h1>
-        <a href="{{ route('admin.request-sacco.index') }}" class="btn btn-secondary" style="min-height: 44px;">
-            <i class="fas fa-arrow-left"></i> {{ __('back_to_list') }}
-        </a>
+<div class="sd">
+    <div class="sd-head">
+        <div>
+            <h1>{{ __('rv_approve') }}</h1>
+            <p>{{ $requestSacco->name }}</p>
+        </div>
+        <a class="sd-btn light" href="{{ route('admin.request-sacco.show', $requestSacco) }}">{{ __('rv_back') }}</a>
     </div>
 
-    <!-- Approval Form -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('approve_sacco_request') }}</h6>
+    @include('admin.sacco-requests.same-name')
+
+    <form class="fm" method="POST" action="{{ route('admin.request-sacco.storeApproval', $requestSacco) }}">
+        @csrf
+        <div>
+            @include('admin.sacco-requests.summary')
+            <section class="sd-box">
+                <h2>{{ __('rv_gps_title') }}</h2>
+                <p class="fm-intro">{{ __('rv_gps_intro') }}</p>
+                <div class="fm-grid">
+                    @foreach (['latitude' => ['-1.6585', 90], 'longitude' => ['29.2205', 180]] as $name => [$example, $limit])
+                        <div>
+                            <label for="{{ $name }}">{{ __("rv_{$name}") }}</label>
+                            <input class="fm-input" type="number" step="any" min="-{{ $limit }}" max="{{ $limit }}" id="{{ $name }}" name="{{ $name }}" value="{{ old($name) }}" placeholder="{{ $example }}" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
+                            @error($name)<p class="fm-error" id="{{ $name }}-error">{{ $message }}</p>@enderror
+                        </div>
+                    @endforeach
                 </div>
-                <div class="card-body">
-                    @if ($errors->any())
-                        <div class="alert alert-danger">
-                            <ul class="mb-0">
-                                @foreach ($errors->all() as $error)
-                                    <li>{{ $error }}</li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @endif
-
-                    <form method="POST" action="{{ route('admin.request-sacco.storeApproval', $requestSacco->id) }}">
-                        @csrf
-
-                        <div class="mb-4">
-                            <h6 class="text-muted">{{ __('request_information') }}</h6>
-                            <div class="row g-3">
-                                <div class="col-12 col-md-6">
-                                    <div class="mb-3">
-                                        <strong>{{ __('sacco_name') }} :</strong>
-                                        <p class="mb-1">{{ $requestSacco->name }}</p>
-                                    </div>
-                                    <div class="mb-3">
-                                        <strong>{{ __('mobile_money_phone') }} :</strong>
-                                        <p class="mb-1">{{ $requestSacco->phone_number }}</p>
-                                    </div>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <div class="mb-3">
-                                        <strong>{{ __('applicant_name') }} :</strong>
-                                        <p class="mb-1">{{ $requestSacco->applicant_name }}</p>
-                                    </div>
-                                    <div class="mb-3">
-                                        <strong>{{ __('applicant_phone') }} :</strong>
-                                        <p class="mb-1">{{ $requestSacco->applicant_phone }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <hr class="my-4">
-
-                        <div class="mb-4">
-                            <h6 class="text-muted">{{ __('approval_details') }}</h6>
-
-                            <div class="row g-3">
-                                <div class="col-12 col-md-6">
-                                    <div class="mb-3">
-                                        <label class="form-label">{{ __('latitude') }}</label>
-                                        <input type="number" name="latitude" class="form-control" step="0.000001"
-                                               value="{{ old('latitude') }}" placeholder="-4.3250" style="min-height: 44px;">
-                                    </div>
-                                </div>
-
-                                <div class="col-12 col-md-6">
-                                    <div class="mb-3">
-                                        <label class="form-label">{{ __('longitude') }}</label>
-                                        <input type="number" name="longitude" class="form-control" step="0.000001"
-                                               value="{{ old('longitude') }}" placeholder="15.3222" style="min-height: 44px;">
-                                    </div>
-                                </div>
-                            </div>
-                            <small class="text-muted">{{ __('gps_coordinates_note') }}</small>
-                        </div>
-
-                        <div class="alert alert-info mb-4">
-                            <i class="fas fa-info-circle me-2"></i>
-                            <strong>{{ __('note') }}:</strong> {{ __('approval_creates_auto') }}
-                            <ul class="mb-0 mt-2">
-                                <li>{{ __('official_email_created') }}</li>
-                                <li>{{ __('default_password_account') }}</li>
-                            </ul>
-                        </div>
-
-                        <div class="d-flex flex-column flex-sm-row gap-2 justify-content-end">
-                            <a href="{{ route('admin.request-sacco.index') }}" class="btn btn-secondary" style="min-height: 44px; min-width: 44px;">{{ __('cancel') }}</a>
-                            <button type="submit" class="btn btn-success" style="min-height: 44px; min-width: 44px;">
-                                <i class="fas fa-check me-2"></i> {{ __('approve_and_create_sacco') }}
-                            </button>
-                        </div>
-                    </form>
-                </div>
+            </section>
+            <div class="fm-send">
+                <button class="sd-btn" type="submit">{{ __('rv_approve_send') }}</button>
+                <a class="sd-btn light" href="{{ route('admin.request-sacco.show', $requestSacco) }}">{{ __('cancel') }}</a>
             </div>
         </div>
-    </div>
+        <aside class="sd-box fm-side">
+            <h2>{{ __('sc_next') }}</h2>
+            <ol><li>{{ __('sc_next_1') }}</li><li>{{ __('sc_next_2') }}</li><li>{{ __('sc_next_3') }}</li></ol>
+        </aside>
+    </form>
 </div>
 @endsection
-
-@push('styles')
-<style>
-    /* Touch-friendly buttons on mobile */
-    @media (max-width: 767.98px) {
-        .btn {
-            min-height: 44px;
-        }
-        .btn-sm {
-            min-height: 36px;
-        }
-        .btn-lg {
-            min-height: 52px;
-        }
-        .form-control {
-            min-height: 44px;
-        }
-        .form-select {
-            min-height: 44px;
-        }
-        .form-check-input {
-            min-height: 20px;
-            min-width: 20px;
-        }
-    }
-</style>
-@endpush

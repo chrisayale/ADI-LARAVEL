@@ -74,7 +74,10 @@ class RequestSaccoController extends Controller
             abort(403, 'Only a Super Admin can access this page.');
         }
 
-        return view('admin.sacco-requests.show', compact('requestSacco'));
+        return view('admin.sacco-requests.show', [
+            'requestSacco' => $requestSacco,
+            'sameName' => $requestSacco->status === 'pending' ? Sacco::named($requestSacco->name)->first() : null,
+        ]);
     }
 
     /**
@@ -94,7 +97,10 @@ class RequestSaccoController extends Controller
             return $this->alreadyReviewed($requestSacco);
         }
 
-        return view('admin.sacco-requests.approve', compact('requestSacco'));
+        return view('admin.sacco-requests.approve', [
+            'requestSacco' => $requestSacco,
+            'sameName' => $requestSacco->status === 'pending' ? Sacco::named($requestSacco->name)->first() : null,
+        ]);
     }
 
     /**
@@ -112,8 +118,12 @@ class RequestSaccoController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
+            'latitude' => 'nullable|required_with:longitude|numeric|between:-90,90',
+            'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
+        ], [
+            'required_with' => __('rv_gps_both'),
+            'numeric' => __('rv_gps_bad'),
+            'between' => __('rv_gps_bad'),
         ]);
 
         if ($validator->fails()) {
@@ -137,7 +147,7 @@ class RequestSaccoController extends Controller
                 'primary_currency' => 'CDF', // Default values
                 'secondary_currency' => 'CDF', // Default values
                 'status' => 'active',
-                'settings' => $requestSacco->settings,
+                'settings' => array_filter(['contact_email' => $requestSacco->email]) + ($requestSacco->settings ?? []),
                 'province' => $requestSacco->province,
                 'territory' => $requestSacco->territory,
                 'city_quartier' => $requestSacco->city_village,
@@ -230,6 +240,9 @@ class RequestSaccoController extends Controller
 
         $validator = Validator::make($request->all(), [
             'rejection_reason' => 'required|string|max:1000',
+        ], [
+            'required' => __('sr_required'),
+            'max' => __('rv_reason_long'),
         ]);
 
         if ($validator->fails()) {
@@ -264,7 +277,7 @@ class RequestSaccoController extends Controller
             ]);
         }
 
-        return Redirect::route('admin.request-sacco.index')
+        return Redirect::route('admin.request-sacco.show', $requestSacco)
             ->with('success', "La demande de SACCO {$requestSacco->name} a été rejetée.");
     }
 

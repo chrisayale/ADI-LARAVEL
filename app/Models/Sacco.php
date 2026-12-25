@@ -45,6 +45,15 @@ class Sacco extends Model
         return static::orderBy('id')->firstOrFail();
     }
 
+    /** SACCOs with this name; capital letters make no difference. */
+    public function scopeNamed($query, string $name)
+    {
+        $name = trim($name);
+
+        // SQLite does not lower accented letters: the exact name is compared too
+        return $query->where(fn ($query) => $query->where('name', $name)->orWhereRaw('LOWER(name) = ?', [mb_strtolower($name)]));
+    }
+
     /**
      * Get all users belonging to this SACCO.
      */

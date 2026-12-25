@@ -1,249 +1,82 @@
 @extends('layouts.app')
 
-@section('title', __('sacco_request_details'))
+@section('title', $requestSacco->name . ' - ADI-digital')
+
+@include('partials.dashboard-styles')
+@include('partials.form-styles')
+@include('partials.detail-styles')
+
+@php
+    $phone = fn (?string $number) => [$number, 'tel:' . preg_replace('/[^\d+]/', '', (string) $number)];
+    $mail = fn (?string $address) => [$address, "mailto:{$address}"];
+    $status = $requestSacco->status;
+    $sacco = $status === 'approved' ? $requestSacco->sacco : null;
+@endphp
 
 @section('content')
-<div class="container-fluid px-4 py-4">
-    <!-- Page Heading -->
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ __('sacco_request_details') }}</h1>
-        <a href="{{ route('admin.request-sacco.index') }}" class="btn btn-secondary" style="min-height: 44px;">
-            <i class="fas fa-arrow-left"></i> {{ __('back_to_list') }}
-        </a>
+<div class="sd">
+    <div class="sd-head">
+        <div>
+            <h1>{{ $requestSacco->name }}</h1>
+            <p><span @class(['sd-state', 'pending' => $status === 'pending', 'off' => $status === 'rejected'])>{{ __("rq_status_{$status}") }}</span> · {{ __('rv_received', ['date' => $requestSacco->created_at->format('d/m/Y H:i')]) }}</p>
+        </div>
+        <a class="sd-btn light" href="{{ route('admin.request-sacco.index') }}">{{ __('sd_all_requests') }}</a>
     </div>
 
-    <!-- Request Details -->
     @include('partials.official-credentials')
+    @include('admin.sacco-requests.same-name')
 
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-xl-6 col-md-6">
-            <div class="card shadow h-100">
-                <div class="card-header bg-primary text-white">
-                    <h6 class="m-0 font-weight-bold">{{ __('sacco_information') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive table-responsive-custom">
-                        <table class="table table-borderless mb-0">
-                            <tbody>
-                                <tr>
-                                    <td data-label="{{ __('sacco_name') }}"><strong>{{ __('sacco_name') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->name }}</td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('mobile_money_phone') }}"><strong>{{ __('mobile_money_phone') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->phone_number }}</td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('official_email') }}"><strong>{{ __('official_email') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->email ?? __('not_provided') }}</td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('location') }}"><strong>{{ __('location') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->province }}, {{ $requestSacco->territory }}, {{ $requestSacco->city_village }}</td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('detailed_address') }}"><strong>{{ __('detailed_address') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->address ?? __('not_provided') }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    <div class="fm">
+        <div>
+            <section class="sd-box">
+                <h2>{{ __('sr_step_sacco') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('official_mobile_money_number') => $phone($requestSacco->phone_number),
+                    __('sv_contact_email') => $mail($requestSacco->email),
+                ]])
+                @if ($requestSacco->description)<p class="dt-text">{!! nl2br(e($requestSacco->description)) !!}</p>@endif
+            </section>
+            <section class="sd-box">
+                <h2>{{ __('sr_step_location') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('province') => $requestSacco->province,
+                    __('territory_commune') => $requestSacco->territory,
+                    __('city_village_quarter') => $requestSacco->city_village,
+                    __('sv_address') => $requestSacco->address,
+                ] + (isset($requestSacco->latitude, $requestSacco->longitude) ? [__('rv_gps') => "{$requestSacco->latitude}, {$requestSacco->longitude}"] : [])])
+            </section>
+            <section class="sd-box">
+                <h2>{{ __('rv_applicant') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('sc_contact_name') => $requestSacco->applicant_name,
+                    __('applicant_role') => $requestSacco->applicant_role,
+                    __('sc_contact_phone') => $phone($requestSacco->applicant_phone),
+                    __('email') => $mail($requestSacco->applicant_email),
+                ]])
+            </section>
         </div>
-
-        <div class="col-12 col-xl-6 col-md-6">
-            <div class="card shadow h-100">
-                <div class="card-header bg-info text-white">
-                    <h6 class="m-0 font-weight-bold">{{ __('applicant_information') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive table-responsive-custom">
-                        <table class="table table-borderless mb-0">
-                            <tbody>
-                                <tr>
-                                    <td data-label="{{ __('applicant_name') }}"><strong>{{ __('applicant_name') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->applicant_name }}</td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('applicant_role') }}"><strong>{{ __('applicant_role') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->applicant_role }}</td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('applicant_email') }}"><strong>{{ __('applicant_email') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->applicant_email ?? __('not_provided') }}</td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('applicant_phone') }}"><strong>{{ __('applicant_phone') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->applicant_phone }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <aside class="fm-side">
+            <section class="sd-box dt-side">
+                <h2>{{ __('rv_decision') }}</h2>
+                @if ($status === 'pending')
+                    <p>{{ __('rv_decision_text') }}</p>
+                    <a class="sd-btn" href="{{ route('admin.request-sacco.approve', $requestSacco) }}">{{ __('rv_approve') }}</a>
+                    <a class="sd-btn light danger" href="{{ route('admin.request-sacco.reject', $requestSacco) }}">{{ __('rv_reject') }}</a>
+                @else
+                    @include('partials.details', ['facts' => array_filter([
+                        __('rv_reviewed') => $requestSacco->reviewed_at?->format('d/m/Y H:i'),
+                        __('rv_reviewer') => $requestSacco->reviewer?->name,
+                        __('rv_reason') => $status === 'rejected' ? $requestSacco->rejection_reason : null,
+                        __('sd_code') => $sacco?->code,
+                    ])])
+                    <p>{{ __($requestSacco->requested_by ? 'rv_told' : 'rv_tell', ['phone' => $requestSacco->applicant_phone]) }}</p>
+                    @if ($sacco)
+                        <a class="sd-btn" href="{{ route('super-admin.sacos.show', $sacco) }}">{{ __('rv_open_sacco') }}</a>
+                        <a class="sd-btn light" href="{{ route('super-admin.sacos.official-account', $sacco) }}">{{ __('oa_title') }}</a>
+                    @endif
+                @endif
+            </section>
+        </aside>
     </div>
-
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-xl-6 col-md-6">
-            <div class="card shadow h-100">
-                <div class="card-header bg-secondary text-white">
-                    <h6 class="m-0 font-weight-bold">{{ __('status_timeline') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive table-responsive-custom">
-                        <table class="table table-borderless mb-0">
-                            <tbody>
-                                <tr>
-                                    <td data-label="{{ __('status') }}"><strong>{{ __('status') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">
-                                        @switch($requestSacco->status)
-                                            @case('pending')
-                                                <span class="badge bg-warning text-dark px-3 py-2">{{ translate_status('pending') }}</span>
-                                            @break
-                                            @case('approved')
-                                                <span class="badge bg-success px-3 py-2">{{ translate_status('approved') }}</span>
-                                            @break
-                                            @case('rejected')
-                                                <span class="badge bg-danger px-3 py-2">{{ translate_status('rejected') }}</span>
-                                            @break
-                                            @default
-                                                <span class="badge bg-info px-3 py-2">{{ ucfirst($requestSacco->status) }}</span>
-                                        @endswitch
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td data-label="{{ __('submission_date') }}"><strong>{{ __('submission_date') }}:</strong></td>
-                                    <td data-label="{{ __('value') }}">{{ $requestSacco->created_at->format('d/m/Y H:i') }}</td>
-                                </tr>
-                                @if($requestSacco->reviewed_at)
-                                    <tr>
-                                        <td data-label="{{ __('review_date') }}"><strong>{{ __('review_date') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $requestSacco->reviewed_at->format('d/m/Y H:i') }}</td>
-                                    </tr>
-                                @endif
-                                @if($requestSacco->reviewed_by)
-                                    <tr>
-                                        <td data-label="{{ __('reviewed_by') }}"><strong>{{ __('reviewed_by') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $requestSacco->reviewer->name ?? 'N/A' }}</td>
-                                    </tr>
-                                @endif
-                                @if($requestSacco->status === 'approved' && $requestSacco->sacco)
-                                    <tr>
-                                        <td data-label="{{ __('unique_sacco_code') }}"><strong>{{ __('unique_sacco_code') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">
-                                            <a href="{{ route('super-admin.sacos.official-account', $requestSacco->sacco) }}">{{ $requestSacco->code }}</a>
-                                            <div class="small text-muted">{{ $requestSacco->sacco->official_email }}</div>
-                                        </td>
-                                    </tr>
-                                @endif
-                                @if($requestSacco->rejection_reason)
-                                    <tr>
-                                        <td data-label="{{ __('rejection_reason') }}"><strong>{{ __('rejection_reason') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $requestSacco->rejection_reason }}</td>
-                                    </tr>
-                                @endif
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        @if($requestSacco->description)
-        <div class="col-12 col-xl-6 col-md-6">
-            <div class="card shadow h-100">
-                <div class="card-header bg-dark text-white">
-                    <h6 class="m-0 font-weight-bold">{{ __('reason_description') }}</h6>
-                </div>
-                <div class="card-body">
-                    <p class="mb-0">{!! nl2br(e($requestSacco->description)) !!}</p>
-                </div>
-            </div>
-        </div>
-        @endif
-    </div>
-
-    <!-- Actions -->
-    @if($requestSacco->status == 'pending')
-    <div class="card shadow">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">{{ __('actions') }}</h6>
-        </div>
-        <div class="card-body">
-            <div class="d-flex flex-wrap gap-2">
-                <a href="{{ route('admin.request-sacco.approve', $requestSacco->id) }}" class="btn btn-success" style="min-height: 44px;">
-                    <i class="fas fa-check"></i> {{ __('approve') }}
-                </a>
-                <a href="{{ route('admin.request-sacco.reject', $requestSacco->id) }}" class="btn btn-danger" style="min-height: 44px;">
-                    <i class="fas fa-times"></i> {{ __('reject') }}
-                </a>
-            </div>
-        </div>
-    </div>
-    @endif
 </div>
 @endsection
-
-@push('styles')
-<style>
-    /* Responsive table styles */
-    @media (max-width: 767.98px) {
-        .table-responsive-custom table thead {
-            display: none;
-        }
-
-        .table-responsive-custom table tbody tr {
-            display: block;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            margin-bottom: 12px;
-            background: #fff;
-        }
-
-        .table-responsive-custom table tbody td {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 16px;
-            border-bottom: 1px solid #f1f5f9;
-        }
-
-        .table-responsive-custom table tbody td:last-child {
-            border-bottom: none;
-        }
-
-        .table-responsive-custom table tbody td::before {
-            content: attr(data-label);
-            font-weight: 600;
-            font-size: 0.75rem;
-            color: #64748b;
-            text-transform: uppercase;
-        }
-    }
-
-    /* Touch-friendly buttons on mobile */
-    @media (max-width: 767.98px) {
-        .btn {
-            min-height: 44px;
-        }
-        .btn-sm {
-            min-height: 36px;
-        }
-        .btn-lg {
-            min-height: 52px;
-        }
-        .form-control {
-            min-height: 44px;
-        }
-        .form-select {
-            min-height: 44px;
-        }
-        .form-check-input {
-            min-height: 20px;
-            min-width: 20px;
-        }
-    }
-</style>
-@endpush

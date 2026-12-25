@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\RequestSacco;
 use App\Models\Sacco;
 use App\Models\Zone;
 use App\Services\SaccoCodeGenerator;
@@ -21,6 +22,8 @@ use Illuminate\Support\Str;
 
 class SaccoController extends Controller
 {
+    private const PHONE = 'regex:/^[\d\s+().-]{9,20}$/';
+
     /**
      * Display a listing of all SACCOs.
      *
@@ -101,14 +104,9 @@ class SaccoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $phone = 'regex:/^[\d\s+().-]{9,20}$/';
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255', function ($attribute, $value, $fail) {
-                if (is_string($value) && Sacco::where('name', trim($value))->orWhereRaw('LOWER(name) = ?', [mb_strtolower(trim($value))])->exists()) {
-                    $fail(__('sc_name_taken'));
-                }
-            }],
-            'phone_number' => ['required', 'string', $phone],
+            'name' => ['required', 'string', 'max:255', $this->freeName()],
+            'phone_number' => ['required', 'string', self::PHONE],
             'email' => 'nullable|email|max:255',
             'province' => ['required', Rule::in(config('provinces'))],
             'territory' => 'required|string|max:100',
@@ -117,7 +115,7 @@ class SaccoController extends Controller
             'applicant_name' => 'required|string|max:255',
             'applicant_role' => 'required|string|max:100',
             'applicant_email' => 'nullable|email|max:255',
-            'applicant_phone' => ['required', 'string', $phone],
+            'applicant_phone' => ['required', 'string', self::PHONE],
             'description' => 'nullable|string|max:5000',
         ], [
             'required' => __('sr_required'),
@@ -168,7 +166,16 @@ class SaccoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        return view('super-admin.sacos.show', compact('sacco'));
+        $withRole = fn (array $roles) => $sacco->users()->whereHas('roles', fn ($query) => $query->whereIn('name', $roles))->count();
+
+        return view('super-admin.sacos.show', [
+            'sacco' => $sacco,
+            'members' => $withRole(['member']),
+            'staff' => $withRole(['admin', 'treasurer', 'collector']),
+            'zones' => Zone::withoutGlobalScopes()->where('sacco_id', $sacco->id)->count(),
+            'officialUser' => SaccoOfficialAccountService::find($sacco),
+            'sourceRequest' => RequestSacco::where('status', 'approved')->where('code', $sacco->code)->first(),
+        ]);
     }
 
     /**
@@ -185,7 +192,11 @@ class SaccoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        return view('super-admin.sacos.edit', compact('sacco'));
+        return view('super-admin.sacos.edit', [
+            'sacco' => $sacco,
+            'provinces' => $this->provinces($sacco),
+            'currencies' => $this->currencies($sacco),
+        ]);
     }
 
     /**
@@ -202,26 +213,61 @@ class SaccoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        // Validate the request
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'code' => 'required|string|max:20|unique:sacos,code,'.$sacco->id,
-            'registration_number' => 'nullable|string|max:100|unique:sacos,registration_number,'.$sacco->id,
-            'mobile_money' => 'nullable|string|max:20',
-            'official_email' => 'nullable|email|max:255',
-            'physical_address' => 'nullable|string',
-            'primary_currency' => 'required|string|max:3',
-            'secondary_currency' => 'required|string|max:3',
+        // The code and the login email are not edited here: other records depend on them
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255', $this->freeName($sacco)],
+            'mobile_money' => ['nullable', 'string', self::PHONE],
+            'contact_email' => 'nullable|email|max:255',
+            'registration_number' => ['nullable', 'string', 'max:100', Rule::unique('sacos')->ignore($sacco->id)],
+            'description' => 'nullable|string|max:5000',
+            'province' => ['nullable', Rule::in($this->provinces($sacco))],
+            'territory' => 'nullable|string|max:100',
+            'city_quartier' => 'nullable|string|max:100',
+            'physical_address' => 'nullable|string|max:255',
+            'applicant_name' => 'nullable|string|max:255',
+            'applicant_role' => 'nullable|string|max:100',
+            'applicant_email' => 'nullable|email|max:255',
+            'applicant_phone' => ['nullable', 'string', self::PHONE],
+            'primary_currency' => ['required', Rule::in($this->currencies($sacco))],
+            'secondary_currency' => ['required', Rule::in($this->currencies($sacco))],
             'status' => 'required|in:active,inactive,suspended',
-            'settings' => 'nullable|array',
+        ], [
+            'required' => __('sr_required'),
+            'email' => __('sr_bad_email'),
+            'regex' => __('sr_bad_phone'),
+            'registration_number.unique' => __('sv_registration_taken'),
         ]);
 
-        // Update the SACCO
-        $sacco->update($validated);
+        // These answers now live in their columns: an old copy in the settings would bring back a cleared value
+        $settings = array_diff_key($sacco->settings ?? [], array_flip(['contact_email', 'province', 'territory', 'city_village',
+            'applicant_name', 'applicant_role', 'applicant_email', 'applicant_phone', 'description']));
+        $data['settings'] = $settings + array_filter(['contact_email' => $data['contact_email'] ?? null]);
+        unset($data['contact_email']);
+        $sacco->update($data);
 
-        // Redirect with success message
-        return Redirect::route('super-admin.sacos.index')
+        return Redirect::route('super-admin.sacos.show', $sacco)
             ->with('success', __('sl_updated', ['name' => $sacco->name]));
+    }
+
+    /** The provinces to choose from, and the one already saved if it is written differently. */
+    private function provinces(Sacco $sacco): array
+    {
+        return array_values(array_unique(array_filter([...config('provinces'), $sacco->province ?? $sacco->settings['province'] ?? null])));
+    }
+
+    private function currencies(Sacco $sacco): array
+    {
+        return array_values(array_unique(['CDF', 'USD', 'EUR', 'UGX', 'KES', 'TZS', $sacco->primary_currency, $sacco->secondary_currency]));
+    }
+
+    /** Refuses the name of another SACCO; keeping one's own name is always allowed. */
+    private function freeName(?Sacco $sacco = null): \Closure
+    {
+        return function ($attribute, $value, $fail) use ($sacco) {
+            if (is_string($value) && trim($value) !== $sacco?->name && Sacco::named($value)->whereKeyNot($sacco?->id)->exists()) {
+                $fail(__('sc_name_taken'));
+            }
+        };
     }
 
     /**

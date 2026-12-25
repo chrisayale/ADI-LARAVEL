@@ -1,136 +1,131 @@
 @extends('layouts.app')
 
+@section('title', __('sv_edit') . ' - ' . $sacco->name)
+
+@include('partials.dashboard-styles')
+@include('partials.form-styles')
+
+@php
+    $value = fn (string $column, ?string $setting = null) => $sacco->$column ?? $sacco->settings[$setting ?? $column] ?? null;
+    $currencies = array_combine($currencies, array_map(fn ($code) => trans()->has("sv_currency_{$code}") ? __("sv_currency_{$code}") . " ({$code})" : $code, $currencies));
+    $provinces = array_combine($provinces, $provinces);
+
+    // Field: [label, type or options, current value, max length, wide]
+    $sections = [
+        [__('sr_step_sacco'), [
+            'name' => [__('sacco_name'), 'text', $sacco->name, 255, true],
+            'mobile_money' => [__('official_mobile_money_number'), 'tel', $sacco->mobile_money, 20, false],
+            'contact_email' => [__('sc_contact_email'), 'email', $sacco->settings['contact_email'] ?? null, 255, false],
+            'registration_number' => [__('sv_registration_optional'), 'text', $sacco->registration_number, 100, true],
+            'description' => [__('sc_description'), 'textarea', $value('description'), 5000, true],
+        ]],
+        [__('sr_step_location'), [
+            'province' => [__('province'), $provinces, $value('province'), null, true],
+            'territory' => [__('territory_commune'), 'text', $value('territory'), 100, false],
+            'city_quartier' => [__('city_village_quarter'), 'text', $value('city_quartier', 'city_village'), 100, false],
+            'physical_address' => [__('detailed_address_optional'), 'textarea', $sacco->physical_address, 255, true],
+        ]],
+        [__('sc_contact'), [
+            'applicant_name' => [__('sc_contact_name'), 'text', $value('applicant_name'), 255, false],
+            'applicant_role' => [__('applicant_role'), 'text', $value('applicant_role'), 100, false],
+            'applicant_phone' => [__('sc_contact_phone'), 'tel', $value('applicant_phone'), 20, false],
+            'applicant_email' => [__('sc_contact_person_email'), 'email', $value('applicant_email'), 255, false],
+        ]],
+        [__('sv_currencies'), [
+            'primary_currency' => [__('sv_primary_currency'), $currencies, $sacco->primary_currency, null, false],
+            'secondary_currency' => [__('sv_secondary_currency'), $currencies, $sacco->secondary_currency, null, false],
+        ]],
+    ];
+    $required = ['name', 'primary_currency', 'secondary_currency'];
+    $help = ['mobile_money' => __('mobile_money_description') . '.', 'primary_currency' => __('sv_currency_help')];
+@endphp
+
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="title">Modifier le SACCO</h2>
-                </div>
+<div class="sd">
+    <div class="sd-head">
+        <div>
+            <h1>{{ __('sv_edit') }}</h1>
+            <p>{{ $sacco->name }} · {{ $sacco->code }}</p>
+        </div>
+        <a class="sd-btn light" href="{{ route('super-admin.sacos.show', $sacco) }}">{{ __('sv_back') }}</a>
+    </div>
 
-                <div class="card-body">
-                    @if (session('error'))
-                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                            {{ session('error') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    @endif
+    @if ($errors->any())
+        <p class="fm-alert" role="alert">{{ __('sr_fix_errors') }}</p>
+    @endif
 
-                    <form action="{{ route('super-admin.sacos.update', $sacco->id) }}" method="POST">
-                        @csrf
-                        @method('PUT')
-
-                        <div class="mb-3">
-                            <label for="name" class="form-label">Nom du SACCO *</label>
-                            <input type="text" class="form-control @error('name') is-invalid @enderror" id="name" name="name" value="{{ old('name', $sacco->name) }}" required>
-                            @error('name')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="code" class="form-label">Code *</label>
-                            <input type="text" class="form-control @error('code') is-invalid @enderror" id="code" name="code" value="{{ old('code', $sacco->code) }}" required>
-                            @error('code')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="registration_number" class="form-label">Numéro d'enregistrement</label>
-                            <input type="text" class="form-control @error('registration_number') is-invalid @enderror" id="registration_number" name="registration_number" value="{{ old('registration_number', $sacco->registration_number) }}">
-                            @error('registration_number')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="phone" class="form-label">Téléphone</label>
-                            <input type="tel" class="form-control @error('phone') is-invalid @enderror" id="phone" name="phone" value="{{ old('phone', $sacco->phone) }}">
-                            @error('phone')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="email" class="form-label">Email</label>
-                            <input type="email" class="form-control @error('email') is-invalid @enderror" id="email" name="email" value="{{ old('email', $sacco->email) }}">
-                            @error('email')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="address" class="form-label">Adresse</label>
-                            <textarea class="form-control @error('address') is-invalid @enderror" id="address" name="address" rows="3">{{ old('address', $sacco->address) }}</textarea>
-                            @error('address')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="primary_currency" class="form-label">Devise primaire *</label>
-                            <select class="form-select @error('primary_currency') is-invalid @enderror" id="primary_currency" name="primary_currency" required>
-                                <option value="">Sélectionnez une devise</option>
-                                <option value="USD" {{ (old('primary_currency', $sacco->primary_currency)) === 'USD' ? 'selected' : '' }}>USD (Dollar américain)</option>
-                                <option value="EUR" {{ (old('primary_currency', $sacco->primary_currency)) === 'EUR' ? 'selected' : '' }}>EUR (Euro)</option>
-                                <option value="CDF" {{ (old('primary_currency', $sacco->primary_currency)) === 'CDF' ? 'selected' : '' }}>CDF (Franc congolais)</option>
-                                <option value="UGX" {{ (old('primary_currency', $sacco->primary_currency)) === 'UGX' ? 'selected' : '' }}>UGX (Shilling ougandais)</option>
-                                <option value="KES" {{ (old('primary_currency', $sacco->primary_currency)) === 'KES' ? 'selected' : '' }}>KES (Shilling kényan)</option>
-                                <option value="TZS" {{ (old('primary_currency', $sacco->primary_currency)) === 'TZS' ? 'selected' : '' }}>TZS (Shilling tanzanien)</option>
-                            </select>
-                            @error('primary_currency')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="secondary_currency" class="form-label">Devise secondaire *</label>
-                            <select class="form-select @error('secondary_currency') is-invalid @enderror" id="secondary_currency" name="secondary_currency" required>
-                                <option value="">Sélectionnez une devise</option>
-                                <option value="USD" {{ (old('secondary_currency', $sacco->secondary_currency)) === 'USD' ? 'selected' : '' }}>USD (Dollar américain)</option>
-                                <option value="EUR" {{ (old('secondary_currency', $sacco->secondary_currency)) === 'EUR' ? 'selected' : '' }}>EUR (Euro)</option>
-                                <option value="CDF" {{ (old('secondary_currency', $sacco->secondary_currency)) === 'CDF' ? 'selected' : '' }}>CDF (Franc congolais)</option>
-                                <option value="UGX" {{ (old('secondary_currency', $sacco->secondary_currency)) === 'UGX' ? 'selected' : '' }}>UGX (Shilling ougandais)</option>
-                                <option value="KES" {{ (old('secondary_currency', $sacco->secondary_currency)) === 'KES' ? 'selected' : '' }}>KES (Shilling kényan)</option>
-                                <option value="TZS" {{ (old('secondary_currency', $sacco->secondary_currency)) === 'TZS' ? 'selected' : '' }}>TZS (Shilling tanzanien)</option>
-                            </select>
-                            @error('secondary_currency')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="status" class="form-label">Statut *</label>
-                            <select class="form-select @error('status') is-invalid @enderror" id="status" name="status" required>
-                                <option value="">Sélectionnez un statut</option>
-                                <option value="active" {{ (old('status', $sacco->status)) === 'active' ? 'selected' : '' }}>Actif</option>
-                                <option value="inactive" {{ (old('status', $sacco->status)) === 'inactive' ? 'selected' : '' }}>Inactif</option>
-                                <option value="suspended" {{ (old('status', $sacco->status)) === 'suspended' ? 'selected' : '' }}>Suspendu</option>
-                            </select>
-                            @error('status')
-                                <div class="invalid-feedback>{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="settings" class="form-label">Paramètres (JSON)</label>
-                            <textarea class="form-control @error('settings') is-invalid @enderror" id="settings" name="settings" rows="4">{{ old('settings', $sacco->settings) }}</textarea>
-                            <small class="form-text text-muted">Entrez les paramètres au format JSON, par exemple: {"interest_rate": 0.05, "loan_term_months": 12, "min_share_amount": 10000}</small>
-                            @error('settings')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                            <a href="{{ route('super-admin.sacos.index') }}" class="btn btn-secondary me-md-2">Annuler</a>
-                            <button type="submit" class="btn btn-primary">Mettre à jour le SACCO</button>
-                        </div>
-                    </form>
-                </div>
+    <form class="fm" id="sacco-form" method="POST" action="{{ route('super-admin.sacos.update', $sacco) }}">
+        @csrf
+        @method('PUT')
+        <div>
+            @foreach ($sections as [$title, $fields])
+                <section class="sd-box">
+                    <h2 style="margin-bottom: 20px">{{ $title }}</h2>
+                    <div class="fm-grid">
+                        @foreach ($fields as $name => [$label, $type, $current, $max, $wide])
+                            @php
+                                $needed = in_array($name, $required, true);
+                                $current = old($name, $current);
+                                $described = trim((isset($help[$name]) ? "{$name}-help " : '') . ($errors->has($name) ? "{$name}-error" : ''));
+                                $attributes = new \Illuminate\View\ComponentAttributeBag([
+                                    'id' => $name, 'name' => $name, 'class' => 'fm-input', 'required' => $needed, 'maxlength' => $max ?? false,
+                                    'autocomplete' => 'off', 'aria-describedby' => $described ?: false, 'aria-invalid' => $errors->has($name) ? 'true' : false,
+                                ]);
+                            @endphp
+                            <div @class(['fm-wide' => $wide])>
+                                <label for="{{ $name }}">{{ $label }}@if ($needed) <b aria-hidden="true">*</b>@endif</label>
+                                @if (is_array($type))
+                                    <select {{ $attributes }}>
+                                        @unless ($needed)<option value="">{{ __('sr_choose') }}</option>@endunless
+                                        @foreach ($type as $option => $text)
+                                            <option value="{{ $option }}" @selected($current === $option)>{{ $text }}</option>
+                                        @endforeach
+                                    </select>
+                                @elseif ($type === 'textarea')
+                                    <textarea {{ $attributes }} rows="3">{{ $current }}</textarea>
+                                @else
+                                    <input {{ $attributes }} type="{{ $type }}" value="{{ $current }}">
+                                @endif
+                                @isset($help[$name])<p class="fm-help" id="{{ $name }}-help">{{ $help[$name] }}</p>@endisset
+                                @error($name)<p class="fm-error" id="{{ $name }}-error">{{ $message }}</p>@enderror
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
+            <section class="sd-box">
+                <fieldset>
+                    <legend><h2>{{ __('sd_status') }}</h2></legend>
+                    <p class="fm-intro">{{ __('sv_status_help') }}</p>
+                    <div class="fm-choice">
+                        @foreach (['active', 'inactive', 'suspended'] as $state)
+                            <label class="fm-option"><input type="radio" name="status" value="{{ $state }}" required @checked(old('status', $sacco->status) === $state)>{{ __("sd_status_{$state}") }}</label>
+                        @endforeach
+                    </div>
+                    @error('status')<p class="fm-error">{{ $message }}</p>@enderror
+                </fieldset>
+            </section>
+            <div class="fm-send">
+                <button class="sd-btn" type="submit">{{ __('oa_save') }}</button>
+                <a class="sd-btn light" href="{{ route('super-admin.sacos.show', $sacco) }}">{{ __('cancel') }}</a>
             </div>
         </div>
-    </div>
+        <aside class="sd-box fm-side">
+            <h2>{{ __('sv_fixed') }}</h2>
+            <p class="fm-help">{{ __('sv_fixed_code', ['code' => $sacco->code]) }}</p>
+            <p class="fm-help">{{ __('sv_fixed_account') }}</p>
+            <a class="sd-btn light" style="margin-top: 16px" href="{{ route('super-admin.sacos.official-account', $sacco) }}">{{ __('oa_title') }}</a>
+        </aside>
+    </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.getElementById('sacco-form').addEventListener('focusout', ({ target }) => {
+        // 0990 000 000 is written the international way: +243990000000
+        const digits = target.type === 'tel' ? target.value.replace(/\D/g, '') : '';
+        if (/^0\d{9}$/.test(digits)) target.value = '+243' + digits.slice(1);
+    });
+</script>
+@endpush
