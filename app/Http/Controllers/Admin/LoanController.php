@@ -279,6 +279,7 @@ class LoanController extends Controller
         $completedLoans = LoanApplication::with(['user'])
             ->where('sacco_id', $saccoId)
             ->where('status', 'completed')
+            ->withMax('repayments as completed_on', 'paid_date')
             ->latest()
             ->paginate(15);
 

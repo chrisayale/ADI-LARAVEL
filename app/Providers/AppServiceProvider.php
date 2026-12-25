@@ -39,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
                     'countApproved' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'approved')->count(),
                     'countDisbursed' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'disbursed')->count(),
                     'countCompleted' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'completed')->count(),
-                    'countDefault' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'defaulter')->count(),
+                    'countDefault' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'defaulted')->count(),
                 ];
 
                 $view->with($loanCounts);

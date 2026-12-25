@@ -51,8 +51,10 @@ class DatabasePortabilityTest extends TestCase
 
     public function test_monthly_savings_totals(): void
     {
-        $dashboard = $this->actingAs($this->admin)->get('/admin/dashboard')->assertOk()->viewData('monthlySavings');
-        $this->assertMonthlyTotals($dashboard);
+        $dashboard = $this->actingAs($this->admin)->get('/admin/dashboard')->assertOk()->viewData('months');
+        $this->assertCount(now()->month, $dashboard);
+        $this->assertEquals([8000, 1000], [end($dashboard)['deposits'], end($dashboard)['withdrawals']]);
+        $this->assertEquals([8000, 1000], [array_sum(array_column($dashboard, 'deposits')), array_sum(array_column($dashboard, 'withdrawals'))]);
 
         $this->actingAs($this->admin)->get('/admin/reports/financial-summary')->assertOk();
         $this->actingAs($this->admin)

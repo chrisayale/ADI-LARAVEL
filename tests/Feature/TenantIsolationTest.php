@@ -47,9 +47,9 @@ class TenantIsolationTest extends TestCase
         $response = $this->actingAs($this->adminA)->get('/admin/dashboard');
 
         $response->assertOk();
-        // 2 members + admin A
-        $response->assertViewHas('totalMembers', 3);
-        $response->assertViewHas('pendingLoans', 1);
+        // Members only: the administrator is not one of them
+        $response->assertViewHas('memberCount', 2);
+        $response->assertViewHas('todo', ['pending' => 1]);
         $response->assertViewHas('totalSavings', fn ($v) => (float) $v === 1000.0);
         $response->assertViewHas('recentLoans', fn ($loans) => $loans->every(
             fn ($loan) => $loan->sacco_id === $this->saccoA->id
@@ -91,8 +91,10 @@ class TenantIsolationTest extends TestCase
         $response = $this->actingAs($orphanAdmin)->get('/admin/dashboard');
 
         $response->assertOk();
-        $response->assertViewHas('totalMembers', 0);
-        $response->assertViewHas('pendingLoans', 0);
+        $response->assertViewHas('memberCount', 0);
+        $response->assertViewHas('todo', []);
+        $response->assertViewHas('totalSavings', 0.0);
+        $response->assertViewHas('recentLoans', fn ($loans) => $loans->isEmpty());
     }
 
     public function test_removed_backdoor_and_debug_routes_are_gone(): void

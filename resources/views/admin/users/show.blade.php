@@ -413,12 +413,12 @@
                                 <tr>
                                     <td data-label="{{ __('date') }}">{{ $transaction->created_at->format('d M Y') }}</td>
                                     <td data-label="{{ __('type') }}">
-                                        <span class="badge bg-{{ $transaction->type == 'deposit' ? 'success' : 'info' }} px-3 py-2">
-                                            {{ translate_status($transaction->type) }}
+                                        <span class="badge bg-{{ $transaction->transaction_type == 'deposit' ? 'success' : 'info' }} px-3 py-2">
+                                            {{ translate_status($transaction->transaction_type) }}
                                         </span>
                                     </td>
-                                    <td data-label="{{ __('amount') }}>CDF {{ number_format($transaction->amount, 2) }}</td>
-                                    <td data-label="{{ __('reference') }}">{{ $transaction->reference_number ?? __('n_a') }}</td>
+                                    <td data-label="{{ __('amount') }}">CDF {{ number_format($transaction->amount, 2) }}</td>
+                                    <td data-label="{{ __('reference') }}">{{ $transaction->transaction_number ?? __('n_a') }}</td>
                                 </tr>
                                 @endforeach
                             </tbody>

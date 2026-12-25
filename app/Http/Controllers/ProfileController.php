@@ -194,13 +194,19 @@ class ProfileController extends Controller
             $stats['verified_loans'] = $user->assignedLoans()
                 ->where('status', 'verified')
                 ->count();
+            $stats['total_loans'] = $user->assignedLoans()->count();
+            $stats['pending_verification'] = $user->assignedLoans()
+                ->where('status', 'under_verification')
+                ->count();
         } elseif ($user->hasRole('admin')) {
             $stats['total_members'] = User::inCurrentSacco()->role('member')->count();
             $stats['total_treasurers'] = User::inCurrentSacco()->role('treasurer')->count();
             $stats['pending_loans'] = \App\Models\LoanApplication::pending()->count();
+            $stats['active_loans'] = \App\Models\LoanApplication::whereIn('status', ['disbursed', 'defaulted'])->count();
         } elseif ($user->hasRole('collector')) {
             $zoneIds = $user->zones->pluck('id')->toArray();
             $stats['zones_count'] = $user->zones->count();
+            $stats['total_members'] = User::inCurrentSacco()->role('member')->count();
             $stats['members_count'] = User::where('sacco_id', $user->sacco_id)
                 ->where('status', 'active')
                 ->whereHas('roles', fn($q) => $q->where('name', 'member'))

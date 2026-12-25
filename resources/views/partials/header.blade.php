@@ -70,7 +70,7 @@
 
                 <!-- Mobile Stats -->
                 <div class="d-flex d-md-none align-items-center ms-auto me-2">
-                    <div class="text-white text-end me-2 {{ auth()->user()?->hasRole('super_admin') ? 'd-none' : '' }}">
+                    <div class="text-white text-end me-2 {{ auth()->user()?->hasRole('member') ? '' : 'd-none' }}">
                         <small class="d-block opacity-75" style="font-size: 0.7rem;">{{ __('total_savings_short') }}</small>
                         <strong class="d-block fw-semibold" style="font-size: 0.85rem;">CDF {{ number_format(auth()->check() ? auth()->user()->total_savings ?? 0 : 0, 0) }}</strong>
                     </div>
@@ -82,7 +82,7 @@
                 @if(auth()->check() && auth()->user()->hasRole('admin'))
                 <div class="text-white text-center me-3 me-xl-4">
                     <small class="d-block opacity-75" style="font-size: 0.75rem;">{{ __('total_members') }}</small>
-                    <strong class="d-block fs-6 fw-semibold lh-1">{{ \App\Models\User::inCurrentSacco()->count() }}</strong>
+                    <strong class="d-block fs-6 fw-semibold lh-1">{{ \App\Models\User::inCurrentSacco()->whereHas('roles', fn ($roles) => $roles->where('name', 'member'))->count() }}</strong>
                 </div>
                 <div class="vr text-white opacity-25 mx-2 d-none d-xl-block" style="height: 1.5rem;"></div>
                 <div class="text-white text-center">
