@@ -1,135 +1,111 @@
 @extends('layouts.app')
 
+@section('title', __('sd_create') . ' - ADI-digital')
+
+@include('partials.dashboard-styles')
+@include('partials.form-styles')
+
+@php
+    // Field: [label, type, required, placeholder, max length, wide]
+    $sections = [
+        [__('sr_step_sacco'), __('sc_sacco_intro'), [
+            'name' => [__('sacco_name'), 'text', true, __('sr_name_example'), 255, true],
+            'phone_number' => [__('official_mobile_money_number'), 'tel', true, '+243 990 000 000', 20, false],
+            'email' => [__('sc_contact_email'), 'email', false, 'contact@exemple.cd', 255, false],
+            'description' => [__('sc_description'), 'textarea', false, '', 5000, true],
+        ]],
+        [__('sr_step_location'), __('sr_step_location_intro'), [
+            'province' => [__('province'), 'select', true, __('sr_choose'), null, true],
+            'territory' => [__('territory_commune'), 'text', true, __('sr_territory_example'), 100, false],
+            'city_village' => [__('city_village_quarter'), 'text', true, __('sr_city_example'), 100, false],
+            'address' => [__('detailed_address_optional'), 'textarea', false, __('address_placeholder'), 255, true],
+        ]],
+        [__('sc_contact'), __('sc_contact_intro'), [
+            'applicant_name' => [__('sc_contact_name'), 'text', true, __('sr_your_name_example'), 255, false],
+            'applicant_role' => [__('applicant_role'), 'text', true, __('sr_role_example'), 100, false],
+            'applicant_phone' => [__('sc_contact_phone'), 'tel', true, '+243 990 000 000', 20, false],
+            'applicant_email' => [__('sc_contact_person_email'), 'email', false, 'nom@exemple.cd', 255, false],
+        ]],
+    ];
+    $help = ['phone_number' => __('mobile_money_description') . '.'];
+@endphp
+
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="title">Nouveau SACCO</h2>
-                </div>
+<div class="sd">
+    <div class="sd-head">
+        <div>
+            <h1>{{ __('sd_create') }}</h1>
+            <p>{{ __('sc_intro') }}</p>
+        </div>
+        <a class="sd-btn light" href="{{ route('super-admin.sacos.index') }}">{{ __('sd_all_saccos') }}</a>
+    </div>
 
-                <div class="card-body">
-                    @if (session('error'))
-                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                            {{ session('error') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    @endif
+    @if ($errors->any())
+        <p class="fm-alert" role="alert">{{ __('sr_fix_errors') }}</p>
+    @endif
 
-                    <form action="{{ route('super-admin.sacos.store') }}" method="POST">
-                        @csrf
-
-                        <!-- Informations sur le SACCO -->
-                        <div class="mb-4">
-                            <h6 class="text-muted">Informations sur le SACCO</h6>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Nom du SACCO *</label>
-                                    <input type="text" name="name" class="form-control" required value="{{ old('name') }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">
-                                        Numéro Mobile Money officiel du SACCO *
-                                        <span class="text-muted fw-normal">(Numéro où l'argent des membres sera déposé)</span>
-                                    </label>
-                                    <input type="tel" name="phone_number" class="form-control" required value="{{ old('phone_number') }}">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Email officiel du SACCO (optionnel)</label>
-                                <input type="email" name="email" class="form-control" value="{{ old('email') }}">
-                            </div>
-                        </div>
-
-                        <!-- Localisation du SACCO -->
-                        <div class="mb-4">
-                            <h6 class="text-muted">Localisation du SACCO *</h6>
-                            <div class="row">
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label">Province *</label>
-                                    <select name="province" class="form-select" required>
-                                        <option value="">-- Sélectionnez une province --</option>
-                                        <option value="Kinshasa" {{ old('province') == 'Kinshasa' ? 'selected' : '' }}>Kinshasa</option>
-                                        <option value="Kongo Central" {{ old('province') == 'Kongo Central' ? 'selected' : '' }}>Kongo Central</option>
-                                        <option value="Kwango" {{ old('province') == 'Kwango' ? 'selected' : '' }}>Kwango</option>
-                                        <option value="Kwilu" {{ old('province') == 'Kwilu' ? 'selected' : '' }}>Kwilu</option>
-                                        <option value="Kasai" {{ old('province') == 'Kasai' ? 'selected' : '' }}>Kasai</option>
-                                        <option value="Kasai Central" {{ old('province') == 'Kasai Central' ? 'selected' : '' }}>Kasai Central</option>
-                                        <option value="Kasai Oriental" {{ old('province') == 'Kasai Oriental' ? 'selected' : '' }}>Kasai Oriental</option>
-                                        <option value="Lomami" {{ old('province') == 'Lomami' ? 'selected' : '' }}>Lomami</option>
-                                        <option value="Sankuru" {{ old('province') == 'Sankuru' ? 'selected' : '' }}>Sankuru</option>
-                                        <option value="Maniema" {{ old('province') == 'Maniema' ? 'selected' : '' }}>Maniema</option>
-                                        <option value="Sud-Kivu" {{ old('province') == 'Sud-Kivu' ? 'selected' : '' }}>Sud-Kivu</option>
-                                        <option value="Nord-Kivu" {{ old('province') == 'Nord-Kivu' ? 'selected' : '' }}>Nord-Kivu</option>
-                                        <option value="Ituri" {{ old('province') == 'Ituri' ? 'selected' : '' }}>Ituri</option>
-                                        <option value="Haut-Uele" {{ old('province') == 'Haut-Uele' ? 'selected' : '' }}>Haut-Uele</option>
-                                        <option value="Bas-Uele" {{ old('province') == 'Bas-Uele' ? 'selected' : '' }}>Bas-Uele</option>
-                                        <option value="Nord-Ubangi" {{ old('province') == 'Nord-Ubangi' ? 'selected' : '' }}>Nord-Ubangi</option>
-                                        <option value="Sud-Ubangi" {{ old('province') == 'Sud-Ubangi' ? 'selected' : '' }}>Sud-Ubangi</option>
-                                        <option value="Équateur" {{ old('province') == 'Équateur' ? 'selected' : '' }}>Équateur</option>
-                                        <option value="Mongala" {{ old('province') == 'Mongala' ? 'selected' : '' }}>Mongala</option>
-                                        <option value="Tshuapa" {{ old('province') == 'Tshuapa' ? 'selected' : '' }}>Tshuapa</option>
-                                        <option value="Tshopo" {{ old('province') == 'Tshopo' ? 'selected' : '' }}>Tshopo</option>
-                                        <option value="Haut-Lomami" {{ old('province') == 'Haut-Lomami' ? 'selected' : '' }}>Haut-Lomami</option>
-                                        <option value="Lualaba" {{ old('province') == 'Lualaba' ? 'selected' : '' }}>Lualaba</option>
-                                        <option value="Haut-Katanga" {{ old('province') == 'Haut-Katanga' ? 'selected' : '' }}>Haut-Katanga</option>
-                                        <option value="Tanganyika" {{ old('province') == 'Tanganyika' ? 'selected' : '' }}>Tanganyika</option>
+    <form class="fm" id="sacco-form" method="POST" action="{{ route('super-admin.sacos.store') }}">
+        @csrf
+        <div>
+            @foreach ($sections as [$title, $intro, $fields])
+                <section class="sd-box">
+                    <h2>{{ $title }}</h2>
+                    <p class="fm-intro">{{ $intro }}</p>
+                    <div class="fm-grid">
+                        @foreach ($fields as $name => [$label, $type, $required, $placeholder, $max, $wide])
+                            @php
+                                $described = trim((isset($help[$name]) ? "{$name}-help " : '') . ($errors->has($name) ? "{$name}-error" : ''));
+                                $attributes = new \Illuminate\View\ComponentAttributeBag([
+                                    'id' => $name, 'name' => $name, 'class' => 'fm-input', 'required' => $required, 'maxlength' => $max ?? false,
+                                    'autocomplete' => 'off', 'aria-describedby' => $described ?: false, 'aria-invalid' => $errors->has($name) ? 'true' : false,
+                                ]);
+                            @endphp
+                            <div @class(['fm-wide' => $wide])>
+                                <label for="{{ $name }}">{{ $label }}@if ($required) <b aria-hidden="true">*</b>@endif</label>
+                                @if ($type === 'textarea')
+                                    <textarea {{ $attributes }} rows="3" placeholder="{{ $placeholder }}">{{ old($name) }}</textarea>
+                                @elseif ($type === 'select')
+                                    <select {{ $attributes }}>
+                                        <option value="">{{ $placeholder }}</option>
+                                        @foreach (config('provinces') as $province)
+                                            <option value="{{ $province }}" @selected(old($name) === $province)>{{ $province }}</option>
+                                        @endforeach
                                     </select>
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label">Territoire / Commune *</label>
-                                    <input type="text" name="territory" class="form-control" required value="{{ old('territory') }}">
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label">Ville / Village / Quartier *</label>
-                                    <input type="text" name="city_village" class="form-control" required value="{{ old('city_village') }}">
-                                </div>
+                                @else
+                                    <input {{ $attributes }} type="{{ $type }}" value="{{ old($name) }}" placeholder="{{ $placeholder }}">
+                                @endif
+                                @isset($help[$name])<p class="fm-help" id="{{ $name }}-help">{{ $help[$name] }}</p>@endisset
+                                @error($name)<p class="fm-error" id="{{ $name }}-error">{{ $message }}</p>@enderror
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label">Adresse physique détaillée (facultatif)</label>
-                                <textarea name="address" class="form-control" rows="2">{{ old('address') }}</textarea>
-                            </div>
-                        </div>
-
-                        <!-- Informations du demandeur -->
-                        <div class="mb-4">
-                            <h6 class="text-muted">Informations du demandeur *</h6>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Nom complet du demandeur *</label>
-                                    <input type="text" name="applicant_name" class="form-control" required value="{{ old('applicant_name') }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Fonction / Rôle dans le SACCO *</label>
-                                    <input type="text" name="applicant_role" class="form-control" required value="{{ old('applicant_role') }}">
-                                </div>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Email de contact du demandeur (optionnel)</label>
-                                    <input type="email" name="applicant_email" class="form-control" value="{{ old('applicant_email') }}">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label">Téléphone de contact du demandeur *</label>
-                                    <input type="tel" name="applicant_phone" class="form-control" required value="{{ old('applicant_phone') }}">
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Motif / Description -->
-                        <div class="mb-4">
-                            <h6 class="text-muted">Motif / Description</h6>
-                            <textarea name="description" class="form-control" rows="4" placeholder="Décrivez brièvement votre projet de SACCO...">{{ old('description') }}</textarea>
-                        </div>
-
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg">Créer le SACCO</button>
-                        </div>
-                    </form>
-                </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
+            <div class="fm-send">
+                <button class="sd-btn" type="submit">{{ __('sc_submit') }}</button>
+                <a class="sd-btn light" href="{{ route('super-admin.sacos.index') }}">{{ __('cancel') }}</a>
             </div>
         </div>
-    </div>
+        <aside class="sd-box fm-side">
+            <h2>{{ __('sc_next') }}</h2>
+            <ol><li>{{ __('sc_next_1') }}</li><li>{{ __('sc_next_2') }}</li><li>{{ __('sc_next_3') }}</li></ol>
+        </aside>
+    </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+{
+    const form = document.getElementById('sacco-form'), send = form.querySelector('[type=submit]');
+    form.addEventListener('focusout', ({ target }) => {
+        // 0990 000 000 is written the international way: +243990000000
+        const digits = target.type === 'tel' ? target.value.replace(/\D/g, '') : '';
+        if (/^0\d{9}$/.test(digits)) target.value = '+243' + digits.slice(1);
+    });
+    // One click, one SACCO
+    form.addEventListener('submit', () => send.disabled = true);
+    window.addEventListener('pageshow', () => send.disabled = false);
+}
+</script>
+@endpush

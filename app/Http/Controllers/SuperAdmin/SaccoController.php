@@ -4,7 +4,6 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Sacco;
-use App\Models\User;
 use App\Models\Zone;
 use App\Services\SaccoCodeGenerator;
 use App\Services\SaccoOfficialAccountService;
@@ -13,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Support\TenantContext;
 use App\Services\TenantResolver;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\View;
@@ -101,54 +101,57 @@ class SaccoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        // Validate the request fields matching the request sacco form
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'phone_number' => 'required|string|max:20',
+        $phone = 'regex:/^[\d\s+().-]{9,20}$/';
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255', function ($attribute, $value, $fail) {
+                if (is_string($value) && Sacco::where('name', trim($value))->orWhereRaw('LOWER(name) = ?', [mb_strtolower(trim($value))])->exists()) {
+                    $fail(__('sc_name_taken'));
+                }
+            }],
+            'phone_number' => ['required', 'string', $phone],
             'email' => 'nullable|email|max:255',
-            'province' => 'required|string|max:100',
+            'province' => ['required', Rule::in(config('provinces'))],
             'territory' => 'required|string|max:100',
             'city_village' => 'required|string|max:100',
-            'address' => 'nullable|string',
+            'address' => 'nullable|string|max:255',
             'applicant_name' => 'required|string|max:255',
             'applicant_role' => 'required|string|max:100',
             'applicant_email' => 'nullable|email|max:255',
-            'applicant_phone' => 'required|string|max:20',
-            'description' => 'nullable|string',
+            'applicant_phone' => ['required', 'string', $phone],
+            'description' => 'nullable|string|max:5000',
+        ], [
+            'required' => __('sr_required'),
+            'email' => __('sr_bad_email'),
+            'regex' => __('sr_bad_phone'),
         ]);
 
-        // Generate a unique SACCO code using service
-        $code = $codeGenerator->generate();
+        // Like an approved request: the SACCO and its administrator, or nothing
+        [$sacco, $user, $password] = DB::transaction(function () use ($data, $codeGenerator) {
+            $sacco = Sacco::create([
+                'name' => trim($data['name']),
+                'code' => $codeGenerator->generate(),
+                'mobile_money' => $data['phone_number'],
+                'physical_address' => $data['address'] ?? null,
+                'status' => 'active',
+                'province' => $data['province'],
+                'territory' => $data['territory'],
+                'city_quartier' => $data['city_village'],
+                'applicant_name' => $data['applicant_name'],
+                'applicant_role' => $data['applicant_role'],
+                'applicant_email' => $data['applicant_email'] ?? null,
+                'applicant_phone' => $data['applicant_phone'],
+                'description' => $data['description'] ?? null,
+                'settings' => array_filter(['contact_email' => $data['email'] ?? null]),
+            ]);
+            [$user, $password] = SaccoOfficialAccountService::create($sacco);
+            $sacco->update(['official_email' => $user->email]);
 
-        // Prepare settings array with extra fields
-        $settings = [
-            'province' => $request->province,
-            'territory' => $request->territory,
-            'city_village' => $request->city_village,
-            'applicant_name' => $request->applicant_name,
-            'applicant_role' => $request->applicant_role,
-            'applicant_email' => $request->applicant_email,
-            'applicant_phone' => $request->applicant_phone,
-            'description' => $request->description,
-        ];
+            return [$sacco, $user, $password];
+        });
 
-        // Create the SACCO with mapped fields and defaults
-        $sacco = Sacco::create([
-            'name' => $request->name,
-            'code' => $code,
-            'registration_number' => null, // Not provided in request form
-            'mobile_money' => $request->phone_number,
-            'official_email' => $request->email,
-            'physical_address' => $request->address,
-            'primary_currency' => 'CDF', // Default values
-            'secondary_currency' => 'CDF', // Default values
-            'status' => 'active', // Default status
-            'settings' => $settings,
-        ]);
-
-        // Redirect with success message
-        return Redirect::route('super-admin.sacos.index')
-            ->with('success', 'SACCO créé avec succès.');
+        return Redirect::route('super-admin.sacos.official-account', $sacco)
+            ->with('success', __('sc_created', ['name' => $sacco->name, 'code' => $sacco->code]))
+            ->with('official_credentials', ['email' => $user->email, 'password' => $password]);
     }
 
     /**
@@ -331,15 +334,10 @@ class SaccoController extends Controller
      */
     public function editOfficialAccount(Request $request, Sacco $sacco)
     {
-        // Find the official user account for this SACCO
-        $officialUser = User::where('sacco_id', $sacco->id)
-            ->where('name', 'Compte Officiel - ' . $sacco->name)
-            ->first();
+        $officialUser = SaccoOfficialAccountService::find($sacco);
+        $suggestedEmail = $officialUser ? null : SaccoOfficialAccountService::availableEmail($sacco->name);
 
-        // If no official account exists, we'll handle this in the view
-        // but we should ideally create one or show an error
-
-        return view('super-admin.sacos.official-account', compact('sacco', 'officialUser'));
+        return view('super-admin.sacos.official-account', compact('sacco', 'officialUser', 'suggestedEmail'));
     }
 
     /**
@@ -347,56 +345,49 @@ class SaccoController extends Controller
      */
     public function updateOfficialAccount(Request $request, Sacco $sacco)
     {
-        // Validate the request
-        $validated = $request->validate([
-            'email' => ['required', 'email', 'max:255', 'regex:/@adi\.com$/', Rule::unique('users', 'email')->ignore($this->getOfficialUserId($sacco))],
-            'password' => 'nullable|min:8|confirmed',
-            'status' => 'in:active,inactive',
+        $officialUser = SaccoOfficialAccountService::find($sacco);
+        if (is_string($request->email)) {
+            $request->merge(['email' => mb_strtolower(trim($request->email))]);
+        }
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255', 'regex:/@adi\.com$/', Rule::unique('users', 'email')->ignore($officialUser?->id)],
+            'password' => 'nullable|string|min:8|max:72',
+            'status' => 'nullable|in:active,inactive',
+        ], [
+            'email.required' => __('sr_required'),
+            'email.email' => __('sr_bad_email'),
+            'email.regex' => __('oa_email_help'),
+            'email.unique' => __('oa_email_taken'),
+            'password.min' => __('oa_password_short'),
         ]);
 
-        // Find the official user account for this SACCO
-        $officialUser = User::where('sacco_id', $sacco->id)
-            ->where('name', 'Compte Officiel - ' . $sacco->name)
-            ->first();
+        $password = DB::transaction(function () use ($sacco, $officialUser, $data) {
+            $password = $data['password'] ?? null;
+            if (!$officialUser) {
+                [, $password] = SaccoOfficialAccountService::create($sacco, $data['email'], $password);
+            } else {
+                $officialUser->email = $data['email'];
+                $officialUser->status = $data['status'] ?? $officialUser->status;
+                if ($password) {
+                    $officialUser->password = Hash::make($password);
+                }
+                $officialUser->save();
+                // Accounts created before this rule had no role, so they could not manage their SACCO
+                if (!$officialUser->hasRole('admin')) {
+                    $officialUser->assignRole('admin');
+                }
+            }
+            $sacco->update(['official_email' => $data['email']]);
 
-        if (!$officialUser) {
-            // SACCO created directly by the super admin: it has no account yet
-            [$officialUser, $password] = SaccoOfficialAccountService::create($sacco, $validated['email'], $validated['password'] ?? null);
-            session()->flash('official_credentials', ['email' => $officialUser->email, 'password' => $password]);
-        }
+            return $password;
+        });
 
-        // Update the official account
-        $officialUser->email = $validated['email'];
-        if (isset($validated['password'])) {
-            $officialUser->password = Hash::make($validated['password']);
-        }
-        if (isset($validated['status'])) {
-            $officialUser->status = $validated['status'];
-        }
-        $officialUser->save();
-        // Accounts created before this rule had no role, so they could not manage their SACCO
-        if (!$officialUser->hasRole('admin')) {
-            $officialUser->assignRole('admin');
-        }
+        $redirect = Redirect::route('super-admin.sacos.official-account', $sacco)
+            ->with('success', __($officialUser ? 'oa_saved' : 'oa_created'));
 
-        // Also update the SACCO's email to match the official account email
-        $sacco->official_email = $validated['email'];
-        $sacco->save();
-
-        return Redirect::route('super-admin.sacos.official-account', $sacco->id)
-            ->with('success', 'Compte officiel mis à jour avec succès.');
-    }
-
-    /**
-     * Helper method to get the official user ID for a SACCO.
-     */
-    private function getOfficialUserId(Sacco $sacco)
-    {
-        $officialUser = User::where('sacco_id', $sacco->id)
-            ->where('name', 'Compte Officiel - ' . $sacco->name)
-            ->first();
-
-        return $officialUser ? $officialUser->id : null;
+        return $password
+            ? $redirect->with('official_credentials', ['email' => $data['email'], 'password' => $password])
+            : $redirect;
     }
 
     /**

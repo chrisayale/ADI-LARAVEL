@@ -29,7 +29,17 @@ class SaccoOfficialAccountService
         return [$user, $password];
     }
 
-    private static function availableEmail(string $saccoName): string
+    /** The official account of a SACCO, even after the SACCO was renamed. */
+    public static function find(Sacco $sacco): ?User
+    {
+        return User::where('sacco_id', $sacco->id)
+            ->where(fn ($query) => $query->where('name', 'like', 'Compte Officiel - %')
+                ->orWhere(fn ($query) => $query->whereNotNull('email')->where('email', $sacco->official_email)
+                    ->whereHas('roles', fn ($roles) => $roles->where('name', 'admin'))))
+            ->orderBy('id')->first();
+    }
+
+    public static function availableEmail(string $saccoName): string
     {
         $name = preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii($saccoName))) ?: 'sacco';
         $email = "{$name}@adi.com";

@@ -3,9 +3,7 @@
 @section('title', __('request_sacco_title') . ' - ADI-digital')
 
 @php
-    $provinces = ['Kinshasa', 'Kongo Central', 'Kwango', 'Kwilu', 'Mai-Ndombe', 'Kasai', 'Kasai Central', 'Kasai Oriental',
-        'Lomami', 'Sankuru', 'Maniema', 'Sud-Kivu', 'Nord-Kivu', 'Ituri', 'Haut-Uele', 'Bas-Uele', 'Nord-Ubangi',
-        'Sud-Ubangi', 'Équateur', 'Mongala', 'Tshuapa', 'Tshopo', 'Haut-Lomami', 'Lualaba', 'Haut-Katanga', 'Tanganyika'];
+    $provinces = config('provinces');
 
     // One entry per step. Field: [label, type, required, icon, placeholder, max length, autocomplete, wide]
     $steps = [

@@ -178,9 +178,7 @@ class SaccoController extends Controller
     public function toggleOfficialAccount(Sacco $sacco)
     {
         // Find the official user account for this SACCO
-        $officialUser = \App\Models\User::where('sacco_id', $sacco->id)
-            ->where('name', 'Compte Officiel - ' . $sacco->name)
-            ->first();
+        $officialUser = \App\Models\SaccoOfficialAccountService::find($sacco);
 
         if (!$officialUser) {
             return back()->with('error', 'Compte officiel non trouvé pour ce SACCO.');
@@ -247,9 +245,7 @@ class SaccoController extends Controller
         ]);
 
         // Find the official user account for this SACCO
-        $officialUser = User::where('sacco_id', $sacco->id)
-            ->where('name', 'Compte Officiel - ' . $sacco->name)
-            ->first();
+        $officialUser = SaccoOfficialAccountService::find($sacco);
 
         if (!$officialUser) {
             // SACCO created directly by the super admin: it has no account yet
@@ -284,9 +280,7 @@ class SaccoController extends Controller
      */
     private function getOfficialUserId(Sacco $sacco)
     {
-        $officialUser = User::where('sacco_id', $sacco->id)
-            ->where('name', 'Compte Officiel - ' . $sacco->name)
-            ->first();
+        $officialUser = SaccoOfficialAccountService::find($sacco);
 
         return $officialUser ? $officialUser->id : null;
     }

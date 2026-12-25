@@ -70,9 +70,7 @@ class RequestSacco extends Model
     {
         $sacco = $this->sacco;
         if ($sacco) {
-            return User::where('sacco_id', $sacco->id)
-                ->where('name', 'Compte Officiel - ' . $sacco->name)
-                ->first();
+            return \App\Services\SaccoOfficialAccountService::find($sacco);
         }
         return null;
     }
