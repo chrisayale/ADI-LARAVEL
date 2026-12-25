@@ -213,4 +213,38 @@ class SaccoRequestTest extends TestCase
 
         $this->assertSame(0, RequestSacco::count());
     }
+
+    public function test_the_requests_page_filters_and_searches(): void
+    {
+        $this->submitRequest(['name' => 'Umoja Goma']);
+        $this->submitRequest(['name' => 'Tujenge', 'applicant_phone' => '+243970000009'])->update(['status' => 'approved']);
+        $this->submitRequest(['name' => 'Faida'])->update(['status' => 'rejected']);
+        $page = '/admin/request-sacco';
+
+        $this->actingAs($this->superAdmin)->get($page)->assertOk()
+            ->assertViewHas('counts', ['pending' => 1, 'approved' => 1, 'rejected' => 1, 'all' => 3])
+            ->assertSee('Une demande attend votre décision.')->assertSee('Umoja Goma')->assertDontSee('Tujenge')
+            ->assertSee('aria-current="page" >En attente', false);
+        $this->get("{$page}?status=all")->assertSee('Umoja Goma')->assertSee('Tujenge')->assertSee('Faida');
+        $this->get("{$page}?status=all&q=UMOJA")->assertSee('Umoja Goma')->assertDontSee('Tujenge');
+        $this->get("{$page}?status=all&q=970000009")->assertSee('Tujenge')->assertDontSee('Faida');
+        $this->get("{$page}?q=introuvable")->assertSee('Aucun résultat pour « introuvable »')
+            ->assertSee('Une demande attend votre décision.');
+        $this->get("{$page}?status[]=x&q[]=y")->assertOk()->assertSee('Umoja Goma');
+    }
+
+    public function test_the_requests_page_is_clear_when_empty_and_when_long(): void
+    {
+        $this->actingAs($this->superAdmin);
+        foreach (['pending', 'approved', 'rejected', 'all'] as $status) {
+            $html = $this->get("/admin/request-sacco?status={$status}")->assertOk()->getContent();
+            $this->assertDoesNotMatchRegularExpression('/\brq_[a-z]|showing_entries/', strip_tags($html));
+        }
+
+        foreach (range(1, 16) as $n) {
+            RequestSacco::create(['code' => "REQ-T{$n}", 'status' => 'pending'] + array_merge(self::FORM, ['name' => "Groupe {$n}."]));
+        }
+        $this->get('/admin/request-sacco')->assertSee('1 à 15 sur 16')->assertSee('Groupe 16.')->assertDontSee('Groupe 1.');
+        $this->get('/admin/request-sacco?page=2')->assertSee('Groupe 1.')->assertSee('16 demandes attendent votre décision.');
+    }
 }

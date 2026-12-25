@@ -29,16 +29,36 @@ class RequestSaccoController extends Controller
             abort(403, 'Only a Super Admin can access this page.');
         }
 
-        $status = $request->input('status', 'pending');
-        $query = RequestSacco::with('requester');
+        $status = $request->input('status');
+        $status = in_array($status, ['pending', 'approved', 'rejected', 'all'], true) ? $status : 'pending';
+        $search = $request->input('q');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
 
-        if ($status !== 'all') {
-            $query->where('status', $status);
-        }
+        $matching = RequestSacco::query()->when($search !== '', function ($query) use ($search) {
+            // Lower case on both sides: PostgreSQL makes a difference between "Umoja" and "umoja"
+            $like = '%' . mb_strtolower($search) . '%';
+            $query->where(function ($query) use ($like) {
+                foreach (['name', 'code', 'applicant_name', 'applicant_phone', 'phone_number'] as $column) {
+                    $query->orWhereRaw("LOWER({$column}) LIKE ?", [$like]);
+                }
+            });
+        });
 
-        $requests = $query->orderBy('created_at', 'desc')->paginate(15);
+        $byStatus = (clone $matching)->toBase()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $counts = [
+            'pending' => (int) ($byStatus['pending'] ?? 0),
+            'approved' => (int) ($byStatus['approved'] ?? 0),
+            'rejected' => (int) ($byStatus['rejected'] ?? 0),
+            'all' => (int) $byStatus->sum(),
+        ];
 
-        return view('admin.sacco-requests.index', compact('requests', 'status'));
+        $requests = $matching->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->latest()->latest('id')->paginate(15)->withQueryString();
+
+        // Not reduced by the search, unlike the counts of the tabs
+        $waiting = RequestSacco::where('status', 'pending')->count();
+
+        return view('admin.sacco-requests.index', compact('requests', 'status', 'search', 'counts', 'waiting'));
     }
 
     /**
