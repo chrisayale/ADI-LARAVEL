@@ -387,7 +387,7 @@
                 @endif
 
                 @if(session('warning'))
-                <div class="toast align-items-center text-white bg-warning border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4000">
+                <div class="toast align-items-center text-dark bg-warning border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4000">
                     <div class="d-flex">
                         <div class="toast-body d-flex align-items-center">
                             <i class="fas fa-exclamation-triangle me-2"></i>
@@ -399,7 +399,7 @@
                 @endif
 
                 @if(session('info'))
-                <div class="toast align-items-center text-white bg-info border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4000">
+                <div class="toast align-items-center text-dark bg-info border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4000">
                     <div class="d-flex">
                         <div class="toast-body d-flex align-items-center">
                             <i class="fas fa-info-circle me-2"></i>
@@ -424,6 +424,16 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <!-- Bootstrap Bundle with Popper -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Show the messages left by the last action, unless the page already displays them itself
+    document.querySelectorAll('#toastContainer .toast').forEach(toast => {
+        const text = toast.querySelector('.toast-body').textContent.trim();
+        if ([...document.querySelectorAll('.main-content .alert')].some(alert => alert.textContent.includes(text))) return;
+        // A problem stays until it is closed
+        const problem = toast.matches('.bg-danger, .bg-warning');
+        new bootstrap.Toast(toast, { autohide: !problem, delay: 8000 }).show();
+    });
+</script>
 
 <!-- Chart.js (for charts) -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

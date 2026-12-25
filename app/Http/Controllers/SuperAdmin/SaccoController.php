@@ -5,8 +5,10 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\Sacco;
 use App\Models\User;
+use App\Models\Zone;
 use App\Services\SaccoCodeGenerator;
 use App\Services\SaccoOfficialAccountService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Support\TenantContext;
@@ -14,7 +16,6 @@ use App\Services\TenantResolver;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -33,10 +34,42 @@ class SaccoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        // Get all SACCOs with pagination
-        $sacos = Sacco::orderBy('name')->paginate(10);
+        $status = $request->input('status');
+        $status = in_array($status, ['active', 'inactive', 'suspended'], true) ? $status : 'all';
+        $search = $request->input('q');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
 
-        return view('super-admin.sacos.index', compact('sacos'));
+        $matching = Sacco::query()->when($search !== '', function ($query) use ($search) {
+            // Lower case on both sides: PostgreSQL makes a difference between "Umoja" and "umoja"
+            $like = '%' . mb_strtolower($search) . '%';
+            $query->where(function ($query) use ($like) {
+                foreach (['name', 'code', 'registration_number', 'official_email', 'mobile_money'] as $column) {
+                    $query->orWhereRaw("LOWER({$column}) LIKE ?", [$like]);
+                }
+            });
+        });
+
+        $byStatus = (clone $matching)->toBase()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $counts = ['all' => (int) $byStatus->sum(), 'active' => (int) ($byStatus['active'] ?? 0), 'inactive' => (int) ($byStatus['inactive'] ?? 0)];
+        // Rare: only shown when there is one
+        if ($status === 'suspended' || isset($byStatus['suspended'])) {
+            $counts['suspended'] = (int) ($byStatus['suspended'] ?? 0);
+        }
+
+        $withRole = fn (string $role) => fn ($query) => $query->whereHas('roles', fn ($roles) => $roles->where('name', $role));
+        $saccos = $matching->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->with(['users' => fn ($query) => $withRole('admin')($query)->orderBy('id')])
+            ->withCount(['users', 'users as members_count' => $withRole('member')])
+            ->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
+
+        return view('super-admin.sacos.index', [
+            'saccos' => $saccos,
+            'status' => $status,
+            'search' => $search,
+            'counts' => $counts,
+            'total' => Sacco::count(),
+            'defaultId' => Sacco::default()->id,
+        ]);
     }
 
     /**
@@ -185,7 +218,7 @@ class SaccoController extends Controller
 
         // Redirect with success message
         return Redirect::route('super-admin.sacos.index')
-            ->with('success', 'SACCO actualizado con éxito.');
+            ->with('success', __('sl_updated', ['name' => $sacco->name]));
     }
 
     /**
@@ -202,12 +235,23 @@ class SaccoController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        // Delete the SACCO
-        $sacco->delete();
+        // The site needs the default SACCO, and a SACCO in use holds members and money
+        if ($sacco->is(Sacco::default())) {
+            return Redirect::back()->with('error', __('sl_delete_default'));
+        }
+        if ($sacco->users()->exists() || Zone::withoutGlobalScopes()->where('sacco_id', $sacco->id)->exists()) {
+            return Redirect::back()->with('error', __('sl_delete_used', ['name' => $sacco->name]));
+        }
 
-        // Redirect with success message
+        try {
+            $sacco->delete();
+        } catch (QueryException $e) {
+            // Other data still belongs to it: the database refuses
+            return Redirect::back()->with('error', __('sl_delete_used', ['name' => $sacco->name]));
+        }
+
         return Redirect::route('super-admin.sacos.index')
-            ->with('success', 'SACCO eliminado con éxito.');
+            ->with('success', __('sl_deleted', ['name' => $sacco->name]));
     }
 
     /**
@@ -235,7 +279,7 @@ class SaccoController extends Controller
 
             // Redirect back with success message
             return Redirect::back()
-                ->with('success', 'Contexto SACCO cambiado con éxito.');
+                ->with('success', 'SACCO sélectionné.');
         } catch (\Exception $e) {
             // Redirect back with error message
             return Redirect::back()
@@ -262,7 +306,7 @@ class SaccoController extends Controller
 
         // Redirect back with success message
         return Redirect::back()
-            ->with('success', 'Contexto SACCO eliminado con éxito.');
+            ->with('success', 'Aucun SACCO sélectionné.');
     }
 
     /**
@@ -270,29 +314,16 @@ class SaccoController extends Controller
      */
     public function toggleStatus(Request $request, Sacco $sacco)
     {
-        try {
-            // Check if the user is a Super Admin
-            if (!Gate::forUser($request->user())->allows('update', $sacco)) {
-                abort(403, 'Unauthorized action.');
-            }
-
-            // Toggle the status between active and inactive
-            $sacco->status = ($sacco->status === 'active') ? 'inactive' : 'active';
-            $sacco->save();
-
-            $statusText = $sacco->status === 'active' ? 'activado' : 'desactivado';
-
-            return Redirect::route('super-admin.sacos.index')
-                ->with('success', "El SACCO ha sido $statusText con éxito.");
-        } catch (\Throwable $e) {
-            Log::error('Error toggling SACCO status: ' . $e->getMessage(), [
-                'sacco_id' => $sacco->id,
-                'exception' => $e
-            ]);
-
-            return Redirect::back()
-                ->with('error', 'Ha ocurrido un error al actualizar el estado.');
+        // Check if the user is a Super Admin
+        if (!Gate::forUser($request->user())->allows('update', $sacco)) {
+            abort(403, 'Unauthorized action.');
         }
+
+        // TenantMiddleware closes the access of the users of a SACCO that is not active
+        $sacco->update(['status' => $sacco->isActive() ? 'inactive' : 'active']);
+
+        return Redirect::back(fallback: route('super-admin.sacos.index'))
+            ->with('success', __($sacco->isActive() ? 'sl_activated' : 'sl_deactivated', ['name' => $sacco->name]));
     }
 
     /**

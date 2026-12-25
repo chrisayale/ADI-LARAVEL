@@ -46,6 +46,7 @@
     .lg-eye:hover { color: var(--green); }
     .lg-error { margin: 7px 0 0; color: var(--bad); font-size: .93rem; }
     .lg-ok { margin: 0 0 22px; padding: 13px 16px; border-radius: 10px; background: #eaf5d8; color: var(--deep); }
+    .lg-ok.bad { background: #fdecea; color: #8a1c12; }
     .lg-remember { display: inline-flex; align-items: center; gap: 11px; min-height: 44px; cursor: pointer; }
     .lg-remember input { width: 20px; height: 20px; accent-color: var(--green); }
     .lg-send { width: 100%; min-height: 54px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--green); color: #fff; font-weight: 600; font-size: 1.03rem; }
@@ -98,6 +99,10 @@
 
             @if (session('status') || session('success'))
                 <p class="lg-ok" role="status">{{ session('status') ?? session('success') }}</p>
+            @endif
+
+            @if (session('error'))
+                <p class="lg-ok bad" role="alert">{{ session('error') }}</p>
             @endif
 
             <form method="POST" action="{{ route('login') }}" id="login-form">

@@ -33,6 +33,18 @@ class TenantMiddleware
             // Résoudre le SACCO courant
             $currentSacco = $this->tenantResolver->resolve();
             
+            // A SACCO closed by the super admin: its users cannot work until it is active again
+            if ($currentSacco !== null && !$currentSacco->isActive() && !auth()->user()->hasRole('super_admin')) {
+                $message = __('sacco_closed', ['name' => $currentSacco->name]);
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $message], 403);
+                }
+                auth()->logout();
+                $request->session()->regenerate(true);
+
+                return redirect()->route('login')->with('error', $message);
+            }
+
             // Mettre le SACCO courant dans le contexte partagé
             if ($currentSacco !== null) {
                 TenantContext::set($currentSacco);

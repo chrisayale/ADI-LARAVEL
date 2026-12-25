@@ -1,193 +1,107 @@
 @extends('layouts.app')
 
-@section('title', 'Liste des SACCOs (Super Admin)')
+@section('title', __('sl_title') . ' - ADI-digital')
+
+@include('partials.dashboard-styles')
+@include('partials.list-styles')
 
 @section('content')
-<div class="container-fluid">
-    <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Liste des SACCOs (Super Admin)</h1>
-        <a href="{{ route('super-admin.sacos.create') }}" class="btn btn-primary">
-            <i class="fas fa-plus fa-sm fa-fw me-1"></i> Nouveau SACCO
-        </a>
+<div class="sd rq">
+    <div class="sd-head">
+        <div>
+            <h1>{{ __('sl_title') }}</h1>
+            <p>{{ trans_choice('sl_intro', $total) }}</p>
+        </div>
+        <a class="sd-btn" href="{{ route('super-admin.sacos.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('sd_create') }}</a>
     </div>
 
-    <!-- Search and Filter -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Rechercher et filtrer</h6>
-        </div>
-        <div class="card-body">
-            <form method="GET" action="{{ route('super-admin.sacos.index') }}">
-                <div class="row">
-                    <div class="col-md-3">
-                        <div class="form-group">
-                            <input type="text" name="search" class="form-control form-control-sm"
-                                   placeholder="Rechercher par nom, code ou numéro d'enregistrement"
-                                   value="{{ request()->get('search') }}"/>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="form-group">
-                            <select name="status" class="form-control form-control-sm">
-                                <option value="all">Tous les statuts</option>
-                                <option value="active" {{ request()->get('status') == 'active' ? 'selected' : '' }}>
-                                    Actif
-                                </option>
-                                <option value="inactive" {{ request()->get('status') == 'inactive' ? 'selected' : '' }}>
-                                    Inactif
-                                </option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <button type="submit" class="btn btn-primary btn-sm btn-block">
-                            <i class="fas fa-search fa-sm"></i> Rechercher
-                        </button>
-                    </div>
-                    <div class="col-md-3">
-                        <button type="button" onclick="window.location.href = '{{ route('super-admin.sacos.index') }}'"
-                                class="btn btn-secondary btn-sm btn-block">
-                            <i class="fas fa-sync-alt fa-sm"></i> Réinitialiser
-                        </button>
-                    </div>
-                </div>
+    <div class="sd-box">
+        <div class="rq-bar">
+            <nav class="rq-tabs" aria-label="{{ __('filter_by_status') }}">
+                @foreach ($counts as $key => $count)
+                    <a href="{{ route('super-admin.sacos.index', array_filter(['status' => $key, 'q' => $search])) }}" @if ($key === $status) aria-current="page" @endif>{{ __("sl_tab_{$key}") }} <b>{{ $count }}</b></a>
+                @endforeach
+            </nav>
+            <form class="rq-search" method="GET" action="{{ route('super-admin.sacos.index') }}" role="search">
+                <input type="hidden" name="status" value="{{ $status }}">
+                <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="{{ __('sl_search') }}" aria-label="{{ __('sl_search') }}">
+                <button class="sd-btn" type="submit" aria-label="{{ __('rq_search_button') }}"><i class="fas fa-magnifying-glass" aria-hidden="true"></i></button>
             </form>
         </div>
-    </div>
 
-    <!-- SACCOs Table -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <div class="row">
-                <div class="col-md-6">
-                    <h6 class="m-0 font-weight-bold text-primary">Liste des SACCOs</h6>
-                </div>
-                <div class="col-md-6 text-right">
-                    @if ($sacos->total() > 0)
-                        <span class="text-muted">
-                            Affichage {{ $sacos->firstItem() }} à {{ $sacos->lastItem() }} sur {{ $sacos->total() }} entrée{{ $sacos->total() > 1 ? 's' : '' }}
-                        </span>
-                    @else
-                        <span class="text-muted">Aucun SACCO trouvé</span>
-                    @endif
-                </div>
+        @if ($saccos->isEmpty())
+            <div class="rq-empty">
+                <i class="fas {{ $search !== '' ? 'fa-magnifying-glass' : 'fa-building-columns' }}" aria-hidden="true"></i>
+                @if ($search !== '')
+                    <h2>{{ __('rq_no_match', ['search' => $search]) }}</h2>
+                    <p>{{ __('rq_no_match_text') }}</p>
+                    <a class="sd-btn light" href="{{ route('super-admin.sacos.index', ['status' => $status]) }}">{{ __('rq_clear') }}</a>
+                @else
+                    <h2>{{ __('sl_empty') }}</h2>
+                    <p>{{ __('sl_empty_text') }}</p>
+                @endif
             </div>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
-                    <thead>
+        @else
+            <table>
+                <thead><tr><th>{{ __('sd_name') }}</th><th>{{ __('sl_admin') }}</th><th class="num">{{ __('sd_members_short') }}</th><th>{{ __('sd_status') }}</th><th><span class="visually-hidden">{{ __('actions') }}</span></th></tr></thead>
+                <tbody>
+                    @foreach ($saccos as $sacco)
+                        @php
+                            $admin = $sacco->users->first();
+                            $toggle = $sacco->isActive() ? 'deactivate' : 'activate';
+                        @endphp
                         <tr>
-                            <th>Nom</th>
-                            <th>Code</th>
-                            <th>Email officiel</th>
-                            <th>Statut</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if ($sacos->isEmpty())
-                            <tr>
-                                <td colspan="5" class="text-center">Aucun SACCO trouvé.</td>
-                            </tr>
-                        @else
-                            @foreach ($sacos as $sacco)
-                                <tr>
-                                    <td>{{ $sacco->name }}</td>
-                                    <td>{{ $sacco->code }}</td>
-                                    <td>
-                                        {{ $sacco->email ?? 'Aucun' }}
-                                        @if ($sacco->email)
-                                            <br>
-                                            <small class="text-muted">
-                                                (Email officiel généré automatiquement)
-                                            </small>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <span class="badge badge-{{ $sacco->status === 'active' ? 'success' : 'secondary' }}">
-                                            {{ translate_status($sacco->status) }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <!-- Status toggle button (kept outside dropdown) -->
-                                        @php
-                                            $isActive = $sacco->status === 'active';
-                                            $statusText = $isActive ? 'Désactiver' : 'Activer';
-                                            $statusConfirmText = $isActive ? 'Désactiver' : 'Activer';
-                                        @endphp
-                                        <form action="{{ route('super-admin.sacos.toggle-status', $sacco->id) }}" method="POST" class="d-inline mb-1">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-block w-100 {{ $isActive ? 'btn-danger' : 'btn-success' }}"
-                                                    onclick="return confirm('Êtes-vous sûr de vouloir {{ strtolower($statusText) }} ce SACCO ?');">
-                                                <i class="fas {{ $isActive ? 'fa-times' : 'fa-check' }} me-1"></i>
-                                                {{ $statusText }}
-                                            </button>
-                                        </form>
-
-                                        <!-- Actions dropdown -->
-                                        <div class="dropdown">
-                                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle w-100" type="button" id="dropdownMenuButton{{ $sacco->id }}" data-bs-toggle="dropdown" aria-expanded="false">
-                                                Actions
-                                            </button>
-                                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton{{ $sacco->id }}">
+                            <td data-label="{{ __('sd_name') }}"><div><strong>{{ $sacco->name }}</strong><span class="sub">{{ collect([$sacco->code, $sacco->city_quartier ?? $sacco->settings['city_village'] ?? null])->filter()->implode(' · ') }}</span></div></td>
+                            <td data-label="{{ __('sl_admin') }}">
+                                @if ($admin)
+                                    <div>{{ $admin->email }}@if ($sacco->users->count() > 1)<span class="sub">{{ trans_choice('sl_others', $sacco->users->count() - 1) }}</span>@endif</div>
+                                @else
+                                    <a class="todo" href="{{ route('super-admin.sacos.official-account', $sacco) }}" aria-label="{{ __('sd_add_admin') }} : {{ $sacco->name }}"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ __('sl_no_admin') }}</a>
+                                @endif
+                            </td>
+                            <td data-label="{{ __('sd_members_short') }}" class="num">{{ $sacco->members_count }}</td>
+                            <td data-label="{{ __('sd_status') }}"><span @class(['sd-state', 'off' => ! $sacco->isActive()])>{{ __("sd_status_{$sacco->status}") }}</span></td>
+                            <td class="act">
+                                <div class="rq-row">
+                                    <a class="sd-btn light" href="{{ route('super-admin.sacos.show', $sacco) }}" aria-label="{{ __('sl_open') }} : {{ $sacco->name }}">{{ __('sl_open') }}</a>
+                                    <div class="dropdown">
+                                        <button class="sd-btn light rq-more" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('sl_more', ['name' => $sacco->name]) }}"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="{{ route('super-admin.sacos.edit', $sacco) }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ __('sl_edit') }}</a></li>
+                                            <li><a class="dropdown-item" href="{{ route('super-admin.sacos.official-account', $sacco) }}"><i class="fas fa-user-gear" aria-hidden="true"></i>{{ __('sl_account') }}</a></li>
+                                            <li>
+                                                <form method="POST" action="{{ route('super-admin.sacos.toggle-status', $sacco) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__("sl_confirm_{$toggle}", ['name' => $sacco->name])) }})">
+                                                    @csrf
+                                                    <button class="dropdown-item" type="submit"><i class="fas {{ $sacco->isActive() ? 'fa-ban' : 'fa-circle-check' }}" aria-hidden="true"></i>{{ __("sl_{$toggle}") }}</button>
+                                                </form>
+                                            </li>
+                                            @if ($sacco->users_count === 0 && $sacco->id !== $defaultId)
                                                 <li>
-                                                    <a class="dropdown-item" href="{{ route('super-admin.sacos.show', $sacco->id) }}">
-                                                        <i class="fas fa-eye me-1"></i> Voir les détails
-                                                    </a>
-                                                </li>
-                                                <li>
-                                                    <a class="dropdown-item" href="{{ route('super-admin.sacos.edit', $sacco->id) }}">
-                                                        <i class="fas fa-edit me-1"></i> Éditer
-                                                    </a>
-                                                </li>
-                                                <li>
-                                                    <a class="dropdown-item" href="{{ route('super-admin.sacos.official-account', $sacco->id) }}">
-                                                        <i class="fas fa-cog me-1"></i> Gérer le compte officiel
-                                                    </a>
-                                                </li>
-                                                <li>
-                                                    <form action="{{ route('super-admin.sacos.destroy', $sacco->id) }}" method="POST" class="dropdown-item p-0 m-0">
+                                                    <form method="POST" action="{{ route('super-admin.sacos.destroy', $sacco) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('sl_confirm_delete', ['name' => $sacco->name])) }})">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="dropdown-item text-danger p-0 m-0 w-100"
-                                                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer ce SACCO ? Cette action est irréversible.');">
-                                                            <i class="fas fa-trash me-1"></i> Supprimer
-                                                        </button>
+                                                        <button class="dropdown-item danger" type="submit"><i class="fas fa-trash" aria-hidden="true"></i>{{ __('sl_delete') }}</button>
                                                     </form>
                                                 </li>
-                                            </ul>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                            <tr>
-                                <td colspan="5" class="text-center p-3">
-                                    <div class="bg-info text-white rounded p-2">
-                                        <strong>DEBUG:</strong> View loaded successfully.
-                                        Sac count: {{ $sacos->count() }}.
-                                        @php
-                                            $user = auth()->user();
-                                            $userRoleInfo = $user && $user->roles ? $user->roles->pluck('name')->implode(', ') : ($user ? 'no roles' : 'not authenticated');
-                                        @endphp>
-                                        User role: {{ $userRoleInfo }}.
-                                        Is super admin: {{ $user && $user->hasRole('super_admin') ? 'yes' : 'no' }}.
+                                            @endif
+                                        </ul>
                                     </div>
-                                </td>
-                            </tr>
-                        @endif
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- Pagination -->
-    <div class="d-flex justify-content-between">
-        <div>
-            {{ $sacos->links() }}
-        </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @if ($saccos->hasPages())
+                <div class="rq-pages">
+                    <span>{{ __('showing_entries', ['first' => $saccos->firstItem(), 'last' => $saccos->lastItem(), 'total' => $saccos->total()]) }}</span>
+                    <div>
+                        @if ($saccos->previousPageUrl())<a class="sd-btn light" rel="prev" href="{{ $saccos->previousPageUrl() }}">{{ __('rq_previous') }}</a>@endif
+                        @if ($saccos->nextPageUrl())<a class="sd-btn light" rel="next" href="{{ $saccos->nextPageUrl() }}">{{ __('rq_next') }}</a>@endif
+                    </div>
+                </div>
+            @endif
+        @endif
     </div>
 </div>
 @endsection
