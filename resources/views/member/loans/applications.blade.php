@@ -48,7 +48,7 @@
                         <div class="col-auto">
                             <i class="fas fa-check-circle fa-2x text-gray-300"></i>
                         </div>
-                    </div}
+                    </div>
                 </div>
             </div>
         </div>
@@ -82,7 +82,7 @@
                         <div class="col-auto">
                             <i class="fas fa-check-double fa-2x text-gray-300"></i>
                         </div>
-                    </div}
+                    </div>
                 </div>
             </div>
         </div>

@@ -1191,148 +1191,34 @@ public function disburse(Request $request, LoanApplication $loan)
      */
     public function applications(Request $request)
     {
-        $query = LoanApplication::with(['user', 'treasurer', 'verifier', 'approver']);
+        $statuses = ['pending', 'under_verification', 'verified', 'approved', 'disbursed', 'completed', 'defaulted', 'rejected'];
+        $status = in_array($request->query('status'), $statuses, true) ? $request->query('status') : 'all';
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
+        $starts = [
+            'today' => now()->startOfDay(), 'week' => now()->startOfWeek(), 'month' => now()->startOfMonth(),
+            'quarter' => now()->startOfQuarter(), 'year' => now()->startOfYear(),
+        ];
+        $period = is_string($request->query('date_range')) && isset($starts[$request->query('date_range')]) ? $request->query('date_range') : '';
 
-        // Filter by status
-        if ($request->has('status') && $request->status != 'all') {
-            $query->where('status', $request->status);
-        } else {
-            // Default: only pending and under_verification
-            $query->whereIn('status', ['pending', 'under_verification']);
-        }
+        $query = LoanApplication::query()
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike('application_number', "%{$search}%")
+                ->orWhereHas('user', fn ($user) => $user->where(fn ($user) => $user
+                    ->whereLike('name', "%{$search}%")
+                    ->orWhereLike('membership_number', "%{$search}%")
+                    ->orWhereLike('email', "%{$search}%")
+                    ->orWhereLike('phone_number', "%{$search}%")))))
+            ->when($period !== '', fn ($query) => $query->where('created_at', '>=', $starts[$period]));
 
-        // Search by user
-        if ($request->has('search') && $request->search) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('application_number', 'like', "%{$search}%")
-                  ->orWhereHas('user', function($userQuery) use ($search) {
-                      $userQuery->where('name', 'like', "%{$search}%")
-                                ->orWhere('membership_number', 'like', "%{$search}%")
-                                ->orWhere('email', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        // Filter by date range
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
-
-        // Filter by amount range
-        if ($request->has('min_amount') && $request->min_amount) {
-            $query->where('amount_applied', '>=', $request->min_amount);
-        }
-        if ($request->has('max_amount') && $request->max_amount) {
-            $query->where('amount_applied', '<=', $request->max_amount);
-        }
-
-        // Filter by treasurer
-        if ($request->has('treasurer_id') && $request->treasurer_id) {
-            $query->where('treasurer_id', $request->treasurer_id);
-        }
-
-        // Filter by date_range preset (today, week, month, etc.)
-        if ($request->has('date_range') && $request->date_range) {
-            $dateRange = $request->date_range;
-            $now = now();
-            switch ($dateRange) {
-                case 'today':
-                    $query->whereDate('created_at', $now->toDateString());
-                    break;
-                case 'week':
-                    $query->whereBetween('created_at', [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()]);
-                    break;
-                case 'month':
-                    $query->whereMonth('created_at', $now->month)
-                          ->whereYear('created_at', $now->year);
-                    break;
-                case 'quarter':
-                    $query->whereBetween('created_at', [$now->copy()->startOfQuarter(), $now->copy()->endOfQuarter()]);
-                    break;
-                case 'year':
-                    $query->whereYear('created_at', $now->year);
-                    break;
-            }
-        }
-
-        $applications = $query->latest()->paginate(15)->withQueryString();
-
-        // Calculate summary statistics (respecting filters for consistency)
-        $baseQuery = LoanApplication::query();
-
-        // Apply same filters to base query for stats
-        if ($request->has('status') && $request->status != 'all') {
-            $baseQuery->where('status', $request->status);
-        } else {
-            $baseQuery->whereIn('status', ['pending', 'under_verification']);
-        }
-        if ($request->has('search') && $request->search) {
-            $search = $request->search;
-            $baseQuery->where(function($q) use ($search) {
-                $q->where('application_number', 'like', "%{$search}%")
-                  ->orWhereHas('user', function($userQuery) use ($search) {
-                      $userQuery->where('name', 'like', "%{$search}%")
-                                ->orWhere('membership_number', 'like', "%{$search}%")
-                                ->orWhere('email', 'like', "%{$search}%");
-                  });
-            });
-        }
-        if ($request->has('date_from') && $request->date_from) {
-            $baseQuery->whereDate('created_at', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $baseQuery->whereDate('created_at', '<=', $request->date_to);
-        }
-        if ($request->has('min_amount') && $request->min_amount) {
-            $baseQuery->where('amount_applied', '>=', $request->min_amount);
-        }
-        if ($request->has('max_amount') && $request->max_amount) {
-            $baseQuery->where('amount_applied', '<=', $request->max_amount);
-        }
-        if ($request->has('treasurer_id') && $request->treasurer_id) {
-            $baseQuery->where('treasurer_id', $request->treasurer_id);
-        }
-        if ($request->has('date_range') && $request->date_range) {
-            $dateRange = $request->date_range;
-            $now = now();
-            switch ($dateRange) {
-                case 'today':
-                    $baseQuery->whereDate('created_at', $now->toDateString());
-                    break;
-                case 'week':
-                    $baseQuery->whereBetween('created_at', [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()]);
-                    break;
-                case 'month':
-                    $baseQuery->whereMonth('created_at', $now->month)
-                              ->whereYear('created_at', $now->year);
-                    break;
-                case 'quarter':
-                    $baseQuery->whereBetween('created_at', [$now->copy()->startOfQuarter(), $now->copy()->endOfQuarter()]);
-                    break;
-                case 'year':
-                    $baseQuery->whereYear('created_at', $now->year);
-                    break;
-            }
-        }
-
-        $pendingCount = (clone $baseQuery)->where('status', 'pending')->count();
-        $verificationCount = (clone $baseQuery)->where('status', 'under_verification')->count();
-        $totalAmount = (clone $baseQuery)->sum('amount_applied');
-
-        // Get active treasurers for filter dropdown
-        $treasurers = User::inCurrentSacco()->role('treasurer')->where('status', 'active')->get();
-
-        return view('admin.loans.applications', compact(
-            'applications',
-            'pendingCount',
-            'verificationCount',
-            'totalAmount',
-            'treasurers'
-        ));
+        return view('admin.loans.applications', [
+            // The figures follow the search and the period; the tabs only choose the rows of the list
+            'counts' => (clone $query)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
+            'totalAmount' => (float) (clone $query)->sum('amount_applied'),
+            'applications' => (clone $query)->when($status !== 'all', fn ($query) => $query->where('status', $status))
+                ->with(['user', 'treasurer'])->latest()->latest('id')->paginate(15)->withQueryString(),
+            'treasurers' => User::inCurrentSacco()->role('treasurer')->where('status', 'active')->orderBy('name')->get(),
+            'statuses' => $statuses, 'status' => $status, 'search' => $search, 'period' => $period,
+        ]);
     }
 
 }

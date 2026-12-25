@@ -73,7 +73,7 @@
                         <div class="col-auto">
                             <i class="fas fa-clock fa-2x text-gray-300"></i>
                         </div>
-                    </div}
+                    </div>
                 </div>
             </div>
         </div>

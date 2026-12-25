@@ -268,7 +268,7 @@
                                         <i class="fas fa-file-invoice fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -285,7 +285,7 @@
                                         <i class="fas fa-clock fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -301,7 +301,7 @@
                                     <div class="col-auto">
                                         <i class="fas fa-piggy-bank fa-2x text-gray-300"></i>
                                     </div>
-                                </div}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -319,7 +319,7 @@
                                         <i class="fas fa-tasks fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -336,7 +336,7 @@
                                         <i class="fas fa-check-circle fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -353,7 +353,7 @@
                                         <i class="fas fa-file-invoice fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -369,7 +369,7 @@
                                     <div class="col-auto">
                                         <i class="fas fa-clock fa-2x text-gray-300"></i>
                                     </div>
-                                </div}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -387,7 +387,7 @@
                                         <i class="fas fa-users fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -404,7 +404,7 @@
                                         <i class="fas fa-user-tie fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -421,7 +421,7 @@
                                         <i class="fas fa-clock fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -438,7 +438,7 @@
                                         <i class="fas fa-hand-holding-usd fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
                 @elseif($user->hasRole('collector'))
@@ -455,7 +455,7 @@
                                         <i class="fas fa-map-marked-alt fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -472,7 +472,7 @@
                                         <i class="fas fa-users fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
 
@@ -488,7 +488,7 @@
                                     <div class="col-auto">
                                         <i class="fas fa-calendar-check fa-2x text-gray-300"></i>
                                     </div>
-                                </div}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -506,7 +506,7 @@
                                         <i class="fas fa-users fa-2x text-gray-300"></i>
                                     </div>
                                 </div>
-                            </div}
+                            </div>
                         </div>
                     </div>
                 @endif
