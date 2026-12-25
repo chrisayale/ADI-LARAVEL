@@ -235,16 +235,17 @@
         .card-bg {
             position: absolute;
             top: 0;
-            left: 0;
-            width: 53.98mm;
+            /* Same as object-fit: cover for a 2:3 picture; html2canvas ignores object-fit */
+            left: -1.54mm;
+            width: 57.07mm;
             height: 85.6mm;
-            object-fit: cover;
             z-index: 1;
         }
 
         /* Dynamic content elements - z-index 2, absolute positioning only */
         .qr-frame,
         .member-name,
+        .member-sacco,
         .member-code-value,
         .member-expiry-value {
             position: absolute;
@@ -272,7 +273,7 @@
         }
 
         .qr-frame img {
-            width: 100%;
+            width: auto; /* Keeps the code square in the downloaded files */
             height: 100%;
             display: block;
         }
@@ -294,6 +295,21 @@
             overflow: hidden;
             text-overflow: ellipsis;
             max-width: 42mm; /* Ensures 15 chars fit within card width */
+        }
+
+        /* SACCO of the member - between the name and the code frame.
+           Long names get a smaller size (set inline) and may use two lines. */
+        .member-sacco {
+            top: 53.2mm;
+            left: 5.4mm;
+            width: 46mm;
+            height: 3mm;
+            overflow: hidden;
+            font-weight: 700;
+            color: #fde047;
+            line-height: 1.05;
+            text-align: center;
+            text-transform: uppercase;
         }
 
         /* Member Code Value - Centered in white rounded frame, matching member name style */
@@ -417,6 +433,7 @@
     <form id="pdfDownloadForm" method="POST" action="{{ route('admin.users.download-pvc-card', $user) }}" style="display: none;">
         @csrf
         <input type="hidden" name="card_image" id="cardImageInput">
+        <input type="hidden" name="card_image_back" id="cardImageBackInput">
     </form>
 
     <!-- Cards Container with Zoom -->
@@ -437,6 +454,15 @@
 
                         <!-- Member Name - Centered in Blue Band -->
                         <div class="member-name">{{ strtoupper($displayName ?? $user->name) }}</div>
+
+                        <!-- SACCO of the member -->
+                        @if($user->sacco)
+                            @php
+                                $saccoName = Str::limit($user->sacco->name, 66);
+                                $saccoSize = max(1.4, min(2.3, round(60 / max(1, mb_strlen($saccoName)), 2)));
+                            @endphp
+                            <div class="member-sacco" style="font-size: {{ $saccoSize }}mm;">{{ $saccoName }}</div>
+                        @endif
 
                         <!-- Member Code Value Only - Centered in Yellow/White Slot -->
                         <div class="member-code-value">CODE : {{ $user->membership_number }}</div>
@@ -537,120 +563,79 @@
             });
         })();
 
-        // Download PNG functionality using html2canvas - captures both cards side by side
+        // Downloads: each side is captured on its own, so none is lost or stretched
         (function() {
-            const downloadBtn = document.getElementById('downloadPng');
-            const cardsWrapper = document.getElementById('cardsWrapper');
+            async function captureSide(id) {
+                const side = document.getElementById(id);
+                return html2canvas(side, {
+                    scale: 5,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: null,
+                    width: side.offsetWidth,
+                    height: side.offsetHeight,
+                    // The zoom of the preview must not change the file
+                    onclone: function(copy) { copy.getElementById(id).style.transform = 'none'; }
+                });
+            }
 
-            if (downloadBtn && cardsWrapper) {
-                downloadBtn.addEventListener('click', async function() {
-                    // Disable button during capture
-                    downloadBtn.disabled = true;
-                    downloadBtn.textContent = '{{ __('downloading') }}...';
-
+            function onDownload(buttonId, busyLabel, label, action) {
+                const button = document.getElementById(buttonId);
+                button.addEventListener('click', async function() {
+                    button.disabled = true;
+                    button.textContent = busyLabel + '...';
                     try {
-                        // Store current transforms
-                        const cardWrapperFront = document.getElementById('cardWrapperFront');
-                        const cardWrapperBack = document.getElementById('cardWrapperBack');
-                        const frontTransform = cardWrapperFront ? cardWrapperFront.style.transform : '';
-                        const backTransform = cardWrapperBack ? cardWrapperBack.style.transform : '';
-
-                        // Temporarily reset transforms for accurate capture
-                        if (cardWrapperFront) cardWrapperFront.style.transform = 'none';
-                        if (cardWrapperBack) cardWrapperBack.style.transform = 'none';
-
-                        // Capture the cards wrapper at high resolution
-                        const canvas = await html2canvas(cardsWrapper, {
-                            scale: 4, // High resolution for crisp output
-                            useCORS: true,
-                            logging: false,
-                            backgroundColor: null, // Transparent background
-                            width: cardsWrapper.offsetWidth,
-                            height: cardsWrapper.offsetHeight,
-                            windowWidth: cardsWrapper.offsetWidth,
-                            windowHeight: cardsWrapper.offsetHeight,
-                        });
-
-                        // Restore transforms
-                        if (cardWrapperFront) cardWrapperFront.style.transform = frontTransform;
-                        if (cardWrapperBack) cardWrapperBack.style.transform = backTransform;
-
-                        // Generate filename
-                        const filename = 'carte-membre-{{ $user->membership_number }}.png';
-
-                        // Trigger download
-                        const link = document.createElement('a');
-                        link.download = filename;
-                        link.href = canvas.toDataURL('image/png');
-                        link.click();
-
+                        await action(await captureSide('cardWrapperFront'), await captureSide('cardWrapperBack'));
                     } catch (error) {
-                        console.error('Error generating PNG:', error);
-                        alert('{{ __('download_error') }}');
+                        console.error('Card download:', error);
+                        alert(@json(__('download_error')));
                     } finally {
-                        // Re-enable button
-                        downloadBtn.disabled = false;
-                        downloadBtn.textContent = '{{ __('download_png') }}';
+                        button.disabled = false;
+                        button.textContent = label;
                     }
                 });
             }
-        })();
 
-        // Download PDF functionality using html2canvas + server-side PDF generation
-        (function() {
-            const downloadPdfBtn = document.getElementById('downloadPdf');
-            const cardsWrapper = document.getElementById('cardsWrapper');
-            const pdfForm = document.getElementById('pdfDownloadForm');
-            const cardImageInput = document.getElementById('cardImageInput');
+            // One picture, both sides next to each other
+            onDownload('downloadPng', @json(__('downloading')), @json(__('download_png_label')), function(front, back) {
+                const gap = 80;
+                const sheet = document.createElement('canvas');
+                sheet.width = front.width + gap + back.width;
+                sheet.height = Math.max(front.height, back.height);
+                const pen = sheet.getContext('2d');
+                pen.drawImage(front, 0, 0);
+                pen.drawImage(back, front.width + gap, 0);
 
-            if (downloadPdfBtn && cardsWrapper && pdfForm && cardImageInput) {
-                downloadPdfBtn.addEventListener('click', async function() {
-                    // Disable button during capture
-                    downloadPdfBtn.disabled = true;
-                    downloadPdfBtn.textContent = '{{ __('generating_pdf') }}...';
+                const link = document.createElement('a');
+                link.download = @json('carte-membre-' . $user->membership_number . '.png');
+                link.href = sheet.toDataURL('image/png');
+                link.click();
+            });
 
-                    try {
-                        // Store current transforms
-                        const cardWrapperFront = document.getElementById('cardWrapperFront');
-                        const cardWrapperBack = document.getElementById('cardWrapperBack');
-                        const frontTransform = cardWrapperFront ? cardWrapperFront.style.transform : '';
-                        const backTransform = cardWrapperBack ? cardWrapperBack.style.transform : '';
+            // One page per side, built by the server
+            onDownload('downloadPdf', @json(__('generating_pdf')), @json(__('download_pdf')), function(front, back) {
+                const asJpeg = function(side) {
+                    const page = document.createElement('canvas');
+                    page.width = side.width;
+                    page.height = side.height;
+                    const pen = page.getContext('2d');
+                    pen.fillStyle = '#ffffff';
+                    pen.fillRect(0, 0, page.width, page.height);
+                    pen.drawImage(side, 0, 0);
+                    return page.toDataURL('image/jpeg', 0.95);
+                };
+                document.getElementById('cardImageInput').value = asJpeg(front);
+                document.getElementById('cardImageBackInput').value = asJpeg(back);
+                document.getElementById('pdfDownloadForm').submit();
+            });
 
-                        // Temporarily reset transforms for accurate capture
-                        if (cardWrapperFront) cardWrapperFront.style.transform = 'none';
-                        if (cardWrapperBack) cardWrapperBack.style.transform = 'none';
-
-                        // Capture the cards wrapper at high resolution
-                        const canvas = await html2canvas(cardsWrapper, {
-                            scale: 4, // High resolution for crisp output
-                            useCORS: true,
-                            logging: false,
-                            backgroundColor: null,
-                            width: cardsWrapper.offsetWidth,
-                            height: cardsWrapper.offsetHeight,
-                            windowWidth: cardsWrapper.offsetWidth,
-                            windowHeight: cardsWrapper.offsetHeight,
-                        });
-
-                        // Restore transforms
-                        if (cardWrapperFront) cardWrapperFront.style.transform = frontTransform;
-                        if (cardWrapperBack) cardWrapperBack.style.transform = backTransform;
-
-                        // Convert to base64 and submit form
-                        const base64Image = canvas.toDataURL('image/png');
-                        cardImageInput.value = base64Image;
-                        pdfForm.submit();
-
-                    } catch (error) {
-                        console.error('Error generating PDF:', error);
-                        alert('{{ __('download_error') }}');
-                    } finally {
-                        // Re-enable button
-                        downloadPdfBtn.disabled = false;
-                        downloadPdfBtn.textContent = '{{ __('download_pdf') }}';
-                    }
+            // Opened from a "download" link of the member list
+            @if(request()->boolean('download'))
+                window.addEventListener('load', function() {
+                    history.replaceState(null, '', location.pathname);
+                    document.getElementById('downloadPdf').click();
                 });
-            }
+            @endif
         })();
     </script>
 </body>
