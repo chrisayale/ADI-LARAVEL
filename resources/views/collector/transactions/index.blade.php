@@ -152,7 +152,7 @@
                                     <td class="font-weight-bold text-success">{{ number_format($transaction->amount, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</td>
                                     <td>
                                         <span class="badge badge-{{ $transaction->payment_method === 'cash' ? 'success' : ($transaction->payment_method === 'mpesa' ? 'info' : 'secondary') }}">
-                                            {{ ucfirst(str_replace('_', ' ', $transaction->payment_method)) }}
+                                            {{ translate_status($transaction->payment_method) }}
                                         </span>
                                     </td>
                                     <td>{{ $transaction->reference_number ?? '-' }}</td>

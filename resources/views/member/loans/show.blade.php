@@ -36,11 +36,11 @@
             <div class="alert alert-{{ $statusColors[$loan->status] ?? 'secondary' }} mb-0">
                 <strong>{{ __('status') }}:</strong> {{ translate_status($loan->status) }}
                 @if($loan->status == 'approved' && $loan->approved_at)
-                    - {{ __('approved_on') }} {{ $loan->approved_at->format('d M Y') }}
+                    - {{ __('approved_on') }} {{ $loan->approved_at->translatedFormat('d M Y') }}
                 @elseif($loan->status == 'disbursed' && $loan->disbursed_at)
-                    - {{ __('disbursed_on') }} {{ $loan->disbursed_at->format('d M Y') }}
+                    - {{ __('disbursed_on') }} {{ $loan->disbursed_at->translatedFormat('d M Y') }}
                 @elseif($loan->status == 'rejected' && $loan->rejected_at)
-                    - {{ __('rejected_on') }} {{ $loan->rejected_at->format('d M Y') }}
+                    - {{ __('rejected_on') }} {{ $loan->rejected_at->translatedFormat('d M Y') }}
                 @endif
             </div>
         </div>
@@ -64,7 +64,7 @@
                                     </tr>
                                     <tr>
                                         <th data-label="{{ __('application_date') }}">{{ __('application_date') }}:</th>
-                                        <td data-label="{{ __('application_date') }}">{{ $loan->created_at->format('d M Y') }}</td>
+                                        <td data-label="{{ __('application_date') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                                     </tr>
                                     <tr>
                                         <th data-label="{{ __('loan_purpose') }}">{{ __('loan_purpose') }}:</th>
@@ -191,13 +191,13 @@
                                     @if($loan->first_payment_date)
                                     <tr>
                                         <th data-label="{{ __('first_payment') }}">{{ __('first_payment') }}:</th>
-                                        <td data-label="{{ __('first_payment') }}">{{ $loan->first_payment_date->format('d M Y') }}</td>
+                                        <td data-label="{{ __('first_payment') }}">{{ $loan->first_payment_date->translatedFormat('d M Y') }}</td>
                                     </tr>
                                     @endif
                                     @if($loan->maturity_date)
                                     <tr>
                                         <th data-label="{{ __('maturity_date') }}">{{ __('maturity_date') }}:</th>
-                                        <td data-label="{{ __('maturity_date') }}">{{ $loan->maturity_date->format('d M Y') }}</td>
+                                        <td data-label="{{ __('maturity_date') }}">{{ $loan->maturity_date->translatedFormat('d M Y') }}</td>
                                     </tr>
                                     @endif
                                 </tbody>
@@ -277,7 +277,7 @@
                                             {{ translate_status($guarantor->status ?? 'pending') }}
                                         </span>
                                         @if($guarantor->verified_at)
-                                            <br><small class="text-muted">{{ __('verified_on') }}: {{ $guarantor->verified_at->format('d M Y') }}</small>
+                                            <br><small class="text-muted">{{ __('verified_on') }}: {{ $guarantor->verified_at->translatedFormat('d M Y') }}</small>
                                         @endif
                                     </td>
                                 </tr>
@@ -354,7 +354,7 @@
                                         <span class="badge bg-info px-3 py-2">{{ __('document_category_' . $document->category) }}</span>
                                     </td>
                                     <td data-label="{{ __('size') }}">{{ $document->formatted_size }}</td>
-                                    <td data-label="{{ __('uploaded') }}">{{ $document->created_at->format('d M Y') }}</td>
+                                    <td data-label="{{ __('uploaded') }}">{{ $document->created_at->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('status') }}">
                                         @php
                                             $docStatusColors = [
@@ -408,7 +408,7 @@
                                 @foreach($loan->repayments->take(5) as $repayment)
                                 <tr class="{{ $repayment->due_date < today() && $repayment->status != 'paid' ? 'table-danger' : '' }}">
                                     <td data-label="#">{{ $repayment->installment_number }}</td>
-                                    <td data-label="{{ __('due_date') }}">{{ $repayment->due_date->format('d M Y') }}</td>
+                                    <td data-label="{{ __('due_date') }}">{{ $repayment->due_date->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('amount_due') }}" class="text-end">CDF {{ number_format($repayment->amount_due, 2) }}</td>
                                     <td data-label="{{ __('amount_paid') }}" class="text-end">CDF {{ number_format($repayment->amount_paid, 2) }}</td>
                                     <td data-label="{{ __('balance') }}" class="text-end">CDF {{ number_format($repayment->amount_due - $repayment->amount_paid, 2) }}</td>
@@ -425,7 +425,7 @@
                                             {{ translate_status($repayment->status) }}
                                         </span>
                                     </td>
-                                    <td data-label="{{ __('paid_date') }}">{{ $repayment->paid_date ? $repayment->paid_date->format('d M Y') : '-' }}</td>
+                                    <td data-label="{{ __('paid_date') }}">{{ $repayment->paid_date ? $repayment->paid_date->translatedFormat('d M Y') : '-' }}</td>
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -484,7 +484,7 @@
                 <div class="card-body">
                     <div class="text-center mb-3">
                         <h3 class="font-weight-bold">CDF {{ number_format($nextPayment->amount_due - $nextPayment->amount_paid, 2) }}</h3>
-                        <p class="mb-0">{{ __('due') }}: {{ $nextPayment->due_date->format('d F Y') }}</p>
+                        <p class="mb-0">{{ __('due') }}: {{ $nextPayment->due_date->translatedFormat('d F Y') }}</p>
                         @if($nextPayment->due_date < today())
                             <span class="badge bg-danger mt-2">{{ __('overdue_badge') }}</span>
                         @endif

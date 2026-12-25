@@ -135,7 +135,7 @@
                         @endphp
                         <tr class="{{ $repayment->status === 'overdue' ? 'table-danger-light' : ($repayment->status === 'paid' ? 'table-success-light' : '') }}">
                             <td class="text-center px-3 py-3 align-middle">{{ $repayment->installment_number }}</td>
-                            <td class="text-center px-3 py-3 align-middle monospace">{{ $repayment->due_date->format('d M Y') }}</td>
+                            <td class="text-center px-3 py-3 align-middle monospace">{{ $repayment->due_date->translatedFormat('d M Y') }}</td>
                             <td class="text-end px-3 py-3 align-middle monospace fw-semibold text-primary">
                                 {{ number_format($adjustedAmount, 2, ',', ' ') }} {{ __('CDF') }}
                             </td>
@@ -172,7 +172,7 @@
                                 </span>
                             </td>
                             <td class="text-center px-3 py-3 align-middle text-muted monospace">
-                                {{ $repayment->paid_date ? $repayment->paid_date->format('d M Y') : '—' }}
+                                {{ $repayment->paid_date ? $repayment->paid_date->translatedFormat('d M Y') : '—' }}
                             </td>
                             <td class="text-center px-3 py-3 align-middle">
                                 @if($repayment->receipt_number)

@@ -66,7 +66,7 @@
                         <label for="phone_number" class="form-label">{{ __("phone_number") }} <span class="text-danger">*</span></label>
                         <input type="text" class="form-control @error("phone_number") is-invalid @enderror"
                                id="phone_number" name="phone_number" value="{{ old("phone_number") }}" required
-                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="Format: + followed by 12 digits" style="min-height: 44px;">
+                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="{{ __('msg_format_followed_by_12_digits') }}" style="min-height: 44px;">
                         @error("phone_number")
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -108,7 +108,7 @@
                         <label for="next_of_kin_phone" class="form-label">{{ __("next_of_kin_phone") }} <span class="text-danger">*</span></label>
                         <input type="text" class="form-control @error("next_of_kin_phone") is-invalid @enderror"
                                id="next_of_kin_phone" name="next_of_kin_phone" value="{{ old("next_of_kin_phone") }}" required
-                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="Format: + followed by 12 digits" style="min-height: 44px;">
+                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="{{ __('msg_format_followed_by_12_digits') }}" style="min-height: 44px;">
                         @error("next_of_kin_phone")
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

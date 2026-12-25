@@ -56,11 +56,11 @@
                             <table class="table table-borderless">
                                 <tr>
                                     <th width="40%">{{ __('transaction_date') }}:</th>
-                                    <td>{{ $saving->transaction_date->format('l, d F Y') }}</td>
+                                    <td>{{ $saving->transaction_date->translatedFormat('l, d F Y') }}</td>
                                 </tr>
                                 <tr>
                                     <th>{{ __('recorded_on') }}:</th>
-                                    <td>{{ $saving->created_at->format('d M Y H:i') }}</td>
+                                    <td>{{ $saving->created_at->translatedFormat('d M Y H:i') }}</td>
                                 </tr>
                                 <tr>
                                     <th>{{ __('recorded_by') }}:</th>
@@ -87,7 +87,7 @@
                     <div class="d-flex align-items-center mb-4">
                         @if($saving->user->profile_photo)
                             <img src="{{ asset('storage/' . $saving->user->profile_photo) }}"
-                                 class="rounded-circle mr-3" width="60" height="60" alt="Profile">
+                                 class="rounded-circle mr-3" width="60" height="60" alt="{{ __('profile') }}">
                         @else
                             <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center mr-3"
                                  style="width: 60px; height: 60px; font-size: 1.5rem;">
@@ -161,7 +161,7 @@
                 <div class="card-body">
                     <div class="mb-3">
                         <div class="small text-gray-500">{{ __('receipt_generated') }}</div>
-                        <div class="h6 mb-0">{{ $saving->created_at->format('d M Y H:i') }}</div>
+                        <div class="h6 mb-0">{{ $saving->created_at->translatedFormat('d M Y H:i') }}</div>
                     </div>
                     <hr>
                     <div class="mb-3">

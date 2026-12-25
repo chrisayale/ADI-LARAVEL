@@ -26,7 +26,7 @@ class RequestSaccoController extends Controller
     {
         // Only Super Admin can access
         if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can access this page.');
+            abort(403, __('msg_only_a_super_admin_can_access_this_page'));
         }
 
         $status = $request->input('status');
@@ -71,7 +71,7 @@ class RequestSaccoController extends Controller
     {
         // Only Super Admin can access
         if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can access this page.');
+            abort(403, __('msg_only_a_super_admin_can_access_this_page'));
         }
 
         return view('admin.sacco-requests.show', [
@@ -90,7 +90,7 @@ class RequestSaccoController extends Controller
     {
         // Only Super Admin can access
         if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can access this page.');
+            abort(403, __('msg_only_a_super_admin_can_access_this_page'));
         }
 
         if ($requestSacco->status !== 'pending') {
@@ -114,7 +114,7 @@ class RequestSaccoController extends Controller
     {
         // Only Super Admin can access
         if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can access this page.');
+            abort(403, __('msg_only_a_super_admin_can_access_this_page'));
         }
 
         $validator = Validator::make($request->all(), [
@@ -214,7 +214,7 @@ class RequestSaccoController extends Controller
     {
         // Only Super Admin can access
         if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can access this page.');
+            abort(403, __('msg_only_a_super_admin_can_access_this_page'));
         }
 
         if ($requestSacco->status !== 'pending') {
@@ -235,7 +235,7 @@ class RequestSaccoController extends Controller
     {
         // Only Super Admin can access
         if (!Auth::user()->hasRole('super_admin')) {
-            abort(403, 'Only a Super Admin can access this page.');
+            abort(403, __('msg_only_a_super_admin_can_access_this_page'));
         }
 
         $validator = Validator::make($request->all(), [

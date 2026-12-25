@@ -51,7 +51,7 @@ class SaccoController extends Controller
             // Show a friendly error message to the user
             return back()
                 ->withInput()
-                ->with('error', 'An error occurred while loading SACCOs. Please try again.');
+                ->with('error', __('msg_an_error_occurred_while_loading_saccos_please_try'));
         }
     }
 
@@ -163,7 +163,7 @@ class SaccoController extends Controller
     {
         // Check if SACCO has users (optional, depending on business rules)
         if ($sacco->users()->exists()) {
-            return back()->with('error', 'Cannot delete SACCO that has users assigned.');
+            return back()->with('error', __('msg_cannot_delete_sacco_that_has_users_assigned'));
         }
 
         $sacco->delete();

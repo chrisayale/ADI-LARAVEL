@@ -119,7 +119,7 @@ class RepaymentController extends Controller
             ->find($request->loan_id);
 
         if (!$loan) {
-            return response()->json(['error' => 'Loan not found or not assigned to you'], 404);
+            return response()->json(['error' => __('msg_loan_not_found_or_not_assigned_to_you')], 404);
         }
 
         // Today's penalties (display only, nothing is saved)
@@ -188,11 +188,11 @@ class RepaymentController extends Controller
                 ->get();
 
             if ($repayments->isEmpty()) {
-                throw new \Exception('No valid repayments selected');
+                throw new \Exception(__('msg_no_valid_repayments_selected'));
             }
 
             if ($repayments->every(fn ($repayment) => $repayment->status === 'paid')) {
-                throw new \Exception('These installments are already paid. No payment was recorded.');
+                throw new \Exception(__('msg_these_installments_are_already_paid_no_payment_was'));
             }
 
             // Process adjusted amounts if provided
@@ -314,14 +314,14 @@ class RepaymentController extends Controller
             DB::commit();
 
             return redirect()->route('treasurer.repayments.receipt', $transaction)
-                ->with('success', 'Payment processed successfully. Receipt #: ' . $receiptNumber);
+                ->with('success', __('msg_payment_recorded_receipt_no_number', ['number' => $receiptNumber]));
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Repayment processing error: ' . $e->getMessage());
 
             return redirect()->back()
-                ->with('error', 'Error processing payment: ' . $e->getMessage())
+                ->with('error', __('msg_error_processing_payment_error', ['error' => $e->getMessage()]))
                 ->withInput();
         }
     }
@@ -392,7 +392,7 @@ public function loanRepayments(LoanApplication $loan)
     // If no access, deny
     if (!$hasAccess) {
         \Log::warning('Unauthorized access attempt to loan ' . $loan->id . ' by user ' . $treasurerId);
-        abort(403, 'You do not have permission to view this loan.');
+        abort(403, __('msg_you_do_not_have_permission_to_view_this_loan'));
     }
 
     // Load the loan with relationships
@@ -423,7 +423,7 @@ public function loanRepayments(LoanApplication $loan)
     {
         // Ensure this transaction was recorded by the current treasurer
         if ($transaction->recorded_by != auth()->id()) {
-            abort(403, 'Unauthorized access to this receipt.');
+            abort(403, __('msg_unauthorized_access_to_this_receipt'));
         }
 
         $transaction->load(['user', 'loanRepayment.loanApplication', 'recorder']);

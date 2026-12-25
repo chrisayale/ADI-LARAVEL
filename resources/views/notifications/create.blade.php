@@ -1,22 +1,22 @@
 {{-- resources/views/notifications/create.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'Send Notification')
+@section('title', __('msg_send_notification'))
 
 @section('content')
 <div class="container-fluid">
     <!-- Page Heading -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Send Notification</h1>
+        <h1 class="h3 mb-0 text-gray-800">{{ __('msg_send_notification') }}</h1>
         <a href="{{ route('notifications.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Back to Notifications
+            <i class="fas fa-arrow-left"></i> {{ __('msg_back_to_notifications') }}
         </a>
     </div>
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ session('success') }}
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <button type="button" class="close" data-dismiss="alert" aria-label="{{ __('close') }}">
                 <span aria-hidden="true">&times;</span>
             </button>
         </div>
@@ -24,7 +24,7 @@
 
     @if($errors->any())
         <div class="alert alert-danger">
-            <h5 class="alert-heading">Validation Errors:</h5>
+            <h5 class="alert-heading">{{ __('msg_validation_errors') }}</h5>
             <ul class="mb-0">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -35,7 +35,7 @@
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Compose New Notification</h6>
+            <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_compose_new_notification') }}</h6>
         </div>
         <div class="card-body">
             <form method="POST" action="{{ route('notifications.send') }}" id="notificationForm">
@@ -43,14 +43,14 @@
 
                 <!-- Recipient Selection -->
                 <div class="form-group mb-4">
-                    <label class="font-weight-bold">Send To <span class="text-danger">*</span></label>
+                    <label class="font-weight-bold">{{ __('msg_send_to') }} <span class="text-danger">*</span></label>
                     <div class="row">
                         <div class="col-md-4">
                             <div class="custom-control custom-radio">
                                 <input type="radio" id="recipient_all" name="recipient_type" value="all"
                                        class="custom-control-input" {{ old('recipient_type') == 'all' ? 'checked' : '' }}
                                        onclick="toggleRecipientFields()">
-                                <label class="custom-control-label" for="recipient_all">All Members</label>
+                                <label class="custom-control-label" for="recipient_all">{{ __('msg_all_members') }}</label>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -58,7 +58,7 @@
                                 <input type="radio" id="recipient_role" name="recipient_type" value="role"
                                        class="custom-control-input" {{ old('recipient_type') == 'role' ? 'checked' : '' }}
                                        onclick="toggleRecipientFields()">
-                                <label class="custom-control-label" for="recipient_role">Specific Role</label>
+                                <label class="custom-control-label" for="recipient_role">{{ __('msg_specific_role') }}</label>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -66,7 +66,7 @@
                                 <input type="radio" id="recipient_specific" name="recipient_type" value="specific"
                                        class="custom-control-input" {{ old('recipient_type') == 'specific' ? 'checked' : '' }}
                                        onclick="toggleRecipientFields()">
-                                <label class="custom-control-label" for="recipient_specific">Specific Members</label>
+                                <label class="custom-control-label" for="recipient_specific">{{ __('msg_specific_members') }}</label>
                             </div>
                         </div>
                     </div>
@@ -77,11 +77,11 @@
 
                 <!-- Role Selection (hidden by default) -->
                 <div class="form-group" id="role-field" style="display: none;">
-                    <label for="role">Select Role</label>
+                    <label for="role">{{ __('msg_select_role') }}</label>
                     <select class="form-control" id="role" name="role">
-                        <option value="">Choose Role</option>
-                        <option value="member" {{ old('role') == 'member' ? 'selected' : '' }}>Members</option>
-                        <option value="treasurer" {{ old('role') == 'treasurer' ? 'selected' : '' }}>Treasurers</option>
+                        <option value="">{{ __('msg_choose_role') }}</option>
+                        <option value="member" {{ old('role') == 'member' ? 'selected' : '' }}>{{ __('msg_members') }}</option>
+                        <option value="treasurer" {{ old('role') == 'treasurer' ? 'selected' : '' }}>{{ __('msg_treasurers') }}</option>
                     </select>
                     @error('role')
                         <div class="text-danger small">{{ $message }}</div>
@@ -90,15 +90,15 @@
 
                 <!-- Specific Members Selection (hidden by default) -->
                 <div class="form-group" id="members-field" style="display: none;">
-                    <label for="recipients">Select Members</label>
+                    <label for="recipients">{{ __('msg_select_members') }}</label>
                     <select class="form-control select2" id="recipients" name="recipients[]" multiple style="width: 100%;">
                         @foreach($members as $member)
                             <option value="{{ $member->id }}" {{ in_array($member->id, old('recipients', [])) ? 'selected' : '' }}>
-                                {{ $member->name }} ({{ $member->membership_number ?? 'No #' }}) - {{ $member->email }}
+                                {{ $member->name }} ({{ $member->membership_number ?? '-' }}) - {{ $member->email }}
                             </option>
                         @endforeach
                     </select>
-                    <small class="text-muted">You can select multiple members</small>
+                    <small class="text-muted">{{ __('msg_you_can_select_multiple_members') }}</small>
                     @error('recipients')
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror
@@ -106,14 +106,14 @@
 
                 <!-- Notification Type -->
                 <div class="form-group">
-                    <label for="type">Notification Type <span class="text-danger">*</span></label>
+                    <label for="type">{{ __('msg_notification_type') }} <span class="text-danger">*</span></label>
                     <select class="form-control" id="type" name="type" required>
-                        <option value="">Select Type</option>
-                        <option value="admin_message" {{ old('type') == 'admin_message' ? 'selected' : '' }}>Admin Message</option>
-                        <option value="loan_update" {{ old('type') == 'loan_update' ? 'selected' : '' }}>Loan Update</option>
-                        <option value="savings_update" {{ old('type') == 'savings_update' ? 'selected' : '' }}>Savings Update</option>
-                        <option value="meeting" {{ old('type') == 'meeting' ? 'selected' : '' }}>Meeting Announcement</option>
-                        <option value="system" {{ old('type') == 'system' ? 'selected' : '' }}>System Notification</option>
+                        <option value="">{{ __('msg_select_type') }}</option>
+                        <option value="admin_message" {{ old('type') == 'admin_message' ? 'selected' : '' }}>{{ __('msg_admin_message') }}</option>
+                        <option value="loan_update" {{ old('type') == 'loan_update' ? 'selected' : '' }}>{{ __('msg_loan_update') }}</option>
+                        <option value="savings_update" {{ old('type') == 'savings_update' ? 'selected' : '' }}>{{ __('msg_savings_update') }}</option>
+                        <option value="meeting" {{ old('type') == 'meeting' ? 'selected' : '' }}>{{ __('msg_meeting_announcement') }}</option>
+                        <option value="system" {{ old('type') == 'system' ? 'selected' : '' }}>{{ __('msg_system_notification') }}</option>
                     </select>
                     @error('type')
                         <div class="text-danger small">{{ $message }}</div>
@@ -122,9 +122,9 @@
 
                 <!-- Title -->
                 <div class="form-group">
-                    <label for="title">Title <span class="text-danger">*</span></label>
+                    <label for="title">{{ __('msg_title') }} <span class="text-danger">*</span></label>
                     <input type="text" class="form-control" id="title" name="title"
-                           value="{{ old('title') }}" placeholder="e.g., Important Update" required>
+                           value="{{ old('title') }}" placeholder="{{ __('msg_e_g_important_update') }}" required>
                     @error('title')
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror
@@ -132,9 +132,9 @@
 
                 <!-- Message -->
                 <div class="form-group">
-                    <label for="message">Message <span class="text-danger">*</span></label>
+                    <label for="message">{{ __('msg_message') }} <span class="text-danger">*</span></label>
                     <textarea class="form-control" id="message" name="message" rows="5"
-                              placeholder="Type your message here..." required>{{ old('message') }}</textarea>
+                              placeholder="{{ __('msg_type_your_message_here') }}" required>{{ old('message') }}</textarea>
                     @error('message')
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror
@@ -143,7 +143,7 @@
                 <!-- Preview Section -->
                 <div class="card bg-light mb-4">
                     <div class="card-header">
-                        <h6 class="m-0 font-weight-bold text-primary">Preview</h6>
+                        <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_preview') }}</h6>
                     </div>
                     <div class="card-body">
                         <div class="media">
@@ -152,9 +152,9 @@
                                 <i class="fas fa-envelope" id="preview-icon"></i>
                             </div>
                             <div class="media-body">
-                                <h6 class="mt-0 font-weight-bold" id="preview-title">Your Notification Title</h6>
-                                <p id="preview-message">Your notification message will appear here...</p>
-                                <small class="text-muted">From: {{ auth()->user()->name }} • Just now</small>
+                                <h6 class="mt-0 font-weight-bold" id="preview-title">{{ __('msg_your_notification_title') }}</h6>
+                                <p id="preview-message">{{ __('msg_your_notification_message_will_appear_here') }}</p>
+                                <small class="text-muted">{{ __('msg_from_name', ['name' => auth()->user()->name]) }} • {{ __('msg_just_now') }}</small>
                             </div>
                         </div>
                     </div>
@@ -163,9 +163,9 @@
                 <!-- Submit Buttons -->
                 <hr>
                 <div class="text-right">
-                    <button type="button" class="btn btn-secondary" onclick="resetForm()">Reset</button>
+                    <button type="button" class="btn btn-secondary" onclick="resetForm()">{{ __('msg_reset') }}</button>
                     <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-paper-plane"></i> Send Notification
+                        <i class="fas fa-paper-plane"></i> {{ __('msg_send_notification') }}
                     </button>
                 </div>
             </form>
@@ -175,18 +175,18 @@
     <!-- Recent Notifications Card -->
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Recent Notifications Sent</h6>
+            <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_recent_notifications_sent') }}</h6>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
                     <thead class="bg-light">
                         <tr>
-                            <th>Date</th>
-                            <th>Title</th>
-                            <th>Type</th>
-                            <th>Recipients</th>
-                            <th>Status</th>
+                            <th>{{ __('msg_date') }}</th>
+                            <th>{{ __('msg_title') }}</th>
+                            <th>{{ __('msg_type') }}</th>
+                            <th>{{ __('msg_recipients') }}</th>
+                            <th>{{ __('msg_status') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -207,19 +207,19 @@
                                 $sampleRecipient = $group->first()->user->name ?? 'N/A';
                             @endphp
                             <tr>
-                                <td>{{ $first->created_at->format('d M Y H:i') }}</td>
+                                <td>{{ $first->created_at->translatedFormat('d M Y H:i') }}</td>
                                 <td>{{ Str::limit($first->title, 30) }}</td>
                                 <td>
-                                    <span class="badge badge-{{ $first->color }}">{{ str_replace('_', ' ', ucfirst($first->type)) }}</span>
+                                    <span class="badge badge-{{ $first->color }}">{{ __('notification_type_' . $first->type) }}</span>
                                 </td>
-                                <td>{{ $recipientCount }} recipients (e.g., {{ $sampleRecipient }})</td>
+                                <td>{{ $recipientCount }} ({{ $sampleRecipient }}{{ $recipientCount > 1 ? '…' : '' }})</td>
                                 <td>
-                                    <span class="badge badge-success">Sent</span>
+                                    <span class="badge badge-success">{{ __('msg_sent') }}</span>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center py-3">No notifications sent yet</td>
+                                <td colspan="5" class="text-center py-3">{{ __('msg_no_notifications_sent_yet') }}</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -258,7 +258,7 @@
     $(document).ready(function() {
         // Initialize Select2
         $('#recipients').select2({
-            placeholder: 'Select members...',
+            placeholder: @json(__('msg_choose_members')),
             allowClear: true
         });
 
@@ -290,8 +290,8 @@
     }
 
     function updatePreview() {
-        const title = document.getElementById('title').value || 'Your Notification Title';
-        const message = document.getElementById('message').value || 'Your notification message will appear here...';
+        const title = document.getElementById('title').value || @json(__('msg_your_notification_title'));
+        const message = document.getElementById('message').value || @json(__('msg_your_notification_message_will_appear_here'));
         const type = document.getElementById('type').value;
 
         document.getElementById('preview-title').textContent = title;
@@ -311,7 +311,7 @@
     }
 
     function resetForm() {
-        if (confirm('Reset all fields?')) {
+        if (confirm(@json(__('msg_clear_all_fields')))) {
             document.getElementById('notificationForm').reset();
             $('#recipients').val(null).trigger('change');
             toggleRecipientFields();

@@ -379,7 +379,7 @@
                     <h5 class="modal-title fw-semibold" id="assignZonesModalLabel{{ $collector->id }}">
                         <i class="fas fa-map-marker-alt text-success me-2"></i> {{ __("assign_zones_to_collector", ["name" => $collector->name]) }}
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body px-4">
                     @if($errors->any())

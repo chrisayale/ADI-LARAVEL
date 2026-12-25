@@ -173,7 +173,7 @@
                                 <div class="d-flex align-items-center flex-wrap gap-2">
                                     @if($application->user->profile_photo)
                                         <img src="{{ asset('storage/' . $application->user->profile_photo) }}"
-                                             class="rounded-circle" width="40" height="40" alt="Profile">
+                                             class="rounded-circle" width="40" height="40" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
                                              style="width: 40px; height: 40px;">
@@ -225,7 +225,7 @@
                                     <span class="text-muted">{{ __('not_assigned') }}</span>
                                 @endif
                             </td>
-                            <td data-label="{{ __('applied_date') }}">{{ $application->created_at->format('d M Y') }}</td>
+                            <td data-label="{{ __('applied_date') }}">{{ $application->created_at->translatedFormat('d M Y') }}</td>
                             <td data-label="{{ __('actions') }}">
                                 <div class="btn-group btn-group-sm d-flex flex-wrap gap-2" role="group">
                                     <a href="{{ route('admin.loans.show', $application) }}" class="btn btn-outline-info"
@@ -278,7 +278,7 @@
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">{{ __('assign_treasurer') }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">

@@ -1,10 +1,10 @@
 {{-- resources/views/treasurer/repayments/receipt.blade.php --}}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Payment Receipt - {{ $transaction->receipt_number }}</title>
+    <title>{{ __('msg_payment_receipt') }} - {{ $transaction->receipt_number }}</title>
     <style>
         body {
             font-family: 'Courier New', monospace;

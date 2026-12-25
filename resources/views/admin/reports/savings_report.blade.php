@@ -149,7 +149,7 @@
     <div class="card shadow mb-4">
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
             <h6 class="m-0 font-weight-bold text-primary">{{ __('transaction_details') }}</h6>
-            <span class="badge badge-info">{{ __('period') }}: {{ $dateFrom->format('d M Y') }} - {{ $dateTo->format('d M Y') }}</span>
+            <span class="badge badge-info">{{ __('period') }}: {{ $dateFrom->translatedFormat('d M Y') }} - {{ $dateTo->translatedFormat('d M Y') }}</span>
         </div>
         <div class="card-body">
             <div class="table-responsive">
@@ -169,7 +169,7 @@
                     <tbody>
                         @forelse($transactions as $transaction)
                         <tr>
-                            <td>{{ $transaction->transaction_date->format('d M Y') }}</td>
+                            <td>{{ $transaction->transaction_date->translatedFormat('d M Y') }}</td>
                             <td>
                                 <strong>{{ $transaction->user->name }}</strong>
                                 @if($transaction->user->membership_number)

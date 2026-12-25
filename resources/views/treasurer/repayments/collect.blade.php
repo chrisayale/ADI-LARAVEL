@@ -1,26 +1,26 @@
 {{-- resources/views/treasurer/repayments/collect.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'Collect Loan Repayment')
+@section('title', __('msg_collect_loan_repayment'))
 
 @section('content')
 <div class="container-fluid">
     <!-- Page Heading -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Collect Loan Repayment</h1>
+        <h1 class="h3 mb-0 text-gray-800">{{ __('msg_collect_loan_repayment') }}</h1>
         <div>
             <a href="{{ route('treasurer.repayments.index') }}" class="btn btn-info">
-                <i class="fas fa-history"></i> Payment History
+                <i class="fas fa-history"></i> {{ __('msg_payment_history') }}
             </a>
             <a href="{{ route('treasurer.loans.assigned') }}" class="btn btn-secondary">
-                <i class="fas fa-tasks"></i> My Assigned Loans
+                <i class="fas fa-tasks"></i> {{ __('msg_my_assigned_loans') }}
             </a>
         </div>
     </div>
 
     @if($errors->any())
         <div class="alert alert-danger">
-            <h5 class="alert-heading">Validation Errors:</h5>
+            <h5 class="alert-heading">{{ __('msg_validation_errors') }}</h5>
             <ul class="mb-0">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -38,18 +38,18 @@
     <!-- Member Search -->
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Find Member</h6>
+            <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_find_member') }}</h6>
         </div>
         <div class="card-body">
             <form method="GET" action="{{ route('treasurer.repayments.collect') }}" class="row">
                 <div class="col-md-10 mb-3">
-                    <label for="search">Search by Membership Number, Phone Number, or Name</label>
+                    <label for="search">{{ __('msg_search_by_membership_number_phone_number_or_name') }}</label>
                     <input type="text" class="form-control" id="search" name="search"
-                           value="{{ $search ?? '' }}" placeholder="Enter membership number, phone, or name..." autofocus>
+                           value="{{ $search ?? '' }}" placeholder="{{ __('msg_enter_membership_number_phone_or_name') }}" autofocus>
                 </div>
                 <div class="col-md-2 mb-3 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary btn-block">
-                        <i class="fas fa-search"></i> Search
+                        <i class="fas fa-search"></i> {{ __('msg_search') }}
                     </button>
                 </div>
             </form>
@@ -62,12 +62,12 @@
             <div class="row">
                 <div class="col-md-6">
                     <h5><i class="fas fa-user"></i> {{ $member->name }}</h5>
-                    <p class="mb-1"><strong>Membership #:</strong> {{ $member->membership_number }}</p>
-                    <p class="mb-1"><strong>Phone:</strong> {{ $member->phone_number }}</p>
+                    <p class="mb-1"><strong>{{ __('msg_membership') }}</strong> {{ $member->membership_number }}</p>
+                    <p class="mb-1"><strong>{{ __('msg_phone') }}</strong> {{ $member->phone_number }}</p>
                 </div>
                 <div class="col-md-6 text-md-right">
                     <button type="button" class="btn btn-sm btn-outline-primary" onclick="refreshMemberSummary({{ $member->id }})">
-                        <i class="fas fa-sync-alt"></i> Refresh
+                        <i class="fas fa-sync-alt"></i> {{ __('msg_refresh') }}
                     </button>
                 </div>
             </div>
@@ -76,7 +76,7 @@
         @if($loans->isEmpty())
             <div class="alert alert-warning">
                 <i class="fas fa-exclamation-triangle"></i>
-                No active loans found for this member that are assigned to you.
+                {{ __('msg_no_active_loans_found_for_this_member_that_are_ass') }}
             </div>
         @else
             <!-- Active Loans -->
@@ -86,15 +86,15 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <h5 class="mb-0">
                                 <i class="fas fa-file-invoice"></i>
-                                Loan #{{ $loan->application_number }}
+                                {{ __('msg_loan_no') }} {{ $loan->application_number }}
                             </h5>
                             <span class="badge bg-light text-dark">
-                                Balance: CDF {{ number_format($loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid'), 2) }}
+                                {{ __('msg_balance') }} CDF {{ number_format($loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid'), 2) }}
                             </span>
                         </div>
                     </div>
                     <div class="card-body">
-                        <table class="table table-sm">
+                        <div class="table-responsive"><table class="table table-sm">
                             <thead>
                                 <tr>
                                     <th width="50">
@@ -102,15 +102,15 @@
                                                class="select-all"
                                                data-loan="{{ $loan->id }}">
                                     </th>
-                                    <th>Installment</th>
-                                    <th>Due Date</th>
-                                    <th>Montant dû</th>
-                                    <th>Adjusted Amount</th>
-                                    <th>Amount Paid</th>
-                                    <th>Penalty</th>
-                                    <th>Balance</th>
-                                    <th>Difference</th>
-                                    <th>Status</th>
+                                    <th>{{ __('msg_installment') }}</th>
+                                    <th>{{ __('msg_due_date') }}</th>
+                                    <th>{{ __('msg_amount_due') }}</th>
+                                    <th>{{ __('msg_adjusted_amount') }}</th>
+                                    <th>{{ __('msg_amount_paid') }}</th>
+                                    <th>{{ __('msg_penalty') }}</th>
+                                    <th>{{ __('msg_balance_2') }}</th>
+                                    <th>{{ __('msg_difference') }}</th>
+                                    <th>{{ __('msg_status') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -172,20 +172,20 @@
                                         </td>
                                         <td>
                                             @if($repayment->status == 'paid')
-                                                <span class="badge bg-success">Paid</span>
+                                                <span class="badge bg-success">{{ __('msg_paid') }}</span>
                                             @elseif($repayment->status == 'partial')
-                                                <span class="badge bg-warning">Partial</span>
+                                                <span class="badge bg-warning">{{ __('msg_partial') }}</span>
                                             @elseif($isOverdue)
-                                                <span class="badge bg-danger">Overdue</span>
+                                                <span class="badge bg-danger">{{ __('msg_overdue') }}</span>
                                             @else
-                                                <span class="badge bg-secondary">Pending</span>
+                                                <span class="badge bg-secondary">{{ __('msg_pending') }}</span>
                                             @endif
                                         </td>
                                     </tr>
                                     @endif
                                 @endforeach
                             </tbody>
-                        </table>
+                        </table></div>
                     </div>
                 </div>
             @endforeach
@@ -199,17 +199,17 @@
             @endphp
             @if($totalSurplus > 0)
                 <div class="alert alert-info mt-3">
-                    <h6><i class="fas fa-info-circle"></i> Cumulative Surplus:
+                    <h6><i class="fas fa-info-circle"></i> {{ __('msg_cumulative_surplus') }}
                         <span class="text-success font-weight-bold">CDF {{ number_format($totalSurplus, 2) }}</span>
                     </h6>
-                    <small class="text-muted">The surplus will be refunded or transferred to savings at loan closure.</small>
+                    <small class="text-muted">{{ __('msg_the_surplus_will_be_refunded_or_transferred_to_sav') }}</small>
                 </div>
             @endif
 
             <!-- Payment Form -->
             <div class="card mt-4 border-primary">
                 <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="fas fa-money-bill-wave"></i> Process Payment</h5>
+                    <h5 class="mb-0"><i class="fas fa-money-bill-wave"></i> {{ __('msg_process_payment') }}</h5>
                 </div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('treasurer.repayments.process') }}" id="paymentForm">
@@ -221,25 +221,25 @@
                         <div class="row mb-3">
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label>Selected Installments</label>
+                                    <label>{{ __('msg_selected_installments') }}</label>
                                     <div class="form-control bg-light font-weight-bold" id="selectedCount">0</div>
                                 </div>
                             </div>
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label>Total Due (Adjusted)</label>
+                                    <label>{{ __('msg_total_due_adjusted') }}</label>
                                     <div class="form-control bg-light font-weight-bold text-primary" id="totalTheoreticalAmount">0.00</div>
                                 </div>
                             </div>
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label>Total Adjusted Due</label>
+                                    <label>{{ __('msg_total_adjusted_due') }}</label>
                                     <div class="form-control bg-light font-weight-bold" id="totalAdjustedAmount">0.00</div>
                                 </div>
                             </div>
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label>Total Penalties</label>
+                                    <label>{{ __('msg_total_penalties') }}</label>
                                     <div class="form-control bg-light font-weight-bold text-danger" id="totalPenaltyAmount">0.00</div>
                                 </div>
                             </div>
@@ -248,13 +248,13 @@
                         <div class="row mb-3">
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label>Total Difference</label>
+                                    <label>{{ __('msg_total_difference') }}</label>
                                     <div class="form-control bg-light font-weight-bold text-info" id="totalDifferenceAmount">0.00</div>
                                 </div>
                             </div>
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label for="amount">Payment Amount *</label>
+                                    <label for="amount">{{ __('msg_payment_amount') }}</label>
                                     <div class="input-group">
                                         <div class="input-group-prepend">
                                             <span class="input-group-text">CDF</span>
@@ -272,7 +272,7 @@
                             </div>
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label for="penalty_amount">Penalty Amount</label>
+                                    <label for="penalty_amount">{{ __('msg_penalty_amount') }}</label>
                                     <div class="input-group">
                                         <div class="input-group-prepend">
                                             <span class="input-group-text">CDF</span>
@@ -289,12 +289,12 @@
                             </div>
                             <div class="col-md-3">
                                 <div class="form-group">
-                                    <label for="payment_method">Payment Method *</label>
+                                    <label for="payment_method">{{ __('msg_payment_method') }}</label>
                                     <select name="payment_method" id="payment_method" class="form-control form-control-lg" required>
-                                        <option value="">Select Method</option>
-                                        <option value="cash">Cash</option>
-                                        <option value="bank_transfer">Bank Transfer</option>
-                                        <option value="mobile_money">Mobile Money</option>
+                                        <option value="">{{ __('msg_select_method') }}</option>
+                                        <option value="cash">{{ __('msg_cash') }}</option>
+                                        <option value="bank_transfer">{{ __('msg_bank_transfer') }}</option>
+                                        <option value="mobile_money">{{ __('msg_mobile_money') }}</option>
                                     </select>
                                 </div>
                             </div>
@@ -303,22 +303,22 @@
                         <div class="row mb-3">
                             <div class="col-md-6">
                                 <div class="form-group">
-                                    <label for="reference_number">Reference Number (Optional)</label>
+                                    <label for="reference_number">{{ __('msg_reference_number_optional') }}</label>
                                     <input type="text"
                                            name="reference_number"
                                            id="reference_number"
                                            class="form-control"
-                                           placeholder="e.g., Transaction ID, Cheque Number">
+                                           placeholder="{{ __('msg_e_g_transaction_id_cheque_number') }}">
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
-                                    <label for="notes">Notes (Optional)</label>
+                                    <label for="notes">{{ __('msg_notes_optional') }}</label>
                                     <input type="text"
                                            name="notes"
                                            id="notes"
                                            class="form-control"
-                                           placeholder="Any additional notes">
+                                           placeholder="{{ __('msg_any_additional_notes') }}">
                                 </div>
                             </div>
                         </div>
@@ -326,7 +326,7 @@
                         <div class="row mt-3">
                             <div class="col-12">
                                 <button type="submit" class="btn btn-success btn-lg btn-block" id="submitBtn" disabled>
-                                    <i class="fas fa-check-circle"></i> Process Payment
+                                    <i class="fas fa-check-circle"></i> {{ __('msg_process_payment') }}
                                 </button>
                             </div>
                         </div>
@@ -337,13 +337,13 @@
     @elseif($search)
         <div class="alert alert-warning">
             <i class="fas fa-exclamation-circle"></i>
-            No member found with "{{ $search }}". Please try again.
+            {{ __('msg_no_member_found_for_search_please_try_again', ['search' => $search]) }}
         </div>
     @else
         <div class="text-center py-5">
             <i class="fas fa-hand-holding-usd fa-4x text-muted mb-3"></i>
-            <h4>Search for a member to collect payment</h4>
-            <p class="text-muted">Enter membership number, phone number, or name above</p>
+            <h4>{{ __('msg_search_for_a_member_to_collect_payment') }}</h4>
+            <p class="text-muted">{{ __('msg_enter_membership_number_phone_number_or_name_above') }}</p>
         </div>
     @endif
 </div>
@@ -414,7 +414,7 @@ $(document).ready(function() {
 
         if ($(this).is(':checked')) {
             if (selectedRepayments.size > 0 && selectedLoanId && selectedLoanId !== loanId) {
-                alert('You can only select repayments from one loan at a time.');
+                alert(@json(__('msg_choose_installments_from_one_loan_at_a_time')));
                 $(this).prop('checked', false);
                 return;
             }
@@ -528,26 +528,26 @@ $(document).ready(function() {
     $('#paymentForm').submit(function(e) {
         if (selectedRepayments.size === 0) {
             e.preventDefault();
-            alert('Please select at least one repayment to pay.');
+            alert(@json(__('msg_choose_at_least_one_installment_to_pay')));
             return false;
         }
 
         if (!selectedLoanId) {
             e.preventDefault();
-            alert('Loan ID is missing. Please select repayments from a loan.');
+            alert(@json(__('msg_choose_the_installments_of_a_loan_first')));
             return false;
         }
 
         const amount = parseFloat($('#amount').val()) || 0;
         if (amount <= 0) {
             e.preventDefault();
-            alert('Please enter a valid amount.');
+            alert(@json(__('msg_enter_a_valid_amount')));
             return false;
         }
 
         if (amount > loanBalance([selectedLoanId])) {
             e.preventDefault();
-            alert('Payment amount cannot exceed the remaining loan balance.');
+            alert(@json(__('msg_the_amount_cannot_exceed_the_remaining_balance_of')));
             return false;
         }
 

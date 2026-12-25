@@ -50,7 +50,7 @@
                                             <span class="badge bg-warning px-3 py-2">{{ __('not_assigned') }}</span>
                                         @endif
                                     </td>
-                                    <td data-label="{{ __('assigned_date') }}">{{ $loan->assigned_at ? $loan->assigned_at->format('d M Y') : '-' }}</td>
+                                    <td data-label="{{ __('assigned_date') }}">{{ $loan->assigned_at ? $loan->assigned_at->translatedFormat('d M Y') : '-' }}</td>
                                     <td data-label="{{ __('actions') }}">
                                         <div class="btn-group btn-group-sm d-flex flex-wrap gap-2" role="group">
                                             <a href="{{ route('admin.loans.show', $loan) }}"

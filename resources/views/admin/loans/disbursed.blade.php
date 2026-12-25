@@ -175,7 +175,7 @@
                                 <div class="d-flex align-items-center flex-wrap gap-2">
                                     @if($loan->user->profile_photo)
                                         <img src="{{ asset('storage/' . $loan->user->profile_photo) }}"
-                                             class="rounded-circle" width="40" height="40" alt="Profile">
+                                             class="rounded-circle" width="40" height="40" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
                                              style="width: 40px; height: 40px;">
@@ -207,7 +207,7 @@
                             </td>
                             <td data-label="{{ __('monthly_payment') }}">CDF {{ number_format($loan->monthly_repayment, 2) }}</td>
                             <td data-label="{{ __('total_repayable') }}">CDF {{ number_format($loan->total_repayable, 2) }}</td>
-                            <td data-label="{{ __('disbursed_date') }}">{{ $loan->disbursed_at->format('d M Y') }}</td>
+                            <td data-label="{{ __('disbursed_date') }}">{{ $loan->disbursed_at->translatedFormat('d M Y') }}</td>
                             <td data-label="{{ __('amount_repaid') }}">CDF {{ number_format($totalPaid, 2) }}</td>
                             <td data-label="{{ __('balance') }}">
                                 <span class="badge bg-{{ $balance > 0 ? 'warning' : 'success' }} px-3 py-2">

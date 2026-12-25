@@ -50,7 +50,7 @@ class NotificationController extends Controller
     {
         // Only admin can access this
         if (!auth()->user()->hasRole('admin')) {
-            abort(403, 'Unauthorized access');
+            abort(403, __('msg_unauthorized_access'));
         }
 
         // Get all members for individual selection
@@ -69,7 +69,7 @@ class NotificationController extends Controller
     {
         // Only admin can send notifications
         if (!auth()->user()->hasRole('admin')) {
-            return response()->json(['error' => 'Unauthorized'], 403);
+            return response()->json(['error' => __('msg_unauthorized')], 403);
         }
 
         $validator = Validator::make($request->all(), [
@@ -132,12 +132,12 @@ class NotificationController extends Controller
 
             $count = count($recipientIds);
             return redirect()->route('notifications.create')
-                ->with('success', "Notification sent successfully to {$count} recipient(s).");
+                ->with('success', __('msg_notification_sent_recipients_count', ['count' => $count]));
 
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()
-                ->with('error', 'Failed to send notification: ' . $e->getMessage())
+                ->with('error', __('msg_failed_to_send_notification_error', ['error' => $e->getMessage()]))
                 ->withInput();
         }
     }
@@ -157,7 +157,7 @@ class NotificationController extends Controller
             return response()->json(['success' => true]);
         }
 
-        return redirect()->back()->with('success', 'Notification marked as read.');
+        return redirect()->back()->with('success', __('msg_notification_marked_as_read'));
     }
 
     /**
@@ -170,10 +170,10 @@ class NotificationController extends Controller
             ->update(['read_at' => now()]);
 
         if (request()->wantsJson()) {
-            return response()->json(['success' => true, 'message' => 'All notifications marked as read']);
+            return response()->json(['success' => true, 'message' => __('msg_all_notifications_marked_as_read')]);
         }
 
-        return redirect()->back()->with('success', 'All notifications marked as read.');
+        return redirect()->back()->with('success', __('msg_all_notifications_marked_as_read_2'));
     }
 
     /**
@@ -275,7 +275,7 @@ class NotificationController extends Controller
         $notification->delete();
 
         return redirect()->route('notifications.index')
-            ->with('success', 'Notification deleted successfully.');
+            ->with('success', __('msg_notification_deleted_successfully'));
     }
 
     /**
@@ -288,7 +288,7 @@ class NotificationController extends Controller
             ->delete();
 
         return redirect()->route('notifications.index')
-            ->with('success', 'All read notifications deleted.');
+            ->with('success', __('msg_all_read_notifications_deleted'));
     }
 
     /**
@@ -298,7 +298,7 @@ class NotificationController extends Controller
     {
         try {
             if (!auth()->user()->hasRole('admin')) {
-                return response()->json(['error' => 'Unauthorized'], 403);
+                return response()->json(['error' => __('msg_unauthorized')], 403);
             }
 
             $user = User::inCurrentSacco()->findOrFail($userId);
@@ -322,7 +322,7 @@ class NotificationController extends Controller
 
             // Return a safe fallback response
             return response()->json([
-                'error' => 'Internal server error'
+                'error' => __('msg_internal_server_error')
             ], 500);
         }
     }

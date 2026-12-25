@@ -284,7 +284,7 @@
                                                            name="reference_number"
                                                            id="reference_number"
                                                            class="form-control"
-                                                           placeholder="e.g., Transaction ID, Cheque Number"
+                                                           placeholder="{{ __('msg_e_g_transaction_id_cheque_number') }}"
                                                            style="min-height: 44px;">
                                                 </div>
                                             </div>
@@ -347,7 +347,7 @@ const qrScannerModalHtml = `
             <div class="modal-content shadow-lg border-0 rounded-lg">
                 <div class="modal-header bg-primary text-white border-0 rounded-top-lg py-3 px-4">
                     <h5 class="modal-title mb-0" id="qrScannerModalLabel"><i class="fas fa-qrcode mr-2"></i>{{ __('scan_member_qr_code') }}</h5>
-                    <button type="button" class="close text-white opacity-75 hover-opacity-100" data-bs-dismiss="modal" aria-label="Close" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');" style="font-size: 1.5rem; line-height: 1;">
+                    <button type="button" class="close text-white opacity-75 hover-opacity-100" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');" style="font-size: 1.5rem; line-height: 1;">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
@@ -383,7 +383,7 @@ const manualInputModalHtml = `
             <div class="modal-content shadow-lg border-0 rounded-lg">
                 <div class="modal-header bg-secondary text-white border-0 rounded-top-lg py-3 px-4">
                     <h5 class="modal-title mb-0" id="manualInputModalLabel"><i class="fas fa-keyboard mr-2"></i>{{ __('manual_qr_code_entry') }}</h5>
-                    <button type="button" class="close text-white opacity-75 hover-opacity-100" data-bs-dismiss="modal" aria-label="Close" onclick="$('#manualInputModal').modal('hide');" style="font-size: 1.5rem; line-height: 1;">
+                    <button type="button" class="close text-white opacity-75 hover-opacity-100" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="$('#manualInputModal').modal('hide');" style="font-size: 1.5rem; line-height: 1;">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>

@@ -127,7 +127,7 @@
                                 <div class="d-flex align-items-center">
                                     @if($loan->user->profile_photo)
                                         <img src="{{ asset('storage/' . $loan->user->profile_photo) }}"
-                                             class="rounded-circle mr-2" width="30" height="30" alt="Profile">
+                                             class="rounded-circle mr-2" width="30" height="30" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center mr-2"
                                              style="width: 30px; height: 30px; font-size: 12px;">
@@ -143,7 +143,7 @@
                             <td class="text-right">
                                 <strong>CDF {{ number_format($loan->amount_applied, 2) }}</strong>
                             </td>
-                            <td>{{ $loan->created_at->format('d M Y') }}</td>
+                            <td>{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                             <td class="text-center">
                                 @if($loan->has_collateral)
                                     <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-green-100 text-green-800">

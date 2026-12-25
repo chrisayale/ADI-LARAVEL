@@ -60,7 +60,7 @@ class ReportController extends Controller
             return $item->transaction_date->format('Y-m-d');
         })->map(function($day) {
             return [
-                'date' => $day->first()->transaction_date->format('d M'),
+                'date' => $day->first()->transaction_date->translatedFormat('d M'),
                 'deposits' => $day->where('transaction_type', 'deposit')->where('status', 'approved')->sum('amount'),
                 'withdrawals' => $day->where('transaction_type', 'withdrawal')->where('status', 'approved')->sum('amount'),
             ];
@@ -135,7 +135,7 @@ class ReportController extends Controller
             return $item->created_at->format('Y-m');
         })->map(function($month) {
             return [
-                'month' => $month->first()->created_at->format('M Y'),
+                'month' => $month->first()->created_at->translatedFormat('M Y'),
                 'applications' => $month->count(),
                 'amount_applied' => $month->sum('amount_applied'),
                 'amount_approved' => $month->whereIn('status', ['approved', 'disbursed', 'completed'])->sum('amount_approved'),
@@ -234,6 +234,6 @@ class ReportController extends Controller
         // This would be implemented with a package like maatwebsite/excel or barryvdh/laravel-dompdf
         // For now, redirect back with a message
 
-        return redirect()->back()->with('info', 'Export functionality coming soon.');
+        return redirect()->back()->with('info', __('msg_export_functionality_coming_soon'));
     }
 }

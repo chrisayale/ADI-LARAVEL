@@ -134,7 +134,7 @@ class AdminDashboardTest extends TestCase
         $loan->repayments()->where('installment_number', 1)->update(['paid_date' => '2026-05-02']);
         $loan->repayments()->where('installment_number', 2)->update(['paid_date' => '2026-05-09']);
 
-        $this->actingAs($this->admin)->get('/admin/loans/completed')->assertOk()->assertSee('09 May 2026');
+        $this->actingAs($this->admin)->get('/admin/loans/completed')->assertOk()->assertSee('09 mai 2026');
     }
 
     public function test_the_profile_page_opens_for_every_role(): void

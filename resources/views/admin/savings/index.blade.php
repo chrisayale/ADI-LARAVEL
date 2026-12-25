@@ -180,7 +180,7 @@
                                 <div class="d-flex align-items-center">
                                     @if($transaction->user->profile_photo)
                                         <img src="{{ asset('storage/' . $transaction->user->profile_photo) }}"
-                                             class="rounded-circle me-2" width="30" height="30" alt="Profile">
+                                             class="rounded-circle me-2" width="30" height="30" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-2"
                                              style="width: 30px; height: 30px; font-size: 12px;">
@@ -208,7 +208,7 @@
                                 CDF {{ number_format($transaction->balance_after, 2) }}
                             </td>
                             <td data-label="{{ __('date') }}">
-                                {{ $transaction->transaction_date->format('d M Y') }}
+                                {{ $transaction->transaction_date->translatedFormat('d M Y') }}
                                 <br><small class="text-muted">{{ $transaction->created_at->format('H:i') }}</small>
                             </td>
                             <td data-label="{{ __('status') }}">

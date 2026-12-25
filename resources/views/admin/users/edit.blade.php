@@ -37,7 +37,7 @@
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('close') }}"></button>
         </div>
     @endif
 
@@ -90,7 +90,7 @@
                         <label for="phone_number" class="form-label">{{ __('phone_number') }} <span class="text-danger">*</span></label>
                         <input type="text" class="form-control @error('phone_number') is-invalid @enderror"
                                id="phone_number" name="phone_number" value="{{ old('phone_number', $user->phone_number) }}" required
-                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="Format: + followed by 12 digits" style="min-height: 44px;">
+                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="{{ __('msg_format_followed_by_12_digits') }}" style="min-height: 44px;">
                         @error('phone_number')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -134,7 +134,7 @@
                         <input type="text" class="form-control @error('next_of_kin_phone') is-invalid @enderror"
                                id="next_of_kin_phone" name="next_of_kin_phone"
                                value="{{ old('next_of_kin_phone', $user->next_of_kin_phone) }}" required
-                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="Format: + followed by 12 digits" style="min-height: 44px;">
+                               placeholder="+243XXXXXXXXX" pattern="^\+[0-9]{12}$" title="{{ __('msg_format_followed_by_12_digits') }}" style="min-height: 44px;">
                         @error('next_of_kin_phone')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -430,7 +430,7 @@
                 @method('DELETE')
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title" id="deleteUserModalLabel">{{ __('delete_user') }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-warning">

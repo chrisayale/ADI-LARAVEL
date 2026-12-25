@@ -166,7 +166,7 @@
                                 <div class="d-flex align-items-center flex-wrap gap-2">
                                     @if($defaulter->user->profile_photo)
                                         <img src="{{ asset('storage/' . $defaulter->user->profile_photo) }}"
-                                             class="rounded-circle" width="40" height="40" alt="Profile">
+                                             class="rounded-circle" width="40" height="40" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
                                              style="width: 40px; height: 40px;">
@@ -204,7 +204,7 @@
                                         ->first();
                                 @endphp
                                 @if($lastRepayment)
-                                    {{ $lastRepayment->paid_date->format('d M Y') }}<br>
+                                    {{ $lastRepayment->paid_date->translatedFormat('d M Y') }}<br>
                                     <small>CDF {{ number_format($lastRepayment->amount_paid, 2) }}</small>
                                 @else
                                     <span class="text-muted">{{ __('never') }}</span>
@@ -240,10 +240,10 @@
                             </td>
                             <td data-label="{{ __('last_follow_up') }}">
                                 @if($defaulter->last_follow_up)
-                                    {{ $defaulter->last_follow_up->format('d M Y') }}
+                                    {{ $defaulter->last_follow_up->translatedFormat('d M Y') }}
                                     @if($defaulter->next_follow_up)
                                         <br>
-                                        <small>{{ __('next') }}: {{ $defaulter->next_follow_up->format('d M Y') }}</small>
+                                        <small>{{ __('next') }}: {{ $defaulter->next_follow_up->translatedFormat('d M Y') }}</small>
                                     @endif
                                 @else
                                     <span class="text-muted">{{ __('not_followed_up') }}</span>
@@ -296,7 +296,7 @@
                     <h5 class="modal-title" id="followUpModalLabel">
                         <i class="fas fa-phone-alt"></i> {{ __('record_follow_up') }}
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">
@@ -330,7 +330,7 @@
                     <h5 class="modal-title" id="assignDefaulterModalLabel">
                         <i class="fas fa-user-tie"></i> {{ __('assign_defaulter_follow_up') }}
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">

@@ -393,7 +393,7 @@
         '        <div class="modal-content shadow-lg border-0 rounded-lg">' +
         '            <div class="modal-header bg-primary text-white border-0 rounded-top-lg py-3 px-4">' +
         '                <h5 class="modal-title mb-0" id="qrScannerModalLabel"><i class="fas fa-qrcode mr-2"></i>' + pageConfig.translations.scanMemberQrCode + '</h5>' +
-        '                <button type="button" class="close text-white opacity-75 hover-opacity-100" data-dismiss="modal" aria-label="Close" onclick="stopQrScanner(); $(\'#qrScannerModal\').modal(\'hide\');" style="font-size: 1.5rem; line-height: 1;">' +
+        '                <button type="button" class="close text-white opacity-75 hover-opacity-100" data-dismiss="modal" aria-label="{{ __('close') }}" onclick="stopQrScanner(); $(\'#qrScannerModal\').modal(\'hide\');" style="font-size: 1.5rem; line-height: 1;">' +
         '                    <span aria-hidden="true">&times;</span>' +
         '                </button>' +
         '            </div>' +
@@ -428,7 +428,7 @@
         '        <div class="modal-content shadow-lg border-0 rounded-lg">' +
         '            <div class="modal-header bg-secondary text-white border-0 rounded-top-lg py-3 px-4">' +
         '                <h5 class="modal-title mb-0" id="manualInputModalLabel"><i class="fas fa-keyboard mr-2"></i>' + pageConfig.translations.manualQrCodeEntry + '</h5>' +
-        '                <button type="button" class="close text-white opacity-75 hover-opacity-100" data-dismiss="modal" aria-label="Close" onclick="$(\'#manualInputModal\').modal(\'hide\');" style="font-size: 1.5rem; line-height: 1;">' +
+        '                <button type="button" class="close text-white opacity-75 hover-opacity-100" data-dismiss="modal" aria-label="{{ __('close') }}" onclick="$(\'#manualInputModal\').modal(\'hide\');" style="font-size: 1.5rem; line-height: 1;">' +
         '                    <span aria-hidden="true">&times;</span>' +
         '                </button>' +
         '            </div>' +

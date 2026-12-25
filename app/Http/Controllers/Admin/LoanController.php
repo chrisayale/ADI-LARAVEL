@@ -552,7 +552,7 @@ class LoanController extends Controller
 
             $documentCount = $request->hasFile('documents') ? count($request->file('documents')) : 0;
             return redirect()->route('admin.loans.index')
-                ->with('success', 'Loan application created successfully with ' . count($request->guarantors) . ' guarantors and ' . $documentCount . ' documents.');
+                ->with('success', __('msg_loan_application_created_guarantors_guarantors_doc', ['guarantors' => count($request->guarantors), 'documents' => $documentCount]));
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -568,7 +568,7 @@ class LoanController extends Controller
             }
 
             return redirect()->back()
-                ->with('error', 'Error creating loan application: ' . $e->getMessage())
+                ->with('error', __('msg_error_creating_loan_application_error', ['error' => $e->getMessage()]))
                 ->withInput();
         }
     }
@@ -629,7 +629,7 @@ class LoanController extends Controller
         // You can implement notification system here
 
         return redirect()->route('admin.loans.show', $loan)
-            ->with('success', 'Treasurer assigned successfully for verification.');
+            ->with('success', __('msg_treasurer_assigned_successfully_for_verification'));
     }
 
     /**
@@ -640,7 +640,7 @@ class LoanController extends Controller
         // Check if the logged-in user is the assigned treasurer
         if (auth()->id() != $loan->treasurer_id && !auth()->user()->hasRole('admin')) {
             return redirect()->back()
-                ->with('error', 'You are not authorized to verify this loan.');
+                ->with('error', __('msg_you_are_not_authorized_to_verify_this_loan'));
         }
 
         $validator = Validator::make($request->all(), [
@@ -677,7 +677,7 @@ class LoanController extends Controller
         });
 
         return redirect()->route('admin.loans.show', $loan)
-            ->with('success', 'Loan verified successfully. Ready for admin approval.');
+            ->with('success', __('msg_loan_verified_successfully_ready_for_admin_approva'));
     }
 
     /**
@@ -688,13 +688,13 @@ class LoanController extends Controller
         // Only admin can approve
         if (!auth()->user()->hasRole('admin')) {
             return redirect()->back()
-                ->with('error', 'Only administrators can approve loans.');
+                ->with('error', __('msg_only_administrators_can_approve_loans'));
         }
 
         // Check if loan is verified
         if ($loan->status !== 'verified') {
             return redirect()->back()
-                ->with('error', 'Loan must be verified before approval.');
+                ->with('error', __('msg_loan_must_be_verified_before_approval'));
         }
 
         // Pato Ndogo: 10% per month of 30 days, whatever rate was typed
@@ -817,7 +817,7 @@ class LoanController extends Controller
         });
 
         return redirect()->route('admin.loans.show', $loan)
-            ->with('success', 'Loan approved successfully.');
+            ->with('success', __('msg_loan_approved_successfully'));
     }
 
     /**
@@ -851,7 +851,7 @@ class LoanController extends Controller
         // Check if user is authorized (admin or assigned treasurer)
         if (!auth()->user()->hasRole('admin') && auth()->id() != $loan->treasurer_id) {
             return redirect()->back()
-                ->with('error', 'You are not authorized to reject this loan.');
+                ->with('error', __('msg_you_are_not_authorized_to_reject_this_loan'));
         }
 
         $validator = Validator::make($request->all(), [
@@ -877,7 +877,7 @@ class LoanController extends Controller
         ]);
 
         return redirect()->route('admin.loans.index')
-            ->with('success', 'Loan application rejected.');
+            ->with('success', __('msg_loan_application_rejected'));
     }
 
         public function downloadDocument($documentId)
@@ -887,7 +887,7 @@ class LoanController extends Controller
     // Check authorization
     $loan = $document->loanApplication;
     if (!$loan) {
-        return redirect()->back()->with('error', 'Document not associated with any loan.');
+        return redirect()->back()->with('error', __('msg_document_not_associated_with_any_loan'));
     }
 
     // Check if user is authorized (admin, treasurer assigned to this loan, or the loan owner)
@@ -897,12 +897,12 @@ class LoanController extends Controller
     $isLoanOwner = ($loan->user_id == $user->id);
 
     if (!$isAdmin && !$isAssignedTreasurer && !$isLoanOwner) {
-        return redirect()->back()->with('error', 'You are not authorized to download this document.');
+        return redirect()->back()->with('error', __('msg_you_are_not_authorized_to_download_this_document'));
     }
 
     // Check if file exists
     if (!Storage::disk('public')->exists($document->file_path)) {
-        return redirect()->back()->with('error', 'Document file not found.');
+        return redirect()->back()->with('error', __('msg_document_file_not_found'));
     }
 
     // Get file from storage
@@ -927,7 +927,7 @@ public function disburse(Request $request, LoanApplication $loan)
 {
     if ($loan->status !== 'approved') {
         return redirect()->back()
-            ->with('error', 'Only approved loans can be disbursed.');
+            ->with('error', __('msg_only_approved_loans_can_be_disbursed'));
     }
 
     $disbursed = DB::transaction(function () use ($loan, $request) {
@@ -964,11 +964,11 @@ public function disburse(Request $request, LoanApplication $loan)
 
     if (!$disbursed) {
         return redirect()->back()
-            ->with('error', 'Only approved loans can be disbursed.');
+            ->with('error', __('msg_only_approved_loans_can_be_disbursed'));
     }
 
     return redirect()->route('admin.loans.show', $loan)
-        ->with('success', 'Loan disbursed successfully.');
+        ->with('success', __('msg_loan_disbursed_successfully'));
 }
 
     /**
@@ -978,12 +978,12 @@ public function disburse(Request $request, LoanApplication $loan)
     {
         if ($loan->status !== 'disbursed') {
             return redirect()->back()
-                ->with('error', 'Only disbursed loans can be marked as completed.');
+                ->with('error', __('msg_only_disbursed_loans_can_be_marked_as_completed'));
         }
 
         if ($loan->balance > 0) {
             return redirect()->back()
-                ->with('error', 'Cannot mark loan as completed with outstanding balance.');
+                ->with('error', __('msg_cannot_mark_loan_as_completed_with_outstanding_bal'));
         }
 
         $loan->update(['status' => 'completed']);
@@ -994,7 +994,7 @@ public function disburse(Request $request, LoanApplication $loan)
         }
 
         return redirect()->route('admin.loans.show', $loan)
-            ->with('success', 'Loan marked as completed.');
+            ->with('success', __('msg_loan_marked_as_completed'));
     }
 
     /**
@@ -1029,7 +1029,7 @@ public function disburse(Request $request, LoanApplication $loan)
         ]);
 
         return redirect()->back()
-            ->with('success', 'Follow up recorded successfully.');
+            ->with('success', __('msg_follow_up_recorded_successfully'));
     }
 
     /**
@@ -1050,7 +1050,7 @@ public function disburse(Request $request, LoanApplication $loan)
         ]);
 
         return redirect()->back()
-            ->with('success', 'Defaulter assigned for follow up.');
+            ->with('success', __('msg_defaulter_assigned_for_follow_up'));
     }
 
     /**
@@ -1182,7 +1182,7 @@ public function disburse(Request $request, LoanApplication $loan)
 
         return response()->json([
             'success' => true,
-            'message' => "{$updated} loans assigned to treasurer successfully."
+            'message' => __('msg_loans_assigned_to_the_treasurer_count', ['count' => $updated])
         ]);
     }
 

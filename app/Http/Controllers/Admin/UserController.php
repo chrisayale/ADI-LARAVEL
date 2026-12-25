@@ -199,10 +199,10 @@ class UserController extends Controller
 
     // Prepare success message with generated ID
     $identifier = $request->role === 'member' ? $user->membership_number : $user->employee_id;
-    $roleName = $request->role === 'member' ? 'Member' : ($request->role === 'treasurer' ? 'Treasurer' : 'Collector');
+    $roleName = __($request->role);
 
     return redirect()->route('admin.users.index')
-        ->with('success', "{$roleName} created successfully with ID: {$identifier}");
+        ->with('success', __('msg_role_created_number_number', ['role' => $roleName, 'number' => $identifier]));
 }
 
     public function show(User $user)
@@ -363,7 +363,7 @@ public function update(Request $request, User $user)
     $user->update($updateData);
 
     return redirect()->route('admin.users.index')
-        ->with('success', 'User updated successfully.');
+        ->with('success', __('msg_user_updated_successfully'));
 }
 
     public function destroy(User $user)
@@ -374,7 +374,7 @@ public function update(Request $request, User $user)
             ->exists();
 
         if ($activeLoans) {
-            return back()->with('error', 'Cannot delete user with active loans.');
+            return back()->with('error', __('msg_cannot_delete_user_with_active_loans'));
         }
 
         if ($user->total_savings > 0) {
@@ -390,7 +390,7 @@ public function update(Request $request, User $user)
         $user->delete();
 
         return redirect()->route('admin.users.index')
-            ->with('success', 'User deleted successfully.');
+            ->with('success', __('msg_user_deleted_successfully'));
     }
 
     public function toggleStatus(User $user)
@@ -405,7 +405,7 @@ public function update(Request $request, User $user)
         $user->status = $statusMap[$user->status] ?? 'active';
         $user->save();
 
-        return back()->with('success', 'User status updated successfully.');
+        return back()->with('success', __('msg_user_status_updated_successfully'));
     }
 
     // In UserController.php, add these methods:

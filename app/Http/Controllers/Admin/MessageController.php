@@ -53,7 +53,7 @@ class MessageController extends Controller
         }
 
         return redirect()->route('admin.messages.sent')
-            ->with('success', 'Message sent to ' . count($recipients) . ' recipients');
+            ->with('success', __('msg_message_sent_recipients_count', ['count' => count($recipients)]));
     }
 
     public function sent()

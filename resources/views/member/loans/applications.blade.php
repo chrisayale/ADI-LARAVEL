@@ -150,7 +150,7 @@
                                 <strong>CDF {{ number_format($application->amount_applied, 2) }}</strong>
                             </td>
                             <td data-label="{{ __('purpose') }}">{{ Str::limit($application->purpose, 30) }}</td>
-                            <td data-label="{{ __('applied_date') }}">{{ $application->created_at->format('d M Y') }}</td>
+                            <td data-label="{{ __('applied_date') }}">{{ $application->created_at->translatedFormat('d M Y') }}</td>
                             <td data-label="{{ __('status') }}">
                                 @php
                                     $statusColors = [

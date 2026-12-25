@@ -34,7 +34,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('viewAny', Sacco::class)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         $status = $request->input('status');
@@ -85,7 +85,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('create', Sacco::class)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         return view('super-admin.sacos.create');
@@ -101,7 +101,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('create', Sacco::class)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         $data = $request->validate([
@@ -163,7 +163,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('view', $sacco)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         $withRole = fn (array $roles) => $sacco->users()->whereHas('roles', fn ($query) => $query->whereIn('name', $roles))->count();
@@ -189,7 +189,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('update', $sacco)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         return view('super-admin.sacos.edit', [
@@ -210,7 +210,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('update', $sacco)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         // The code and the login email are not edited here: other records depend on them
@@ -281,7 +281,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('delete', $sacco)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         // The site needs the default SACCO, and a SACCO in use holds members and money
@@ -314,7 +314,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('viewAny', Sacco::class)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         // Validate the request
@@ -347,7 +347,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('viewAny', Sacco::class)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         // Clear the selected SACCO for the Super Admin
@@ -365,7 +365,7 @@ class SaccoController extends Controller
     {
         // Check if the user is a Super Admin
         if (!Gate::forUser($request->user())->allows('update', $sacco)) {
-            abort(403, 'Unauthorized action.');
+            abort(403, __('msg_unauthorized_action'));
         }
 
         // TenantMiddleware closes the access of the users of a SACCO that is not active

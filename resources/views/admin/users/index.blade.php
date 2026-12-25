@@ -101,7 +101,7 @@
                                 {{ $user->phone_number ?? __('n_a') }}<br>
                                 <small class="text-muted">{{ $user->address ?? __('n_a') }}</small>
                             </td>
-                            <td data-label="{{ __('joined_date') }}">{{ $user->membership_date ? $user->membership_date->format('d M Y') : $user->created_at->format('d M Y') }}</td>
+                            <td data-label="{{ __('joined_date') }}">{{ $user->membership_date ? $user->membership_date->translatedFormat('d M Y') : $user->created_at->translatedFormat('d M Y') }}</td>
                             <td data-label="{{ __('status') }}">
     <span class="badge bg-{{ $user->status === 'active' ? 'success' : ($user->status === 'inactive' ? 'warning' : 'danger') }} px-3 py-2">
         {{ translate_status($user->status) }}

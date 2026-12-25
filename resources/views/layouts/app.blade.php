@@ -369,7 +369,7 @@
                             <i class="fas fa-check-circle me-2"></i>
                             {{ session('success') }}
                         </div>
-                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="{{ __('close') }}"></button>
                     </div>
                 </div>
                 @endif
@@ -381,7 +381,7 @@
                             <i class="fas fa-exclamation-circle me-2"></i>
                             {{ session('error') }}
                         </div>
-                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="{{ __('close') }}"></button>
                     </div>
                 </div>
                 @endif
@@ -393,7 +393,7 @@
                             <i class="fas fa-exclamation-triangle me-2"></i>
                             {{ session('warning') }}
                         </div>
-                        <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                        <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="{{ __('close') }}"></button>
                     </div>
                 </div>
                 @endif
@@ -405,7 +405,7 @@
                             <i class="fas fa-info-circle me-2"></i>
                             {{ session('info') }}
                         </div>
-                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="{{ __('close') }}"></button>
                     </div>
                 </div>
                 @endif

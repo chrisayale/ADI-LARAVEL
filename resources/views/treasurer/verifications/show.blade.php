@@ -69,7 +69,7 @@
                                 </tr>
                                 <tr>
                                     <th>Membre depuis :</th>
-                                    <td>{{ $loan->user->created_at->format('d M Y') }}</td>
+                                    <td>{{ $loan->user->created_at->translatedFormat('d M Y') }}</td>
                                 </tr>
                             </table>
                         </div>
@@ -96,7 +96,7 @@
                                 </tr>
                                 <tr>
                                     <th>Date de demande :</th>
-                                    <td>{{ $loan->created_at->format('d M Y') }}</td>
+                                    <td>{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                                 </tr>
                                 @if($loan->amount_approved)
                                 <tr>

@@ -19,7 +19,7 @@ class RoleMiddleware
         }
 
         if (!$request->user()->hasRole($role)) {
-            abort(403, 'Unauthorized. You must be a ' . $role . ' to access this page.');
+            abort(403, __('msg_this_page_is_reserved_for_another_role_role', ['role' => translate_status($role)]));
         }
 
         return $next($request);

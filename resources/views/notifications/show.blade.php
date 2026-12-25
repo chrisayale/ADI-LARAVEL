@@ -7,13 +7,13 @@
 <div class="container-fluid">
     <!-- Page Heading -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Notification Details</h1>
+        <h1 class="h3 mb-0 text-gray-800">{{ __('msg_notification_details') }}</h1>
         <div>
             <a href="{{ route('notifications.index') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left"></i> Back to Notifications
+                <i class="fas fa-arrow-left"></i> {{ __('msg_back_to_notifications') }}
             </a>
             <button onclick="deleteNotification({{ $notification->id }})" class="btn btn-danger">
-                <i class="fas fa-trash"></i> Delete
+                <i class="fas fa-trash"></i> {{ __('msg_delete') }}
             </button>
         </div>
     </div>
@@ -30,11 +30,11 @@
                     <div>
                         <h5 class="mb-0 font-weight-bold">{{ $notification->title }}</h5>
                         <small class="text-muted">
-                            {{ $notification->created_at->format('F d, Y \a\t h:i A') }}
+                            {{ $notification->created_at->format('d/m/Y H:i') }}
                             @if($notification->isRead())
-                                • Read {{ $notification->read_at->diffForHumans() }}
+                                • {{ __('msg_read') }} {{ $notification->read_at->diffForHumans() }}
                             @else
-                                • <span class="text-success">New</span>
+                                • <span class="text-success">{{ __('msg_new') }}</span>
                             @endif
                         </small>
                     </div>
@@ -46,7 +46,7 @@
 
                     @if($notification->data)
                         <hr>
-                        <h6 class="font-weight-bold">Additional Data:</h6>
+                        <h6 class="font-weight-bold">{{ __('msg_additional_data') }}</h6>
                         <dl class="bg-light p-3 rounded mb-0">
                             @foreach((array) $notification->data as $key => $value)
                                 <dt>{{ __($key) }}</dt>
@@ -62,7 +62,7 @@
             <!-- Sender Info -->
             <div class="card shadow mb-4">
                 <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Sender Information</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_sender_information') }}</h6>
                 </div>
                 <div class="card-body">
                     @if($notification->sender)
@@ -80,9 +80,9 @@
                         <h5 class="text-center">{{ $notification->sender->name }}</h5>
                         <p class="text-center text-muted mb-0">{{ $notification->sender->email }}</p>
                         @if($notification->sender->hasRole('admin'))
-                            <p class="text-center"><span class="badge badge-primary">Administrator</span></p>
+                            <p class="text-center"><span class="badge badge-primary">{{ __('msg_administrator') }}</span></p>
                         @elseif($notification->sender->hasRole('treasurer'))
-                            <p class="text-center"><span class="badge badge-info">Treasurer</span></p>
+                            <p class="text-center"><span class="badge badge-info">{{ __('msg_treasurer') }}</span></p>
                         @endif
                     @else
                         <div class="text-center">
@@ -90,8 +90,8 @@
                                  style="width: 100px; height: 100px; font-size: 2.5rem;">
                                 <i class="fas fa-robot"></i>
                             </div>
-                            <h5>System Notification</h5>
-                            <p class="text-muted">Automated system message</p>
+                            <h5>{{ __('msg_system_notification') }}</h5>
+                            <p class="text-muted">{{ __('msg_automated_system_message') }}</p>
                         </div>
                     @endif
                 </div>
@@ -100,35 +100,35 @@
             <!-- Notification Info -->
             <div class="card shadow mb-4">
                 <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Details</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_details') }}</h6>
                 </div>
                 <div class="card-body">
                     <table class="table table-borderless">
                         <tr>
-                            <th>Type:</th>
+                            <th>{{ __('msg_type_2') }}</th>
                             <td>
                                 <span class="badge badge-{{ $notification->color }} p-2">
-                                    {{ str_replace('_', ' ', ucfirst($notification->type)) }}
+                                    {{ __('notification_type_' . $notification->type) }}
                                 </span>
                             </td>
                         </tr>
                         <tr>
-                            <th>Status:</th>
+                            <th>{{ __('msg_status_2') }}</th>
                             <td>
                                 @if($notification->isRead())
-                                    <span class="badge badge-success p-2">Read</span>
-                                    <br><small class="text-muted">{{ $notification->read_at->format('d M Y H:i') }}</small>
+                                    <span class="badge badge-success p-2">{{ __('msg_read') }}</span>
+                                    <br><small class="text-muted">{{ $notification->read_at->translatedFormat('d M Y H:i') }}</small>
                                 @else
-                                    <span class="badge badge-warning p-2">Unread</span>
+                                    <span class="badge badge-warning p-2">{{ __('msg_unread_2_2') }}</span>
                                 @endif
                             </td>
                         </tr>
                         <tr>
-                            <th>Received:</th>
-                            <td>{{ $notification->created_at->format('d M Y H:i') }}</td>
+                            <th>{{ __('msg_received') }}</th>
+                            <td>{{ $notification->created_at->translatedFormat('d M Y H:i') }}</td>
                         </tr>
                         <tr>
-                            <th>Notification ID:</th>
+                            <th>{{ __('msg_notification_id') }}</th>
                             <td><small class="text-muted">{{ $notification->id }}</small></td>
                         </tr>
                     </table>
@@ -138,20 +138,20 @@
             <!-- Actions -->
             <div class="card shadow mb-4">
                 <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Actions</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_actions') }}</h6>
                 </div>
                 <div class="card-body">
                     @if(!$notification->isRead())
                         <form action="{{ route('notifications.mark-read', $notification->id) }}" method="POST" class="d-inline-block w-100 mb-2">
                             @csrf
                             <button type="submit" class="btn btn-success btn-block">
-                                <i class="fas fa-check"></i> Mark as Read
+                                <i class="fas fa-check"></i> {{ __('msg_mark_as_read') }}
                             </button>
                         </form>
                     @endif
 
                     <button onclick="deleteNotification({{ $notification->id }})" class="btn btn-danger btn-block">
-                        <i class="fas fa-trash"></i> Delete Notification
+                        <i class="fas fa-trash"></i> {{ __('msg_delete_notification') }}
                     </button>
                 </div>
             </div>
@@ -169,7 +169,7 @@
 @push('scripts')
 <script>
     function deleteNotification(id) {
-        if (confirm('Are you sure you want to delete this notification?')) {
+        if (confirm(@json(__('msg_delete_this_notification')))) {
             const form = document.getElementById('delete-notification-form');
             form.action = `/notifications/${id}`;
             form.submit();

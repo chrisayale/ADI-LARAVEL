@@ -104,14 +104,14 @@ class LoanApplicationController extends Controller
             DB::commit();
 
             return redirect()->route('member.loans.applications')
-                ->with('success', 'Loan application submitted successfully. Reference: ' . $loan->application_number);
+                ->with('success', __('msg_loan_application_submitted_reference_number', ['number' => $loan->application_number]));
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Loan application error: ' . $e->getMessage());
 
             return redirect()->back()
-                ->with('error', 'Failed to submit loan application. Please try again.')
+                ->with('error', __('msg_failed_to_submit_loan_application_please_try_again'))
                 ->withInput();
         }
     }
@@ -165,7 +165,7 @@ class LoanApplicationController extends Controller
     {
         // Ensure this loan belongs to the authenticated user
         if ($loan->user_id != auth()->id()) {
-            abort(403, 'Unauthorized access to this loan.');
+            abort(403, __('msg_unauthorized_access_to_this_loan'));
         }
 
         $loan->load([
@@ -186,7 +186,7 @@ class LoanApplicationController extends Controller
     {
         // Ensure this loan belongs to the authenticated user
         if ($loan->user_id != auth()->id()) {
-            abort(403, 'Unauthorized access to this loan.');
+            abort(403, __('msg_unauthorized_access_to_this_loan'));
         }
 
         $loan->load([

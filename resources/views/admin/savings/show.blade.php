@@ -41,7 +41,7 @@
             <div class="alert alert-{{ $color }} mb-0">
                 <strong>{{ __('status') }}:</strong> {{ translate_status($saving->status) }}
                 @if($saving->status == 'approved' && $saving->created_at != $saving->updated_at)
-                    - {{ __('approved_on') }} {{ $saving->updated_at->format('d M Y H:i') }}
+                    - {{ __('approved_on') }} {{ $saving->updated_at->translatedFormat('d M Y H:i') }}
                 @endif
             </div>
         </div>
@@ -86,11 +86,11 @@
                             </tr>
                             <tr>
                                 <td data-label="{{ __('transaction_date') }}"><strong>{{ __('transaction_date') }}:</strong></td>
-                                <td data-label="{{ __('value') }}">{{ $saving->transaction_date->format('l, d F Y') }}</td>
+                                <td data-label="{{ __('value') }}">{{ $saving->transaction_date->translatedFormat('l, d F Y') }}</td>
                             </tr>
                             <tr>
                                 <td data-label="{{ __('recorded_on') }}"><strong>{{ __('recorded_on') }}:</strong></td>
-                                <td data-label="{{ __('value') }}">{{ $saving->created_at->format('d M Y H:i') }}</td>
+                                <td data-label="{{ __('value') }}">{{ $saving->created_at->translatedFormat('d M Y H:i') }}</td>
                             </tr>
                             <tr>
                                 <td data-label="{{ __('recorded_by') }}"><strong>{{ __('recorded_by') }}:</strong></td>
@@ -121,7 +121,7 @@
                     <div class="d-flex align-items-center flex-wrap gap-3 mb-4">
                         @if($saving->user->profile_photo)
                             <img src="{{ asset('storage/' . $saving->user->profile_photo) }}"
-                                 class="rounded-circle" width="60" height="60" alt="Profile">
+                                 class="rounded-circle" width="60" height="60" alt="{{ __('profile') }}">
                         @else
                             <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
                                  style="width: 60px; height: 60px; font-size: 1.5rem;">
@@ -192,7 +192,7 @@
                                 @endphp
                                 @forelse($recentTransactions as $transaction)
                                 <tr>
-                                    <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->format('d M Y') }}</td>
+                                    <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('transaction_number') }}">
                                         <a href="{{ route('admin.savings.show', $transaction) }}">
                                             {{ $transaction->transaction_number }}
@@ -231,7 +231,7 @@
                 @csrf
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title" id="approveModalLabel">{{ __('approve_transaction') }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <p>{{ __('sure_approve_transaction') }}</p>
@@ -259,7 +259,7 @@
                 @csrf
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title" id="rejectModalLabel">{{ __('reject_transaction') }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="form-group mb-3">

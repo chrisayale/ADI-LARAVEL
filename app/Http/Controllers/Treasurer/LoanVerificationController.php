@@ -85,13 +85,13 @@ class LoanVerificationController extends Controller
     {
         // Ensure this loan is assigned to the current treasurer
         if ($loan->treasurer_id != auth()->id()) {
-            abort(403, 'This loan is not assigned to you.');
+            abort(403, __('msg_this_loan_is_not_assigned_to_you'));
         }
 
         // Ensure the loan is in under_verification status
         if ($loan->status != 'under_verification') {
             return redirect()->route('treasurer.verifications.pending')
-                ->with('error', 'This loan is not pending verification.');
+                ->with('error', __('msg_this_loan_is_not_pending_verification'));
         }
 
         $loan->load([
@@ -115,7 +115,7 @@ class LoanVerificationController extends Controller
         // Ensure this loan is assigned to the current treasurer
         if ($loan->treasurer_id != auth()->id()) {
             return redirect()->back()
-                ->with('error', 'This loan is not assigned to you.');
+                ->with('error', __('msg_this_loan_is_not_assigned_to_you'));
         }
 
         if ($loan->status !== 'under_verification') {
@@ -172,14 +172,14 @@ class LoanVerificationController extends Controller
             DB::commit();
 
             return redirect()->route('treasurer.verifications.pending')
-                ->with('success', 'Loan verified successfully and sent for admin approval.');
+                ->with('success', __('msg_loan_verified_successfully_and_sent_for_admin_appr'));
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Loan verification error: ' . $e->getMessage());
 
             return redirect()->back()
-                ->with('error', 'Failed to verify loan. Please try again.')
+                ->with('error', __('msg_failed_to_verify_loan_please_try_again'))
                 ->withInput();
         }
     }
@@ -192,7 +192,7 @@ class LoanVerificationController extends Controller
         // Ensure this loan is assigned to the current treasurer
         if ($loan->treasurer_id != auth()->id()) {
             return redirect()->back()
-                ->with('error', 'This loan is not assigned to you.');
+                ->with('error', __('msg_this_loan_is_not_assigned_to_you'));
         }
 
         if ($loan->status !== 'under_verification') {
@@ -223,14 +223,14 @@ class LoanVerificationController extends Controller
             DB::commit();
 
             return redirect()->route('treasurer.verifications.pending')
-                ->with('success', 'Loan rejected and returned to admin.');
+                ->with('success', __('msg_loan_rejected_and_returned_to_admin'));
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Loan rejection error: ' . $e->getMessage());
 
             return redirect()->back()
-                ->with('error', 'Failed to reject loan. Please try again.')
+                ->with('error', __('msg_failed_to_reject_loan_please_try_again'))
                 ->withInput();
         }
     }
@@ -244,7 +244,7 @@ class LoanVerificationController extends Controller
 
         // Ensure this loan is assigned to the current treasurer
         if ($loan->treasurer_id != auth()->id()) {
-            return response()->json(['error' => 'Unauthorized'], 403);
+            return response()->json(['error' => __('msg_unauthorized')], 403);
         }
 
         $validator = Validator::make($request->all(), [
@@ -265,7 +265,7 @@ class LoanVerificationController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Guarantor ' . $request->status . ' successfully.',
+            'message' => $request->status == 'approved' ? __('msg_guarantor_approved') : __('msg_guarantor_rejected'),
             'status' => $request->status,
             'status_badge' => $request->status == 'approved' ? 'success' : 'danger'
         ]);
@@ -280,7 +280,7 @@ class LoanVerificationController extends Controller
 
         // Ensure this loan is assigned to the current treasurer
         if ($loan->treasurer_id != auth()->id()) {
-            return response()->json(['error' => 'Unauthorized'], 403);
+            return response()->json(['error' => __('msg_unauthorized')], 403);
         }
 
         $validator = Validator::make($request->all(), [
@@ -301,7 +301,7 @@ class LoanVerificationController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Document ' . $request->verification_status . ' successfully.',
+            'message' => $request->verification_status == 'verified' ? __('msg_document_verified') : __('msg_document_rejected'),
             'status' => $request->verification_status
         ]);
     }

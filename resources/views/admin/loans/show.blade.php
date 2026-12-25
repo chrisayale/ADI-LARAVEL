@@ -78,22 +78,22 @@
             <div class="alert alert-{{ $color }} mb-0">
                 <strong>{{ __('status') }}:</strong> {{ translate_status($loan->status) }}
                 @if($loan->status == 'approved' && $loan->approved_at)
-                    - {{ __('approved_on') }} {{ $loan->approved_at->format('d M Y H:i') }}
+                    - {{ __('approved_on') }} {{ $loan->approved_at->translatedFormat('d M Y H:i') }}
                     @if($loan->approver)
                         {{ __('by') }} {{ $loan->approver->name }}
                     @endif
                 @elseif($loan->status == 'rejected' && $loan->rejected_at)
-                    - {{ __('rejected_on') }} {{ $loan->rejected_at->format('d M Y H:i') }}
+                    - {{ __('rejected_on') }} {{ $loan->rejected_at->translatedFormat('d M Y H:i') }}
                     @if($loan->rejector)
                         {{ __('by') }} {{ $loan->rejector->name }}
                     @endif
                 @elseif($loan->status == 'verified' && $loan->verified_at)
-                    - {{ __('verified_on') }} {{ $loan->verified_at->format('d M Y H:i') }}
+                    - {{ __('verified_on') }} {{ $loan->verified_at->translatedFormat('d M Y H:i') }}
                     @if($loan->verifier)
                         {{ __('by') }} {{ $loan->verifier->name }}
                     @endif
                 @elseif($loan->status == 'disbursed' && $loan->disbursed_at)
-                    - {{ __('disbursed_on') }} {{ $loan->disbursed_at->format('d M Y H:i') }}
+                    - {{ __('disbursed_on') }} {{ $loan->disbursed_at->translatedFormat('d M Y H:i') }}
                     @if($loan->disburser)
                         {{ __('by') }} {{ $loan->disburser->name }}
                     @endif
@@ -142,7 +142,7 @@
                             <table class="table table-borderless">
                                 <tr>
                                     <th width="40%">{{ __('member_since') }}:</th>
-                                    <td>{{ $loan->user->created_at->format('d M Y') }}</td>
+                                    <td>{{ $loan->user->created_at->translatedFormat('d M Y') }}</td>
                                 </tr>
                                 <tr>
                                     <th>{{ __('status') }}:</th>
@@ -188,7 +188,7 @@
                                 </tr>
                                 <tr>
                                     <th>{{ __('applied_date') }}:</th>
-                                    <td>{{ $loan->created_at->format('d M Y H:i') }}</td>
+                                    <td>{{ $loan->created_at->translatedFormat('d M Y H:i') }}</td>
                                 </tr>
                                 <tr>
                                     <th>{{ __('purpose') }}:</th>
@@ -313,13 +313,13 @@
                                 @if($loan->first_payment_date)
                                 <tr>
                                     <th>{{ __('first_payment') }}:</th>
-                                    <td>{{ $loan->first_payment_date->format('d M Y') }}</td>
+                                    <td>{{ $loan->first_payment_date->translatedFormat('d M Y') }}</td>
                                 </tr>
                                 @endif
                                 @if($loan->maturity_date)
                                 <tr>
                                     <th>{{ __('maturity_date') }}:</th>
-                                    <td>{{ $loan->maturity_date->format('d M Y') }}</td>
+                                    <td>{{ $loan->maturity_date->translatedFormat('d M Y') }}</td>
                                 </tr>
                                 @endif
                             </table>
@@ -402,7 +402,7 @@
                                             {{ __($guarantor->status ?? 'pending') }}
                                         </span>
                                         @if($guarantor->verified_at)
-                                            <br><small class="text-muted">{{ __('verified') }}: {{ $guarantor->verified_at->format('d M Y') }}</small>
+                                            <br><small class="text-muted">{{ __('verified') }}: {{ $guarantor->verified_at->translatedFormat('d M Y') }}</small>
                                         @endif
                                     </td>
                                     <td data-label="{{ __('documents') }}">
@@ -497,7 +497,7 @@
                                                 {{ __($document->verification_status) }}
                                             </span>
                                             @if($document->verified_at)
-                                                <br><small>{{ $document->verified_at->format('d M Y') }}</small>
+                                                <br><small>{{ $document->verified_at->translatedFormat('d M Y') }}</small>
                                             @endif
                                         </td>
                                         <td data-label="{{ __('linked_to') }}">
@@ -508,7 +508,7 @@
                                             @endif
                                         </td>
                                         <td data-label="{{ __('uploaded') }}">
-                                            <small>{{ $document->created_at->format('d M Y') }}</small><br>
+                                            <small>{{ $document->created_at->translatedFormat('d M Y') }}</small><br>
                                             <small class="text-muted">{{ __('by') }} {{ $document->uploader->name ?? __('n_a') }}</small>
                                         </td>
                                         <td data-label="{{ __('action') }}">
@@ -595,7 +595,7 @@
                                 </tr>
                                 <tr>
                                     <th>{{ __('created_at') }}:</th>
-                                    <td>{{ $loan->created_at->format('d M Y H:i') }}</td>
+                                    <td>{{ $loan->created_at->translatedFormat('d M Y H:i') }}</td>
                                 </tr>
                                 <tr>
                                     <th>{{ __('treasurer') }}:</th>
@@ -618,7 +618,7 @@
                                 </tr>
                                 <tr>
                                     <th>{{ __('verified_at') }}:</th>
-                                    <td>{{ $loan->verified_at ? $loan->verified_at->format('d M Y H:i') : __('n_a') }}</td>
+                                    <td>{{ $loan->verified_at ? $loan->verified_at->translatedFormat('d M Y H:i') : __('n_a') }}</td>
                                 </tr>
                                 @endif
                                 @if($loan->approved_by)
@@ -628,7 +628,7 @@
                                 </tr>
                                 <tr>
                                     <th>{{ __('approved_at') }}:</th>
-                                    <td>{{ $loan->approved_at ? $loan->approved_at->format('d M Y H:i') : __('n_a') }}</td>
+                                    <td>{{ $loan->approved_at ? $loan->approved_at->translatedFormat('d M Y H:i') : __('n_a') }}</td>
                                 </tr>
                                 @endif
                                 @if($loan->disbursed_by)
@@ -638,7 +638,7 @@
                                 </tr>
                                 <tr>
                                     <th>{{ __('disbursed_at') }}:</th>
-                                    <td>{{ $loan->disbursed_at ? $loan->disbursed_at->format('d M Y H:i') : __('n_a') }}</td>
+                                    <td>{{ $loan->disbursed_at ? $loan->disbursed_at->translatedFormat('d M Y H:i') : __('n_a') }}</td>
                                 </tr>
                                 @endif
                             </table>
@@ -658,7 +658,7 @@
                         @foreach($loan->activities as $activity)
                         <div class="list-group-item">
                             <div class="d-flex w-100 justify-content-between flex-wrap gap-2">
-                                <small class="text-muted">{{ $activity->created_at->format('d M Y H:i') }}</small>
+                                <small class="text-muted">{{ $activity->created_at->translatedFormat('d M Y H:i') }}</small>
                             </div>
                             <p class="mb-1">{{ $activity->description }}</p>
                             @if($activity->causer)
@@ -931,7 +931,7 @@
                         <strong>{{ __('loan_details') }}:</strong><br>
                         {{ __('amount') }}: CDF {{ number_format($loan->amount_approved, 2) }}<br>
                         {{ __('member') }}: {{ $loan->user->name }}<br>
-                        {{ __('disbursement_date') }}: {{ now()->format('d M Y') }}
+                        {{ __('disbursement_date') }}: {{ now()->translatedFormat('d M Y') }}
                     </div>
 
                     <div class="form-group mb-3">

@@ -16,7 +16,7 @@
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('close') }}"></button>
         </div>
     @endif
 
@@ -107,7 +107,7 @@
                                     </tr>
                                     <tr>
                                         <th data-label="{{ __('membership_date') }}">{{ __('membership_date') }}:</th>
-                                        <td data-label="{{ __('membership_date') }}">{{ $user->membership_date ? $user->membership_date->format('d M Y') : 'N/A' }}</td>
+                                        <td data-label="{{ __('membership_date') }}">{{ $user->membership_date ? $user->membership_date->translatedFormat('d M Y') : 'N/A' }}</td>
                                     </tr>
                                     <tr>
                                         <th data-label="{{ __('national_id') }}">{{ __('national_id') }}:</th>
@@ -141,7 +141,7 @@
                                     </tr>
                                     <tr>
                                         <th data-label="{{ __('employment_date') }}">{{ __('employment_date') }}:</th>
-                                        <td data-label="{{ __('employment_date') }}">{{ $user->employment_date ? $user->employment_date->format('d M Y') : 'N/A' }}</td>
+                                        <td data-label="{{ __('employment_date') }}">{{ $user->employment_date ? $user->employment_date->translatedFormat('d M Y') : 'N/A' }}</td>
                                     </tr>
                                     <tr>
                                         <th data-label="{{ __('national_id') }}">{{ __('national_id') }}:</th>
@@ -174,7 +174,7 @@
                                         <td data-label="{{ __('email_verified') }}">
                                             @if($user->email_verified_at)
                                                 <span class="badge bg-success px-3 py-2">{{ __('verified') }}</span>
-                                                <br><small>{{ $user->email_verified_at->format('d M Y') }}</small>
+                                                <br><small>{{ $user->email_verified_at->translatedFormat('d M Y') }}</small>
                                             @else
                                                 <span class="badge bg-warning px-3 py-2">{{ __('not_verified') }}</span>
                                             @endif
@@ -554,7 +554,7 @@
                                 <tbody>
                                     @foreach($user->savingsTransactions->take(5) as $transaction)
                                     <tr>
-                                        <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->format('d M Y') }}</td>
+                                        <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->translatedFormat('d M Y') }}</td>
                                         <td data-label="{{ __('transaction_number') }}">{{ $transaction->transaction_number }}</td>
                                         <td data-label="{{ __('type') }}">
                                             <span class="badge bg-{{ $transaction->type_color }} px-3 py-2">
@@ -593,7 +593,7 @@
                                 <tbody>
                                     @foreach($user->loanApplications->take(5) as $loan)
                                     <tr>
-                                        <td data-label="{{ __('date') }}">{{ $loan->created_at->format('d M Y') }}</td>
+                                        <td data-label="{{ __('date') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                                         <td data-label="{{ __('application_no') }}">{{ $loan->application_number }}</td>
                                         <td data-label="{{ __('amount') }}" class="text-end">CDF {{ number_format($loan->amount_applied, 2) }}</td>
                                         <td data-label="{{ __('status') }}">

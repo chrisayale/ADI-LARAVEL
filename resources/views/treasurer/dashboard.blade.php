@@ -21,7 +21,7 @@
     @if(session('error'))
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
             {{ session('error') }}
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <button type="button" class="close" data-dismiss="alert" aria-label="{{ __('close') }}">
                 <span aria-hidden="true">&times;</span>
             </button>
         </div>
@@ -179,7 +179,7 @@
                                         <br><small class="text-muted">{{ $loan->user->membership_number ?? 'N/A' }}</small>
                                     </td>
                                     <td>{{ __('ugx') }} {{ number_format($loan->amount_applied, 0) }}</td>
-                                    <td>{{ $loan->created_at->format('d M Y') }}</td>
+                                    <td>{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                                     <td>
                                         <a href="{{ route('treasurer.verifications.show', $loan) }}" class="btn btn-sm btn-info">
                                             <i class="fas fa-eye"></i> {{ __('verify') }}
@@ -229,7 +229,7 @@
                                         </span>
                                     </td>
                                     <td>{{ __('ugx') }} {{ number_format($transaction->amount, 0) }}</td>
-                                    <td>{{ $transaction->created_at->format('d M Y') }}</td>
+                                    <td>{{ $transaction->created_at->translatedFormat('d M Y') }}</td>
                                 </tr>
                                 @empty
                                 <tr>

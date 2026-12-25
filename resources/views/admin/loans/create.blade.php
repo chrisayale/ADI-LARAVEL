@@ -225,7 +225,7 @@
                                 <div class="card bg-warning text-white">
                                     <div class="card-body py-2">
                                         <small>Premier Paiement</small>
-                                        <h6 id="firstPaymentDate">{{ now()->addMonth()->format('M Y') }}</h6>
+                                        <h6 id="firstPaymentDate">{{ now()->addMonth()->translatedFormat('M Y') }}</h6>
                                     </div>
                                 </div>
                             </div>
@@ -620,7 +620,7 @@
                 <div class="modal-content">
                     <div class="modal-header bg-primary text-white">
                         <h5 class="modal-title" id="qrScannerModalLabel"><i class="fas fa-qrcode"></i> Scanner le QR Code du Membre</h5>
-                        <button type="button" class="close text-white" data-bs-dismiss="modal" aria-label="Close" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');">
+                        <button type="button" class="close text-white" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');">
                             <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
@@ -654,7 +654,7 @@
                 <div class="modal-content">
                     <div class="modal-header bg-secondary text-white">
                         <h5 class="modal-title" id="manualInputModalLabel"><i class="fas fa-keyboard"></i> Saisie Manuelle du Code Membre</h5>
-                        <button type="button" class="close text-white" data-bs-dismiss="modal" aria-label="Close" onclick="$('#manualInputModal').modal('hide');">
+                        <button type="button" class="close text-white" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="$('#manualInputModal').modal('hide');">
                             <span aria-hidden="true">&times;</span>
                         </button>
                     </div>

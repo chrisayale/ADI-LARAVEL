@@ -116,7 +116,7 @@
                             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
                                 {{ __('member_since') }}</div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $user->membership_date ? $user->membership_date->format('d M Y') : $user->created_at->format('d M Y') }}
+                                {{ $user->membership_date ? $user->membership_date->translatedFormat('d M Y') : $user->created_at->translatedFormat('d M Y') }}
                             </div>
                         </div>
                         <div class="col-auto">
@@ -177,11 +177,11 @@
                                     </tr>
                                     <tr>
                                         <td data-label="{{ __('last_login') }}"><strong>{{ __('last_login') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->last_login_at ? $user->last_login_at->format('d M Y H:i') : __('never') }}</td>
+                                        <td data-label="{{ __('value') }}">{{ $user->last_login_at ? $user->last_login_at->translatedFormat('d M Y H:i') : __('never') }}</td>
                                     </tr>
                                     <tr>
                                         <td data-label="{{ __('registered_on') }}"><strong>{{ __('registered_on') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->created_at->format('d M Y H:i') }}</td>
+                                        <td data-label="{{ __('value') }}">{{ $user->created_at->translatedFormat('d M Y H:i') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -207,7 +207,7 @@
                                     </tr>
                                     <tr>
                                         <td data-label="{{ __('membership_date') }}"><strong>{{ __('membership_date') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->membership_date ? $user->membership_date->format('d M Y') : __('n_a') }}</td>
+                                        <td data-label="{{ __('value') }}">{{ $user->membership_date ? $user->membership_date->translatedFormat('d M Y') : __('n_a') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -258,7 +258,7 @@
                                 <tbody>
                                     <tr>
                                         <td data-label="{{ __('employment_date') }}"><strong>{{ __('employment_date') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->employment_date ? $user->employment_date->format('d M Y') : __('n_a') }}</td>
+                                        <td data-label="{{ __('value') }}">{{ $user->employment_date ? $user->employment_date->translatedFormat('d M Y') : __('n_a') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -299,7 +299,7 @@
                                 <tbody>
                                     <tr>
                                         <td data-label="{{ __('employment_date') }}"><strong>{{ __('employment_date') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->employment_date ? $user->employment_date->format('d M Y') : __('n_a') }}</td>
+                                        <td data-label="{{ __('value') }}">{{ $user->employment_date ? $user->employment_date->translatedFormat('d M Y') : __('n_a') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -371,7 +371,7 @@
                                         @endphp
                                         <span class="badge bg-{{ $color }} px-3 py-2">{{ translate_status($loan->status) }}</span>
                                     </td>
-                                    <td data-label="{{ __('applied_date') }}">{{ $loan->created_at->format('d M Y') }}</td>
+                                    <td data-label="{{ __('applied_date') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('action') }}">
                                         <a href="{{ route('admin.loans.show', $loan) }}" class="btn btn-sm btn-info" style="min-height: 44px; min-width: 44px;">
                                             <i class="fas fa-eye"></i>
@@ -411,7 +411,7 @@
                             <tbody>
                                 @foreach($user->savingsTransactions->take(5) as $transaction)
                                 <tr>
-                                    <td data-label="{{ __('date') }}">{{ $transaction->created_at->format('d M Y') }}</td>
+                                    <td data-label="{{ __('date') }}">{{ $transaction->created_at->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('type') }}">
                                         <span class="badge bg-{{ $transaction->transaction_type == 'deposit' ? 'success' : 'info' }} px-3 py-2">
                                             {{ translate_status($transaction->transaction_type) }}
@@ -481,7 +481,7 @@
                     <div>
                         <div class="small text-gray-500">{{ __('member_since') }}</div>
                         <div class="h6 mb-0 text-gray-800">
-                            {{ $user->membership_date ? $user->membership_date->format('F d, Y') : $user->created_at->format('F d, Y') }}
+                            {{ $user->membership_date ? $user->membership_date->translatedFormat('d F Y') : $user->created_at->translatedFormat('F d, Y') }}
                         </div>
                     </div>
                 </div>
@@ -530,7 +530,7 @@
                 @method('DELETE')
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title" id="deleteUserModalLabel">{{ __('delete_user') }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     @if($activeLoans > 0)

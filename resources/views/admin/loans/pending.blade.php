@@ -83,7 +83,7 @@
                                     <td data-label="{{ __('membership_number') }}">{{ $loan->user->membership_number }}</td>
                                     <td data-label="{{ __('amount_applied') }}" class="text-end">{{ number_format($loan->amount_applied, 2) }}</td>
                                     <td data-label="{{ __('purpose') }}">{{ Str::limit($loan->purpose, 30) }}</td>
-                                    <td data-label="{{ __('applied_date') }}">{{ $loan->created_at->format('d M Y') }}</td>
+                                    <td data-label="{{ __('applied_date') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('actions') }}">
                                         <div class="btn-group btn-group-sm d-flex flex-wrap gap-2" role="group">
                                             <a href="{{ route('admin.loans.show', $loan) }}"

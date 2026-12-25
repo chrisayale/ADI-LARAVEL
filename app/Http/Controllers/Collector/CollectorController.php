@@ -326,7 +326,7 @@ class CollectorController extends Controller
         if (!$qrCode) {
             return response()->json([
                 'success' => false,
-                'message' => 'QR code or membership number is required'
+                'message' => __('msg_qr_code_or_membership_number_is_required')
             ], 400);
         }
 

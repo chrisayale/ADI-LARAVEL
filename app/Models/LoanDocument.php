@@ -133,7 +133,7 @@ class LoanDocument extends Model
     $loan = $document->loanApplication;
 
     if (!$loan) {
-        abort(404, 'Loan not found');
+        abort(404, __('msg_loan_not_found'));
     }
 
     // Check authorization
@@ -144,13 +144,13 @@ class LoanDocument extends Model
     } elseif (auth()->user()->hasRole('member') && $loan->user_id == auth()->id()) {
         // Member can view their own loan documents
     } else {
-        abort(403, 'Unauthorized access to document');
+        abort(403, __('msg_unauthorized_access_to_document'));
     }
 
     $path = storage_path('app/public/' . $document->file_path);
 
     if (!file_exists($path)) {
-        abort(404, 'File not found');
+        abort(404, __('msg_file_not_found'));
     }
 
     return response()->download($path, $document->original_name);

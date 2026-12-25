@@ -201,7 +201,7 @@
                                 <div class="d-flex align-items-center">
                                     @if($loan->user->profile_photo)
                                         <img src="{{ asset('storage/' . $loan->user->profile_photo) }}"
-                                             class="rounded-circle me-2" width="40" height="40" alt="Profile">
+                                             class="rounded-circle me-2" width="40" height="40" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-2"
                                              style="width: 40px; height: 40px;">
@@ -267,7 +267,7 @@
                                     <span class="text-muted">{{ __('not_assigned') }}</span>
                                 @endif
                             </td>
-                            <td data-label="{{ __('applied_date') }}">{{ $loan->created_at->format('d M Y') }}</td>
+                            <td data-label="{{ __('applied_date') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                             <td data-label="{{ __('actions') }}">
                                 <div class="btn-group btn-group-sm d-flex flex-wrap gap-2" role="group">
                                     <a href="{{ route('admin.loans.show', $loan) }}" class="btn btn-outline-primary"

@@ -107,7 +107,7 @@
                         @forelse($transactions as $index => $transaction)
                         <tr>
                             <td data-label="#">{{ $transactions->firstItem() + $index }}</td>
-                            <td data-label="{{ __('date') }}">{{ $transaction->created_at->format('d M Y H:i') }}</td>
+                            <td data-label="{{ __('date') }}">{{ $transaction->created_at->translatedFormat('d M Y H:i') }}</td>
                             <td data-label="{{ __('reference') }}">{{ $transaction->receipt_number ?? $transaction->transaction_number }}</td>
                             <td data-label="{{ __('type') }}">
                                 <span class="badge bg-{{ $transaction->type_color }} px-3 py-2">

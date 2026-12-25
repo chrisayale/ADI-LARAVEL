@@ -1,19 +1,19 @@
 {{-- resources/views/treasurer/repayments/index.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'Loan Repayments')
+@section('title', __('msg_loan_repayments'))
 
 @section('content')
 <div class="container-fluid">
     <!-- Page Heading -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Loan Repayments</h1>
+        <h1 class="h3 mb-0 text-gray-800">{{ __('msg_loan_repayments') }}</h1>
         <div>
             <a href="{{ route('treasurer.repayments.collect') }}" class="btn btn-success">
-                <i class="fas fa-hand-holding-usd"></i> Collect Payment
+                <i class="fas fa-hand-holding-usd"></i> {{ __('msg_collect_payment') }}
             </a>
             <a href="{{ route('treasurer.repayments.assigned') }}" class="btn btn-info">
-                <i class="fas fa-list"></i> Assigned Loans
+                <i class="fas fa-list"></i> {{ __('msg_assigned_loans') }}
             </a>
         </div>
     </div>
@@ -26,7 +26,7 @@
                     <div class="row no-gutters align-items-center">
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                Today's Collections</div>
+                                {{ __('msg_today_s_collections') }}</div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">CDF {{ number_format($totalCollected, 2) }}</div>
                         </div>
                         <div class="col-auto">
@@ -43,7 +43,7 @@
                     <div class="row no-gutters align-items-center">
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                Today's Transactions</div>
+                                {{ __('msg_today_s_transactions') }}</div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $todayCount }}</div>
                         </div>
                         <div class="col-auto">
@@ -58,14 +58,14 @@
     <!-- Filter Card -->
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Filter Transactions</h6>
+            <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_filter_transactions') }}</h6>
         </div>
         <div class="card-body">
             <form method="GET" action="{{ route('treasurer.repayments.index') }}" class="row">
                 <div class="col-md-3 mb-3">
-                    <label for="user_id">Member</label>
+                    <label for="user_id">{{ __('msg_member') }}</label>
                     <select class="form-control" id="user_id" name="user_id">
-                        <option value="">All Members</option>
+                        <option value="">{{ __('msg_all_members') }}</option>
                         @foreach($members as $member)
                             <option value="{{ $member->id }}" {{ request('user_id') == $member->id ? 'selected' : '' }}>
                                 {{ $member->name }} ({{ $member->membership_number }})
@@ -74,25 +74,25 @@
                     </select>
                 </div>
                 <div class="col-md-3 mb-3">
-                    <label for="payment_method">Payment Method</label>
+                    <label for="payment_method">{{ __('msg_payment_method_2') }}</label>
                     <select class="form-control" id="payment_method" name="payment_method">
-                        <option value="">All Methods</option>
-                        <option value="cash" {{ request('payment_method') == 'cash' ? 'selected' : '' }}>Cash</option>
-                        <option value="bank_transfer" {{ request('payment_method') == 'bank_transfer' ? 'selected' : '' }}>Bank Transfer</option>
-                        <option value="mobile_money" {{ request('payment_method') == 'mobile_money' ? 'selected' : '' }}>Mobile Money</option>
+                        <option value="">{{ __('msg_all_methods') }}</option>
+                        <option value="cash" {{ request('payment_method') == 'cash' ? 'selected' : '' }}>{{ __('msg_cash') }}</option>
+                        <option value="bank_transfer" {{ request('payment_method') == 'bank_transfer' ? 'selected' : '' }}>{{ __('msg_bank_transfer') }}</option>
+                        <option value="mobile_money" {{ request('payment_method') == 'mobile_money' ? 'selected' : '' }}>{{ __('msg_mobile_money') }}</option>
                     </select>
                 </div>
                 <div class="col-md-2 mb-3">
-                    <label for="date_from">Date From</label>
+                    <label for="date_from">{{ __('msg_date_from') }}</label>
                     <input type="date" class="form-control" id="date_from" name="date_from" value="{{ request('date_from') }}">
                 </div>
                 <div class="col-md-2 mb-3">
-                    <label for="date_to">Date To</label>
+                    <label for="date_to">{{ __('msg_date_to') }}</label>
                     <input type="date" class="form-control" id="date_to" name="date_to" value="{{ request('date_to') }}">
                 </div>
                 <div class="col-md-2 mb-3 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary btn-block">
-                        <i class="fas fa-filter"></i> Filter
+                        <i class="fas fa-filter"></i> {{ __('msg_filter') }}
                     </button>
                 </div>
             </form>
@@ -102,7 +102,7 @@
     <!-- Transactions Table -->
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Payment History</h6>
+            <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_payment_history') }}</h6>
         </div>
         <div class="card-body">
             <div class="table-responsive">
@@ -110,13 +110,13 @@
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Receipt #</th>
-                            <th>Member</th>
-                            <th>Loan #</th>
-                            <th>Amount</th>
-                            <th>Method</th>
-                            <th>Date</th>
-                            <th>Actions</th>
+                            <th>{{ __('msg_receipt') }}</th>
+                            <th>{{ __('msg_member') }}</th>
+                            <th>{{ __('msg_loan_2') }}</th>
+                            <th>{{ __('msg_amount') }}</th>
+                            <th>{{ __('msg_method') }}</th>
+                            <th>{{ __('msg_date') }}</th>
+                            <th>{{ __('msg_actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -130,7 +130,7 @@
                                 <div class="d-flex align-items-center">
                                     @if($transaction->user->profile_photo)
                                         <img src="{{ asset('storage/' . $transaction->user->profile_photo) }}"
-                                             class="rounded-circle mr-2" width="30" height="30" alt="Profile">
+                                             class="rounded-circle mr-2" width="30" height="30" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center mr-2"
                                              style="width: 30px; height: 30px; font-size: 12px;">
@@ -158,14 +158,14 @@
                                     $transaction->payment_method == 'cash' ? 'success' :
                                     ($transaction->payment_method == 'bank_transfer' ? 'info' : 'warning')
                                 }} p-2">
-                                    {{ str_replace('_', ' ', ucfirst($transaction->payment_method)) }}
+                                    {{ translate_status($transaction->payment_method) }}
                                 </span>
                             </td>
-                            <td>{{ $transaction->payment_date->format('d M Y H:i') }}</td>
+                            <td>{{ $transaction->payment_date->translatedFormat('d M Y H:i') }}</td>
                             <td>
                                 <a href="{{ route('treasurer.repayments.receipt', $transaction) }}"
                                    target="_blank"
-                                   class="btn btn-sm btn-info" title="Print Receipt">
+                                   class="btn btn-sm btn-info" title="{{ __('msg_print_receipt') }}">
                                     <i class="fas fa-print"></i>
                                 </a>
                             </td>
@@ -174,7 +174,7 @@
                         <tr>
                             <td colspan="8" class="text-center py-4">
                                 <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
-                                <p class="text-muted">No payment transactions found</p>
+                                <p class="text-muted">{{ __('msg_no_payment_transactions_found') }}</p>
                             </td>
                         </tr>
                         @endforelse

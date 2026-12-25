@@ -255,7 +255,7 @@
                                                     data-bs-toggle="dropdown"
                                                     aria-expanded="false"
                                                     title="{{ __('actions') }}" style="min-height: 44px; min-width: 44px;">
-                                                <span class="visually-hidden">Toggle Dropdown</span>
+                                                <span class="visually-hidden">{{ __('msg_more_actions') }}</span>
                                             </button>
                                             <div class="dropdown-menu">
                                                 <a class="dropdown-item" href="{{ route('admin.loans.show', $loan) }}">
@@ -310,7 +310,7 @@
                     <h5 class="modal-title" id="approveModalLabel{{ $loan->id }}">
                         <i class="fas fa-check-circle"></i> {{ __('approve_loan_application') }}
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info">
@@ -558,7 +558,7 @@
                     <h5 class="modal-title" id="rejectModalLabel{{ $loan->id }}">
                         <i class="fas fa-times-circle"></i> {{ __('reject_loan_application') }}
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-warning">

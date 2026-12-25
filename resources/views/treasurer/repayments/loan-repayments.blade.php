@@ -126,7 +126,7 @@
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
                                 @if($nextPayment)
                                     CDF {{ number_format($nextPayment->effective_amount_due - $nextPayment->amount_paid, 2) }}
-                                    <br><small class="text-muted">{{ __('due') }}: {{ $nextPayment->due_date->format('d M Y') }}</small>
+                                    <br><small class="text-muted">{{ __('due') }}: {{ $nextPayment->due_date->translatedFormat('d M Y') }}</small>
                                 @else
                                     {{ __('no_pending_payments') }}
                                 @endif
@@ -206,7 +206,7 @@
                         <tr class="{{ $repayment->due_date < today() && $repayment->status != 'paid' ? 'table-danger' : '' }}">
                             <td>{{ $repayment->installment_number }}</td>
                             <td>
-                                {{ $repayment->due_date->format('d M Y') }}
+                                {{ $repayment->due_date->translatedFormat('d M Y') }}
                                 @if($repayment->due_date < today() && $repayment->status != 'paid')
                                     <br><span class="badge badge-danger">{{ __('overdue_badge') }}</span>
                                 @endif
@@ -248,7 +248,7 @@
                                     {{ translate_status($repayment->status) }}
                                 </span>
                             </td>
-                            <td>{{ $repayment->paid_date ? $repayment->paid_date->format('d M Y') : '-' }}</td>
+                            <td>{{ $repayment->paid_date ? $repayment->paid_date->translatedFormat('d M Y') : '-' }}</td>
                             <td>
                                 @if($repayment->receipt_number)
                                     {{ $repayment->receipt_number }}

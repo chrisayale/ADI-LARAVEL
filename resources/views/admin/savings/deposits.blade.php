@@ -148,7 +148,7 @@
                                 <div class="d-flex align-items-center">
                                     @if($deposit->user->profile_photo)
                                         <img src="{{ asset('storage/' . $deposit->user->profile_photo) }}"
-                                             class="rounded-circle mr-2" width="30" height="30" alt="Profile">
+                                             class="rounded-circle mr-2" width="30" height="30" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center mr-2"
                                              style="width: 30px; height: 30px; font-size: 12px;">
@@ -167,7 +167,7 @@
                                 <strong class="text-success">CDF {{ number_format($deposit->amount, 2) }}</strong>
                             </td>
                             <td class="text-right">CDF {{ number_format($deposit->balance_after, 2) }}</td>
-                            <td>{{ $deposit->transaction_date->format('d M Y') }}</td>
+                            <td>{{ $deposit->transaction_date->translatedFormat('d M Y') }}</td>
                             <td>
                                 <span class="badge badge-{{ $deposit->status_color }} p-2">
                                     {{ translate_status($deposit->status) }}

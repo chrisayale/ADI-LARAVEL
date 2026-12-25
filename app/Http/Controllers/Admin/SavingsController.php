@@ -140,7 +140,7 @@ class SavingsController extends Controller
             ->map(function($transaction) {
                 return [
                     'id' => $transaction->id,
-                    'date' => $transaction->transaction_date->format('d M Y'),
+                    'date' => $transaction->transaction_date->translatedFormat('d M Y'),
                     'type' => $transaction->transaction_type,
                     'amount' => number_format($transaction->amount, 2),
                     'status' => $transaction->status,
@@ -205,7 +205,7 @@ class SavingsController extends Controller
         DB::rollBack();
 
         return redirect()->back()
-            ->with('error', 'Insufficient balance. Current balance: CDF ' . number_format($currentBalance, 2))
+            ->with('error', __('msg_insufficient_balance_current_balance_cdf_balance', ['balance' => number_format($currentBalance, 2)]))
             ->withInput();
     }
 
@@ -241,11 +241,12 @@ class SavingsController extends Controller
 
         DB::commit();
 
-        $message = $request->transaction_type === 'deposit' ? 'Deposit' : 'Withdrawal';
-        $statusText = $request->status === 'approved' ? 'approved' : 'pending';
+        $message = $request->status === 'approved'
+            ? __('msg_transaction_recorded_and_approved_type', ['type' => __($request->transaction_type)])
+            : __('msg_transaction_recorded_pending_approval_type', ['type' => __($request->transaction_type)]);
 
         return redirect()->route('admin.savings.show', $transaction)
-            ->with('success', $message . ' transaction recorded successfully and is ' . $statusText . '.');
+            ->with('success', $message);
 
     } catch (\Illuminate\Database\QueryException $e) {
         DB::rollBack();
@@ -254,7 +255,7 @@ class SavingsController extends Controller
         Log::error('Bindings: ' . json_encode($e->getBindings()));
 
         return redirect()->back()
-            ->with('error', 'Failed to record transaction. Please try again.')
+            ->with('error', __('msg_failed_to_record_transaction_please_try_again'))
             ->withInput();
 
     } catch (\Exception $e) {
@@ -263,7 +264,7 @@ class SavingsController extends Controller
         Log::error('Stack trace: ' . $e->getTraceAsString());
 
         return redirect()->back()
-            ->with('error', 'Failed to record transaction. Please try again.')
+            ->with('error', __('msg_failed_to_record_transaction_please_try_again'))
             ->withInput();
     }
 }
@@ -383,7 +384,7 @@ class SavingsController extends Controller
     {
         if ($saving->status !== 'pending') {
             return redirect()->back()
-                ->with('error', 'Only pending transactions can be approved.');
+                ->with('error', __('msg_only_pending_transactions_can_be_approved'));
         }
 
         DB::beginTransaction();
@@ -393,7 +394,7 @@ class SavingsController extends Controller
             $member = User::withTrashed()->lockForUpdate()->findOrFail($saving->user_id);
             $saving->refresh();
             $isWithdrawal = $saving->transaction_type === 'withdrawal';
-            $error = $saving->status !== 'pending' ? 'Only pending transactions can be approved.'
+            $error = $saving->status !== 'pending' ? __('msg_only_pending_transactions_can_be_approved')
                 : ($isWithdrawal && $saving->amount > $member->total_savings ? __('withdrawal_exceeds_balance', [
                     'balance' => number_format($member->total_savings, 2),
                 ]) : null);
@@ -416,13 +417,13 @@ class SavingsController extends Controller
             DB::commit();
 
             return redirect()->route('admin.savings.show', $saving)
-                ->with('success', 'Transaction approved successfully. Receipt #: ' . $receiptNumber);
+                ->with('success', __('msg_transaction_approved_receipt_no_number', ['number' => $receiptNumber]));
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Approve transaction error: ' . $e->getMessage());
             return redirect()->back()
-                ->with('error', 'Failed to approve transaction.');
+                ->with('error', __('msg_failed_to_approve_transaction'));
         }
     }
 
@@ -443,7 +444,7 @@ class SavingsController extends Controller
 
         if ($saving->status !== 'pending') {
             return redirect()->back()
-                ->with('error', 'Only pending transactions can be rejected.');
+                ->with('error', __('msg_only_pending_transactions_can_be_rejected'));
         }
 
         $saving->status = 'rejected';
@@ -451,7 +452,7 @@ class SavingsController extends Controller
         $saving->save();
 
         return redirect()->route('admin.savings.index')
-            ->with('success', 'Transaction rejected successfully.');
+            ->with('success', __('msg_transaction_rejected_successfully'));
     }
 
     /**
@@ -461,7 +462,7 @@ class SavingsController extends Controller
     {
         if ($saving->status !== 'approved') {
             return redirect()->back()
-                ->with('error', 'Receipt is only available for approved transactions.');
+                ->with('error', __('msg_receipt_is_only_available_for_approved_transaction'));
         }
 
         return view('admin.savings.receipt', compact('saving'));

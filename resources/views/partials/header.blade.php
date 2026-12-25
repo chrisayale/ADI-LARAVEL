@@ -4,7 +4,7 @@
             <!-- Mobile Menu Toggle & Brand Container -->
             <div class="d-flex align-items-center flex-grow-1">
                 <!-- Mobile Menu Toggle -->
-                <button class="btn btn-link text-white d-lg-none p-1 me-2" type="button" id="sidebarToggle" aria-label="Toggle menu">
+                <button class="btn btn-link text-white d-lg-none p-1 me-2" type="button" id="sidebarToggle" aria-label="{{ __('msg_open_the_menu') }}">
                     <i class="fas fa-bars fa-lg"></i>
                 </button>
 
@@ -696,6 +696,26 @@
 
     .badge.badge-warning {
         background-color: #ffc107;
+        color: #212529;
+    }
+
+    .badge.badge-primary {
+        background-color: #0d6efd;
+        color: #fff;
+    }
+
+    .badge.badge-secondary {
+        background-color: #6c757d;
+        color: #fff;
+    }
+
+    .badge.badge-dark {
+        background-color: #212529;
+        color: #fff;
+    }
+
+    .badge.badge-light {
+        background-color: #f8f9fa;
         color: #212529;
     }
 

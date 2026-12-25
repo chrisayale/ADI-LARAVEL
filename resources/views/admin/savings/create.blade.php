@@ -90,7 +90,7 @@
                                 @if($selectedMember && $recentTransactions->count() > 0)
                                     @foreach($recentTransactions as $transaction)
                                     <tr>
-                                        <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->format('d M Y') }}</td>
+                                        <td data-label="{{ __('date') }}">{{ $transaction->transaction_date->translatedFormat('d M Y') }}</td>
                                         <td data-label="{{ __('type') }}">
                                             <span class="badge bg-{{ $transaction->type_color }}">
                                                 {{ $transaction->transaction_type == 'deposit' ? __('deposit') : __('withdrawal') }}

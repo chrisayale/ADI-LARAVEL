@@ -121,7 +121,7 @@
                 <i class="fas fa-{{ $nextPayment->due_date < today() ? 'exclamation-circle' : 'info-circle' }} me-2"></i>
                 <strong>{{ __('next_payment') }}:</strong>
                 CDF {{ number_format($nextPayment->amount_due - $nextPayment->amount_paid, 2) }}
-                {{ __('due_on') }} {{ $nextPayment->due_date->format('d F Y') }}
+                {{ __('due_on') }} {{ $nextPayment->due_date->translatedFormat('d F Y') }}
                 @if($nextPayment->due_date < today())
                     <span class="badge bg-danger ms-2">{{ __('overdue_badge') }}</span>
                 @endif
@@ -161,7 +161,7 @@
                         <tr class="{{ $rowClass }}">
                             <td data-label="#">{{ $repayment->installment_number }}</td>
                             <td data-label="{{ __('due_date') }}">
-                                {{ $repayment->due_date->format('d M Y') }}
+                                {{ $repayment->due_date->translatedFormat('d M Y') }}
                                 @if($isOverdue)
                                     <br><span class="badge bg-danger">{{ __('overdue_badge') }}</span>
                                 @endif
@@ -182,7 +182,7 @@
                                     {{ translate_status($repayment->status) }}
                                 </span>
                             </td>
-                            <td data-label="{{ __('paid_date') }}">{{ $repayment->paid_date ? $repayment->paid_date->format('d M Y') : '-' }}</td>
+                            <td data-label="{{ __('paid_date') }}">{{ $repayment->paid_date ? $repayment->paid_date->translatedFormat('d M Y') : '-' }}</td>
                             <td data-label="{{ __('receipt') }}">{{ $repayment->receipt_number ?? '-' }}</td>
                         </tr>
                         @endforeach

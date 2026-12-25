@@ -118,7 +118,7 @@
                             <tbody>
                                 @forelse($stats['recent_transactions'] as $transaction)
                                 <tr>
-                                    <td data-label="{{ __('date') }}">{{ $transaction->created_at->format('d M Y') }}</td>
+                                    <td data-label="{{ __('date') }}">{{ $transaction->created_at->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('type') }}">
                                         <span class="badge bg-{{ $transaction->type_color }} px-3 py-2">
                                             {{ ucfirst($transaction->transaction_type) }}
@@ -160,7 +160,7 @@
                             <tbody>
                                 @forelse($stats['recent_loans'] as $loan)
                                 <tr>
-                                    <td data-label="{{ __('date') }}">{{ $loan->created_at->format('d M Y') }}</td>
+                                    <td data-label="{{ __('date') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
                                     <td data-label="{{ __('application_no') }}">
                                         <a href="{{ route('member.loans.show', $loan) }}">
                                             {{ $loan->application_number }}
@@ -227,7 +227,7 @@
                                     </td>
                                     <td data-label="{{ __('installment') }}">{{ __('installment') }} #{{ $item['repayment']->installment_number }}</td>
                                     <td data-label="{{ __('due_date') }}">
-                                        {{ $item['repayment']->due_date->format('d M Y') }}
+                                        {{ $item['repayment']->due_date->translatedFormat('d M Y') }}
                                         @if($item['repayment']->due_date < today())
                                             <span class="badge bg-danger px-3 py-2">{{ __('overdue_badge') }}</span>
                                         @endif

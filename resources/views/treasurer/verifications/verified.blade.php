@@ -72,7 +72,7 @@
                                 <div class="d-flex align-items-center">
                                     @if($loan->user->profile_photo)
                                         <img src="{{ asset('storage/' . $loan->user->profile_photo) }}"
-                                             class="rounded-circle mr-2" width="30" height="30" alt="Profile">
+                                             class="rounded-circle mr-2" width="30" height="30" alt="{{ __('profile') }}">
                                     @else
                                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center mr-2"
                                              style="width: 30px; height: 30px; font-size: 12px;">
@@ -93,7 +93,7 @@
                                     <span class="text-muted">{{ __('pending') }}</span>
                                 @endif
                             </td>
-                            <td>{{ $loan->verified_at ? $loan->verified_at->format('d M Y H:i') : 'N/A' }}</td>
+                            <td>{{ $loan->verified_at ? $loan->verified_at->translatedFormat('d M Y H:i') : 'N/A' }}</td>
                             <td>{{ $loan->verifier->name ?? 'N/A' }}</td>
                             <td>
                                 @php

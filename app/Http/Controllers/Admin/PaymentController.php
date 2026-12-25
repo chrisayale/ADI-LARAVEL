@@ -68,7 +68,7 @@ public function collect(Request $request)
             ->find($request->loan_id);
 
         if (!$loan) {
-            return response()->json(['error' => 'Loan not found'], 404);
+            return response()->json(['error' => __('msg_loan_not_found')], 404);
         }
 
         // Today's penalties (display only, nothing is saved)
@@ -124,7 +124,7 @@ public function collect(Request $request)
                 ->get();
 
             if ($repayments->isEmpty()) {
-                throw new \Exception('No valid repayments selected');
+                throw new \Exception(__('msg_no_valid_repayments_selected'));
             }
 
             // Lock the loan: a second payment on it waits here until this one is
@@ -142,7 +142,7 @@ public function collect(Request $request)
                 ->get();
 
             if ($repayments->every(fn ($repayment) => $repayment->status === 'paid')) {
-                throw new \Exception('These installments are already paid. No payment was recorded.');
+                throw new \Exception(__('msg_these_installments_are_already_paid_no_payment_was'));
             }
 
             // Any excess is carried over to the other installments of this loan
@@ -217,12 +217,12 @@ public function collect(Request $request)
             DB::commit();
 
             return redirect()->route('admin.payments.receipt', $transaction)
-                ->with('success', 'Payment processed successfully. Receipt #: ' . $receiptNumber);
+                ->with('success', __('msg_payment_recorded_receipt_no_number', ['number' => $receiptNumber]));
 
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()
-                ->with('error', 'Error processing payment: ' . $e->getMessage())
+                ->with('error', __('msg_error_processing_payment_error', ['error' => $e->getMessage()]))
                 ->withInput();
         }
     }

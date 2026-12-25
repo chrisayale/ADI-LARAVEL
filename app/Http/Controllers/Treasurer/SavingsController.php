@@ -122,7 +122,7 @@ class SavingsController extends Controller
             DB::rollBack();
 
             return redirect()->back()
-                ->with('error', 'Insufficient balance. Current balance: CDF ' . number_format($currentBalance, 2))
+                ->with('error', __('msg_insufficient_balance_current_balance_cdf_balance', ['balance' => number_format($currentBalance, 2)]))
                 ->withInput();
         }
 
@@ -153,14 +153,14 @@ class SavingsController extends Controller
             DB::commit();
 
             return redirect()->route('treasurer.savings.show', $transaction)
-                ->with('success', 'Transaction recorded successfully. Receipt #: ' . $transaction->receipt_number);
+                ->with('success', __('msg_transaction_recorded_receipt_no_number', ['number' => $transaction->receipt_number]));
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Savings transaction error: ' . $e->getMessage());
 
             return redirect()->back()
-                ->with('error', 'Failed to record transaction. Please try again.')
+                ->with('error', __('msg_failed_to_record_transaction_please_try_again'))
                 ->withInput();
         }
     }
@@ -178,7 +178,7 @@ class SavingsController extends Controller
             if (!$userId) {
                 Log::warning('User ID is missing in request');
                 return response()->json([
-                    'error' => 'User ID is required'
+                    'error' => __('msg_user_id_is_required')
                 ], 400);
             }
 
@@ -191,7 +191,7 @@ class SavingsController extends Controller
             if (!$user) {
                 Log::warning('User not found', ['user_id' => $userId]);
                 return response()->json([
-                    'error' => 'Member not found'
+                    'error' => __('msg_member_not_found')
                 ], 404);
             }
 
@@ -199,7 +199,7 @@ class SavingsController extends Controller
             if (!$user->hasRole('member')) {
                 Log::warning('User is not a member', ['user_id' => $userId, 'roles' => $user->getRoleNames()]);
                 return response()->json([
-                    'error' => 'Selected user is not a member'
+                    'error' => __('msg_selected_user_is_not_a_member')
                 ], 400);
             }
 
@@ -258,7 +258,7 @@ class SavingsController extends Controller
                 'savings_balance' => $savingsBalance,
                 'account_status' => 'active', // You might want to add a status field to users table
                 'account_number' => 'SAV-' . str_pad($user->id, 6, '0', STR_PAD_LEFT), // Generate a virtual account number
-                'member_since' => $user->created_at ? $user->created_at->format('M d, Y') : null,
+                'member_since' => $user->created_at ? $user->created_at->translatedFormat('d M Y') : null,
                 'recent_transactions' => $recentTransactions
             ];
 
@@ -276,7 +276,7 @@ class SavingsController extends Controller
             ]);
 
             return response()->json([
-                'error' => 'An unexpected error occurred: ' . $e->getMessage()
+                'error' => __('msg_an_unexpected_error_occurred_error', ['error' => $e->getMessage()])
             ], 500);
         }
     }
@@ -288,7 +288,7 @@ class SavingsController extends Controller
     {
         // Ensure this transaction was recorded by the current treasurer
         if ($saving->recorded_by != auth()->id()) {
-            abort(403, 'Unauthorized access to this transaction.');
+            abort(403, __('msg_unauthorized_access_to_this_transaction'));
         }
 
         $saving->load(['user', 'recorder']);
@@ -354,7 +354,7 @@ class SavingsController extends Controller
     public function printReceipt(SavingsTransaction $saving)
     {
         if ($saving->recorded_by != auth()->id()) {
-            abort(403, 'Unauthorized access to this receipt.');
+            abort(403, __('msg_unauthorized_access_to_this_receipt'));
         }
 
         return view('treasurer.savings.receipt', compact('saving'));

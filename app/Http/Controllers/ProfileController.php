@@ -126,7 +126,7 @@ class ProfileController extends Controller
         $user->update($updateData);
 
         return redirect()->route('profile.show')
-            ->with('success', 'Profile updated successfully.');
+            ->with('success', __('msg_profile_updated_successfully'));
     }
 
     /**
@@ -154,7 +154,7 @@ class ProfileController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Profile photo updated successfully.',
+            'message' => __('msg_profile_photo_updated_successfully'),
             'photo_url' => asset('storage/' . $path)
         ]);
     }
@@ -165,7 +165,7 @@ class ProfileController extends Controller
     private function getUserStats($user)
     {
         $stats = [
-            'member_since' => $user->created_at->format('F Y'),
+            'member_since' => $user->created_at->translatedFormat('F Y'),
             'total_savings' => $user->total_savings,
             'pending_savings' => $user->pending_savings,
         ];

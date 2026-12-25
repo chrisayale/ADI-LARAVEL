@@ -111,7 +111,7 @@
                         @elseif($transaction->payment_method == 'mobile_money')
                             {{ __('mobile_money') }}
                         @else
-                            {{ ucfirst(str_replace('_', ' ', $transaction->payment_method)) }}
+                            {{ translate_status($transaction->payment_method) }}
                         @endif
                     </td>
                 </tr>

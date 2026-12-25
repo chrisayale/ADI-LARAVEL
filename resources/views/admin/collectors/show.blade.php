@@ -273,7 +273,7 @@
                                 <td data-label="{{ __("balance_after") }}">{{ number_format($transaction->balance_after, 2) }} CDF</td>
                                 <td data-label="{{ __("payment_method") }}">
                                     <span class="badge bg-{{ $transaction->payment_method === "cash" ? "success" : ($transaction->payment_method === "mpesa" ? "info" : "secondary") }} px-3 py-2">
-                                        {{ ucfirst(str_replace("_", " ", $transaction->payment_method)) }}
+                                        {{ translate_status($transaction->payment_method) }}
                                     </span>
                                 </td>
                                 <td data-label="{{ __("reference") }}">{{ $transaction->transaction_reference ?? "-" }}</td>
