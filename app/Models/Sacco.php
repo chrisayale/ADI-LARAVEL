@@ -45,6 +45,30 @@ class Sacco extends Model
         return static::orderBy('id')->firstOrFail();
     }
 
+    /**
+     * Contact details for the documents given to members. The login address and the phone
+     * number of the contact person are private: they are never part of it.
+     *
+     * @return array{address: ?string, phone: ?string, email: ?string}
+     */
+    public function contact(): array
+    {
+        $place = [$this->city_quartier ?? $this->settings['city_village'] ?? null, $this->territory ?? $this->settings['territory'] ?? null,
+            $this->province ?? $this->settings['province'] ?? null];
+        $contact = [
+            'address' => implode(', ', array_unique(array_filter([$this->physical_address, ...$place]))) ?: null,
+            'phone' => $this->mobile_money ?: null,
+            'email' => ($this->settings['contact_email'] ?? null) ?: null,
+        ];
+
+        // config/contact.php describes the SACCO of the site itself: used until its page is filled in
+        if (!array_filter($contact) && $this->name === config('contact.name') && $this->is(static::default())) {
+            return ['address' => config('contact.address'), 'phone' => config('contact.phone'), 'email' => config('contact.email')];
+        }
+
+        return $contact;
+    }
+
     /** SACCOs with this name; capital letters make no difference. */
     public function scopeNamed($query, string $name)
     {

@@ -687,6 +687,7 @@
     "rv_reject_told": "Le demandeur reçoit le motif dans ses notifications.",
     "rv_reject_tell": "Le demandeur n'a pas de compte : vous devrez le prévenir au :phone.",
     "rv_reject_3": "Une nouvelle demande peut être envoyée depuis le formulaire public.",
+    "thank_you_for_banking": "Merci pour votre confiance",
     "sacco_request_submitted": "Votre demande pour « :name » est bien reçue (référence :code). Un super administrateur va l'examiner, et vous serez contacté au :phone.",
     "sacco_request_already_pending": "Cette demande a déjà été envoyée et attend sa validation.",
     "sacco_request_already_reviewed": "Cette demande a déjà été traitée. Rien n'a été modifié.",

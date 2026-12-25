@@ -69,7 +69,7 @@
 <body>
     <div class="receipt">
         <div class="header">
-            <h2>{{ config('app.name', 'CAPITAL INVESTMENT CLUB') }}</h2>
+            @include('partials.receipt-sacco', ['record' => $transaction])
             <h4>{{ __('payment_receipt') }}</h4>
         </div>
 

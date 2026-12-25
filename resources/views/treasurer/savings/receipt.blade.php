@@ -115,10 +115,8 @@
 <body>
     <div class="receipt">
         <div class="header">
-            <h2>ADI-digital</h2>
+            @include('partials.receipt-sacco', ['record' => $saving])
             <h4>{{ __('savings_transaction_receipt') }}</h4>
-            <p>{{ __('your_trusted_financial_partner') }}</p>
-            <p>{{ config('contact.name') }} | {{ config('contact.phone') }} | {{ config('contact.email') }}</p>
         </div>
 
         <div class="receipt-title">
@@ -155,18 +153,18 @@
             </div>
             <div class="detail-row">
                 <span class="detail-label">{{ __('membership_number') }}:</span>
-                <span>{{ $saving->user->membership_number ?? '{{ __('n_a') }}' }}</span>
+                <span>{{ $saving->user->membership_number ?? __('n_a') }}</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">{{ __('phone') }}:</span>
-                <span>{{ $saving->user->phone_number ?? '{{ __('n_a') }}' }}</span>
+                <span>{{ $saving->user->phone_number ?? __('n_a') }}</span>
             </div>
         </div>
 
         <div class="details">
             <div class="amount-row">
                 <span class="detail-label">{{ __('transaction_type') }}:</span>
-                <span style="text-transform: uppercase;">{{ $saving->transaction_type }}</span>
+                <span style="text-transform: uppercase;">{{ $saving->transaction_type == 'deposit' ? __('deposit') : __('withdrawal') }}</span>
             </div>
             <div class="amount-row">
                 <span class="detail-label">{{ __('amount') }}:</span>

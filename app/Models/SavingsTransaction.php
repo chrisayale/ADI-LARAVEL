@@ -39,6 +39,12 @@ class SavingsTransaction extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** The SACCO that received the money. */
+    public function sacco()
+    {
+        return $this->belongsTo(Sacco::class);
+    }
+
     public function recorder()
     {
         return $this->belongsTo(User::class, 'recorded_by');

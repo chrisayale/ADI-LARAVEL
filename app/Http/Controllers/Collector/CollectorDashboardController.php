@@ -122,7 +122,7 @@ class CollectorDashboardController extends Controller
             ->where('sacco_id', $saccoId)
             ->where('payment_type', 'loan_repayment')
             ->where('status', 'completed')
-            ->with('user')
+            ->with(['user', 'sacco'])
             ->latest('created_at')
             ->limit(10)
             ->get();
@@ -130,7 +130,7 @@ class CollectorDashboardController extends Controller
         $recentSavings = SavingsTransaction::where('recorded_by', $collector->id)
             ->where('sacco_id', $saccoId)
             ->where('status', 'approved')
-            ->with('user')
+            ->with(['user', 'sacco'])
             ->latest('transaction_date')
             ->limit(10)
             ->get();

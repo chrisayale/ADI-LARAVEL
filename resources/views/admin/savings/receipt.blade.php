@@ -106,10 +106,8 @@
 <body>
     <div class="receipt">
         <div class="header">
-            <h2>{{ config('app.name', 'CAPITAL INVESTMENT CLUB') }}</h2>
+            @include('partials.receipt-sacco', ['record' => $saving])
             <h4>{{ __('savings_transaction_receipt') }}</h4>
-            <p>{{ __('your_trusted_financial_partner') }}</p>
-            <p>{{ config('contact.name') }} | {{ config('contact.phone') }} | {{ config('contact.email') }}</p>
         </div>
 
         <div class="receipt-title">

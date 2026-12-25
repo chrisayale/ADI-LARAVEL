@@ -686,6 +686,7 @@
     "rv_reject_told": "The applicant gets the reason in their notifications.",
     "rv_reject_tell": "The applicant has no account: you will have to tell them at :phone.",
     "rv_reject_3": "A new request can be sent from the public form.",
+    "thank_you_for_banking": "Thank you for your trust",
     "sacco_request_submitted": "Your request for \":name\" was received (reference :code). A super administrator will review it, and you will be contacted at :phone.",
     "sacco_request_already_pending": "This request was already sent and is waiting for approval.",
     "sacco_request_already_reviewed": "This request was already reviewed. Nothing was changed.",

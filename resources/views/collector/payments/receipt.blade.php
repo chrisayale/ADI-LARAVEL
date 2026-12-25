@@ -25,9 +25,7 @@
                 <div class="card-body">
                     <!-- Receipt Header -->
                     <div class="text-center mb-4">
-                        <h4 class="text-primary mb-1">{{ $sacco->name ?? 'SACCO' }}</h4>
-                        <p class="text-muted mb-1">{{ $sacco->official_email ?? '' }}</p>
-                        <p class="text-muted mb-0">{{ $sacco->physical_address ?? '' }}</p>
+                        @include('partials.receipt-sacco', ['record' => $transaction])
                         <hr class="my-3">
                         <h5 class="mb-0">{{ __('receipt_number') }}: <strong>{{ $transaction->receipt_number }}</strong></h5>
                         <small class="text-muted">{{ __('transaction_number') }}: {{ $transaction->transaction_number }}</small>
