@@ -25,7 +25,7 @@
     <div class="lg-top"><a href="{{ route('login') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ __('login') }}</a></div>
 
     <div class="lg-box">
-        <a class="lg-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png') }}" alt="">ADI-digital</a>
+        <a class="lg-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png?v=2') }}" alt="">ADI-digital</a>
 
         @if (session('error'))
             <p class="lg-ok bad" role="alert">{{ session('error') }}</p>

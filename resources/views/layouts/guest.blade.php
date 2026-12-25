@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'ADI-digital')</title>
-    <link rel="icon" type="image/png" href="{{ asset('logo-small.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('logo-small.png?v=2') }}">
 
     {{-- Many visitors have a slow connection: only Bootstrap may delay the page,
          the fonts and icons appear when they are ready. --}}

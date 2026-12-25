@@ -12,7 +12,7 @@
                 <a class="navbar-brand d-flex align-items-center me-auto me-md-0" href="{{ route('dashboard') }}">
                     <div class="d-flex align-items-center">
                         <div class="brand-icon me-2">
-                            <img src="{{ asset('logo-small.png') }}" alt="ADI-digital" class="d-block" style="width: 38px; height: 38px;">
+                            <img src="{{ asset('logo-small.png?v=2') }}" alt="ADI-digital" class="d-block" style="width: 38px; height: 38px;">
                         </div>
                         <div class="brand-text d-none d-md-block">
                             <span class="fw-bold fs-6 lh-1 text-white">ADI-digital</span>

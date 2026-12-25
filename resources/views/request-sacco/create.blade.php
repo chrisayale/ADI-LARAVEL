@@ -140,7 +140,7 @@
             <path fill="#074a26" d="M0 190c190 60 370 40 600-60v110H0z"/>
         </svg>
         <div class="sr-side-in">
-            <div><a class="sr-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png') }}" alt="">ADI-digital</a></div>
+            <div><a class="sr-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png?v=2') }}" alt="">ADI-digital</a></div>
             <h1>{{ __('sr_headline') }}</h1>
             <p>{{ __('sr_lead') }}</p>
             <ul class="sr-next">

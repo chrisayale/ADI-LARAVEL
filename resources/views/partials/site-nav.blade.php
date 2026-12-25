@@ -27,7 +27,7 @@
 
 <nav class="site-nav" aria-label="{{ __('main_menu') }}">
     <div class="site-nav-in">
-        <a class="site-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png') }}" alt="">ADI-digital</a>
+        <a class="site-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png?v=2') }}" alt="">ADI-digital</a>
         <button type="button" class="site-toggle" id="site-toggle" aria-controls="site-links" aria-expanded="false" aria-label="{{ __('main_menu') }}"><i class="fas fa-bars" aria-hidden="true"></i></button>
         <div class="site-links" id="site-links">
             @foreach (['/' => __('home'), 'services' => __('services')] as $path => $label)
