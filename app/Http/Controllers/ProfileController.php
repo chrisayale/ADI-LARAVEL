@@ -81,7 +81,7 @@ class ProfileController extends Controller
         $updateData = [
             'name' => $request->name,
             'email' => $request->email,
-            'phone_number' => $request->phone_number,
+            'phone_number' => User::normalizePhone($request->phone_number),
             'address' => $request->address,
             'national_id' => $request->national_id,
             'next_of_kin_name' => $request->next_of_kin_name,

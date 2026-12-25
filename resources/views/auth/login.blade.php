@@ -108,10 +108,10 @@
             <form method="POST" action="{{ route('login') }}" id="login-form">
                 @csrf
                 <div class="lg-field">
-                    <label for="email">{{ __('email_address') }}</label>
+                    <label for="email">{{ __('lg_login') }}</label>
                     <div class="lg-input">
-                        <i class="fas fa-envelope" aria-hidden="true"></i>
-                        <input type="email" name="email" id="email" value="{{ old('email') }}" autocomplete="username" required autofocus
+                        <i class="fas fa-user" aria-hidden="true"></i>
+                        <input type="text" name="email" id="email" maxlength="255" autocapitalize="none" spellcheck="false" value="{{ old('email') }}" autocomplete="username" required autofocus
                             @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
                     </div>
                     @error('email') <p class="lg-error" id="email-error" role="alert">{{ $message }}</p> @enderror

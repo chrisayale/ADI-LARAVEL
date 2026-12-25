@@ -192,6 +192,38 @@ public function guaranteedLoans()
     }
 
     /**
+     * One way to write a phone number: "0970 000 001" and "00243970000001" give "+243970000001".
+     */
+    public static function normalizePhone(?string $phone): ?string
+    {
+        $phone = preg_replace('/[^0-9+]/', '', (string) $phone);
+        $phone = preg_replace('/^00/', '+', $phone);
+
+        return match (true) {
+            $phone === '' => null,
+            (bool) preg_match('/^0?([1-9][0-9]{8})$/', $phone, $local) => '+243' . $local[1],
+            (bool) preg_match('/^243[0-9]{9}$/', $phone) => '+' . $phone,
+            default => $phone,
+        };
+    }
+
+    /**
+     * Accounts with this phone number, also when it was saved without "+243".
+     */
+    public function scopeWithPhone($query, string $phone)
+    {
+        $phone = self::normalizePhone($phone);
+        $numbers = [$phone];
+
+        if ($phone && str_starts_with($phone, '+243')) {
+            $local = substr($phone, 4);
+            $numbers = [$phone, "243$local", "0$local", $local];
+        }
+
+        return $phone ? $query->whereIn('phone_number', $numbers) : $query->whereRaw('1 = 0');
+    }
+
+    /**
      * Next free membership number of the year. Deleted members keep theirs.
      */
     public static function nextMembershipNumber(): string

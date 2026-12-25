@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -22,41 +23,75 @@ class LoginService
     // A PIN has only 10,000 values, so accounts with one get a longer block too
     private const MAX_PIN_PER_HOUR = 10;
 
-    /** @throws ValidationException when the sign-in is refused */
-    public function attempt(string $email, string $secret, bool $remember): User
+    /**
+     * @param string $login e-mail address or phone number
+     * @throws ValidationException when the sign-in is refused
+     */
+    public function attempt(string $login, string $secret, bool $remember): User
     {
-        $key = 'login:' . hash('sha256', Str::lower(trim($email)));
+        // Several members of a family may share one phone number
+        $users = str_contains($login, '@')
+            ? User::where('email', $login)->get()
+            : User::withPhone($login)->orderBy('id')->get();
+
+        // The same count whether the e-mail address or the phone number is typed
+        $keys = $users->map(fn (User $user) => $this->key($user->email))->all() ?: [$this->key($login)];
 
         try {
             // One try at a time per account, so that parallel requests are all counted
-            return Cache::lock("{$key}:lock", 10)->block(5, fn () => $this->check($key, $email, $secret, $remember));
+            return $this->locked($keys, fn () => $this->check($users, $keys, $secret, $remember));
         } catch (LockTimeoutException) {
             $this->refuse(__('lg_too_many', ['minutes' => 1]));
         }
     }
 
-    private function check(string $key, string $email, string $secret, bool $remember): User
+    private function key(string $login): string
     {
-        $user = User::where('email', $email)->first();
-        $hasPin = $user && $user->pin_code && ! $user->hasAnyRole(['admin', 'super_admin']);
+        return 'login:' . hash('sha256', Str::lower(trim($login)));
+    }
 
-        $wait = RateLimiter::tooManyAttempts("{$key}:minute", self::MAX_PER_MINUTE) ? RateLimiter::availableIn("{$key}:minute") : 0;
-        if ($hasPin && RateLimiter::tooManyAttempts("{$key}:hour", self::MAX_PIN_PER_HOUR)) {
-            $wait = max($wait, RateLimiter::availableIn("{$key}:hour"));
+    private function locked(array $keys, \Closure $callback): User
+    {
+        sort($keys); // always in the same order, so that two requests never wait for each other
+
+        foreach ($keys as $key) {
+            $next = $callback;
+            $callback = fn () => Cache::lock("{$key}:lock", 10)->block(5, $next);
         }
+
+        return $callback();
+    }
+
+    private function check(Collection $users, array $keys, string $secret, bool $remember): User
+    {
+        $waits = $users->map(fn (User $user) => $this->wait($this->key($user->email), $this->hasPin($user)));
+        $wait = $users->isEmpty() ? $this->wait($keys[0], false) : $waits->min();
         if ($wait > 0) {
             $this->refuse(__('lg_too_many', ['minutes' => (int) ceil($wait / 60)]));
         }
 
-        $valid = $user && (Hash::check($secret, $user->password) || ($hasPin && Hash::check($secret, $user->pin_code)));
-        if (! $valid) {
+        // A blocked account is left out, even with the right secret
+        $open = $users->filter(fn (User $user, int $i) => $waits[$i] === 0);
+        $matches = $open->filter(fn (User $user) => Hash::check($secret, $user->password)
+            || ($this->hasPin($user) && Hash::check($secret, $user->pin_code)));
+
+        // The secret was also tried on the other accounts with this phone number. Without
+        // counting it, putting someone's number in one's own profile would let one guess their PIN.
+        $signedIn = $matches->count() === 1 ? $matches->first() : null;
+        $tried = $open->reject(fn (User $user) => $user->is($signedIn))->map(fn (User $user) => $this->key($user->email))->all();
+        foreach ($users->isEmpty() ? $keys : $tried as $key) {
             RateLimiter::hit("{$key}:minute", 60);
             RateLimiter::hit("{$key}:hour", 3600);
-            $this->refuse(__('lg_bad_credentials'));
         }
 
-        RateLimiter::clear("{$key}:minute");
-        RateLimiter::clear("{$key}:hour");
+        // Same phone number and same PIN: only the e-mail address tells them apart
+        if (! $signedIn) {
+            $this->refuse(__($matches->isEmpty() ? 'lg_bad_credentials' : 'lg_shared_phone'));
+        }
+
+        $user = $signedIn;
+        RateLimiter::clear($this->key($user->email) . ':minute');
+        RateLimiter::clear($this->key($user->email) . ':hour');
 
         if ($user->status !== 'active') {
             $this->refuse(__('lg_inactive'));
@@ -65,6 +100,22 @@ class LoginService
         Auth::login($user, $remember);
 
         return $user;
+    }
+
+    private function hasPin(User $user): bool
+    {
+        return $user->pin_code && ! $user->hasAnyRole(['admin', 'super_admin']);
+    }
+
+    /** Seconds before the account may try again */
+    private function wait(string $key, bool $hasPin): int
+    {
+        $wait = RateLimiter::tooManyAttempts("{$key}:minute", self::MAX_PER_MINUTE) ? RateLimiter::availableIn("{$key}:minute") : 0;
+        if ($hasPin && RateLimiter::tooManyAttempts("{$key}:hour", self::MAX_PIN_PER_HOUR)) {
+            $wait = max($wait, RateLimiter::availableIn("{$key}:hour"));
+        }
+
+        return $wait;
     }
 
     private function refuse(string $message): never

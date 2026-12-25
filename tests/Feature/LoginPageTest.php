@@ -31,7 +31,7 @@ class LoginPageTest extends TestCase
     {
         $this->user();
         $this->from('/login')->followingRedirects()->post('/login', ['email' => 'test@example.test', 'password' => 'wrong'])
-            ->assertSee('Adresse e-mail, mot de passe ou code PIN incorrect.')->assertSee('value="test@example.test"', false);
+            ->assertSee('E-mail, téléphone, mot de passe ou code PIN incorrect.')->assertSee('value="test@example.test"', false);
         $this->assertGuest();
     }
 
@@ -132,5 +132,102 @@ class LoginPageTest extends TestCase
         $this->travel(1)->hours();
         $this->tryLogin('4821');
         $this->assertAuthenticatedAs($user);
+    }
+
+    private function phoneUser(string $email, string $pin, string $phone = '+243970000001'): User
+    {
+        $user = User::forceCreate(['name' => $email, 'email' => $email, 'password' => bcrypt('secret-123'), 'pin_code' => bcrypt($pin),
+            'phone_number' => $phone, 'status' => 'active', 'sacco_id' => Sacco::default()->id]);
+
+        return $user->assignRole(Role::findOrCreate('member', 'web'));
+    }
+
+    public function test_a_phone_number_signs_in_however_it_is_written(): void
+    {
+        $user = $this->phoneUser('un@example.test', '4821');
+        foreach (['+243970000001', '0970000001', '970 000 001', '00243 970-000-001', '243970000001'] as $phone) {
+            $this->tryLogin('4821', $phone)->assertRedirect(route('member.dashboard'));
+            $this->assertAuthenticatedAs($user);
+            $this->post('/logout');
+        }
+        $this->tryLogin('secret-123', '0970000001');
+        $this->assertAuthenticatedAs($user);
+        $this->post('/logout');
+
+        // Saved without the country code
+        $old = $this->phoneUser('ancien@example.test', '4822', '0970000009');
+        $this->tryLogin('4822', '+243970000009');
+        $this->assertAuthenticatedAs($old);
+    }
+
+    public function test_an_unknown_or_empty_number_is_refused(): void
+    {
+        $this->user(); // has no phone number
+        foreach (['0999999999', '+', 'bonjour', '0'] as $phone) {
+            $this->tryLogin('secret-123', $phone)->assertSessionHasErrors(['email' => __('lg_bad_credentials')]);
+        }
+        $this->assertGuest();
+    }
+
+    public function test_a_shared_phone_opens_the_account_of_the_code(): void
+    {
+        $this->phoneUser('un@example.test', '4821');
+        $second = $this->phoneUser('deux@example.test', '7310');
+        $this->tryLogin('7310', '0970000001');
+        $this->assertAuthenticatedAs($second);
+        $this->post('/logout');
+
+        // The password is the same for both: only the e-mail address can tell
+        $this->tryLogin('secret-123', '0970000001')->assertSessionHasErrors(['email' => __('lg_shared_phone')]);
+        $this->assertGuest();
+    }
+
+    public function test_errors_by_phone_and_by_email_are_counted_together(): void
+    {
+        $this->phoneUser('un@example.test', '4821');
+        foreach (['0970000001', 'un@example.test', '+243970000001', 'UN@example.test', '970000001'] as $login) {
+            $this->tryLogin('0000', $login)->assertSessionHasErrors(['email' => __('lg_bad_credentials')]);
+        }
+        foreach (['0970000001', 'un@example.test'] as $login) {
+            $this->tryLogin('4821', $login)->assertSessionHasErrors(['email' => __('lg_too_many', ['minutes' => 1])]);
+        }
+        $this->assertGuest();
+    }
+
+    public function test_signing_in_does_not_reset_the_errors_of_someone_with_the_same_phone(): void
+    {
+        $this->phoneUser('victime@example.test', '4821');
+        $this->phoneUser('autre@example.test', '7310');
+        foreach (range(1, 5) as $try) {
+            $this->tryLogin('0000', 'victime@example.test');
+        }
+        $this->tryLogin('7310', '0970000001');
+        $this->assertAuthenticated();
+        $this->post('/logout');
+
+        $this->tryLogin('4821', '0970000001')->assertSessionHasErrors(['email' => __('lg_bad_credentials')]);
+        $this->assertGuest();
+    }
+
+    public function test_ones_own_account_does_not_help_guess_the_pin_behind_the_same_phone(): void
+    {
+        $this->phoneUser('victime@example.test', '4821');
+        $this->phoneUser('curieux@example.test', '7310');
+        foreach (range(1, 5) as $try) {
+            $this->tryLogin('7310', '0970000001');
+            $this->assertAuthenticated();
+            $this->post('/logout');
+        }
+        $this->tryLogin('4821', 'victime@example.test')->assertSessionHasErrors(['email' => __('lg_too_many', ['minutes' => 1])]);
+        $this->assertGuest();
+    }
+
+    public function test_an_administrator_cannot_sign_in_with_a_phone_number_and_a_pin(): void
+    {
+        $this->phoneUser('un@example.test', '4821')->syncRoles([Role::findOrCreate('admin', 'web')]);
+        $this->tryLogin('4821', '0970000001')->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->tryLogin('secret-123', '0970000001');
+        $this->assertAuthenticated();
     }
 }

@@ -29,7 +29,7 @@ class LoginController extends Controller
     public function login(Request $request, LoginService $logins)
     {
         $data = $request->validate([
-            'email' => 'required|string|email',
+            'email' => 'required|string|max:255', // e-mail address or phone number
             'password' => 'required|string',
         ]);
 
