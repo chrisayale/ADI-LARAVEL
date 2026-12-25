@@ -143,7 +143,7 @@
                                 <div class="row g-3">
                                     <div class="col-12 col-md-6">
                                         <div class="form-check">
-                                            <input type="checkbox" class="form-check-input" id="apply_late_penalty{{ $loan->id }}" name="apply_late_penalty" value="1" {{ old('apply_late_penalty', true) ? 'checked' : '' }} style="min-height: 20px; min-width: 20px;">
+                                            <input type="checkbox" class="form-check-input" id="apply_late_penalty{{ $loan->id }}" name="apply_late_penalty" value="1" {{ old('apply_late_penalty', $loan->apply_late_penalty) ? 'checked' : '' }} style="min-height: 20px; min-width: 20px;">
                                             <label class="form-check-label" for="apply_late_penalty{{ $loan->id }}">
                                                 <strong>{{ __('apply_late_penalty') }}</strong>
                                             </label>

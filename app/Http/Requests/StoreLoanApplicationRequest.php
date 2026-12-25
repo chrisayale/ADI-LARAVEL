@@ -27,7 +27,8 @@ class StoreLoanApplicationRequest extends FormRequest
             'amount_applied' => 'required|numeric|min:10000|max:10000000',
             'purpose' => 'required|string|max:1000',
             'repayment_frequency' => 'nullable|in:daily,weekly,monthly',
-            'duration_value' => 'nullable|integer|min:1|max:365',
+            // Same limits as the approval
+            'duration_value' => 'nullable|integer|min:1|max:' . ($this->input('repayment_frequency') === 'monthly' ? 60 : 365),
             'amortization_method' => 'nullable|in:french,flat_rate,constant_capital,pato_ndogo',
             // Pato Ndogo: 10% per month, so more than 100% after 10 months
             'interest_rate' => 'nullable|numeric|min:0|max:' . ($this->input('amortization_method') === 'pato_ndogo' ? 999 : 100),
@@ -54,8 +55,12 @@ class StoreLoanApplicationRequest extends FormRequest
         ];
 
         // Add user_id rule only for admin routes
-        if ($this->route()->getPrefix() === 'admin') {
-            $rules['user_id'] = ['required', User::inCurrentSaccoRule()];
+        if ($this->routeIs('admin.loans.store')) {
+            $rules['user_id'] = ['required', User::inCurrentSaccoRule(), function ($attribute, $value, $fail) {
+                if (!User::inCurrentSacco()->role('member')->where('status', 'active')->whereKey($value)->exists()) {
+                    $fail(__('lf_member_invalid'));
+                }
+            }];
         }
 
         return $rules;

@@ -1,1664 +1,529 @@
 @extends('layouts.app')
 
-@section('title', 'Créer une Demande de Prêt')
+@section('title', __('new_loan_application') . ' - ADI-digital')
 
-@section('styles')
+@include('admin.loans.partials.styles')
+
+@push('styles')
 <style>
-    /* Sticky Footer Styles */
-    .sticky-footer {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        background: linear-gradient(180deg, rgba(255,255,255,0) 0%, #ffffff 20%);
-        padding: 1rem 1.5rem;
-        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
-        z-index: 1000;
-        border-top: 1px solid #e3e6f0;
-    }
-
-    .sticky-footer .btn {
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-
-    .sticky-footer .btn-primary {
-        background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
-        border: none;
-    }
-
-    .sticky-footer .btn-primary:hover {
-        background: linear-gradient(135deg, #2e59d9 0%, #1a3c9e 100%);
-        transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(78, 115, 223, 0.4);
-    }
-
-    .sticky-footer .btn-secondary:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(108, 117, 125, 0.4);
-    }
-
-    /* Ensure form has bottom padding to not be hidden behind sticky footer */
-    #loan-form {
-        padding-bottom: 120px;
-    }
-
-    @media (max-width: 767.98px) {
-        .sticky-footer {
-            display: none;
-        }
-
-        #loan-form {
-            padding-bottom: 20px;
-        }
+    .lf { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+    .lf [hidden] { display: none !important; }
+    .lf-step { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: center; margin-bottom: 20px; }
+    .lf-step > b { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #e6f3d0; color: var(--green); font-family: Montserrat, sans-serif; }
+    .lf-step p { margin: 2px 0 0; color: var(--muted); font-size: .95rem; }
+    .lf-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 20px; }
+    .lf-grid.three { grid-template-columns: repeat(3, 1fr); }
+    .lf-wide { grid-column: 1 / -1; }
+    .lf label { display: block; font-weight: 500; }
+    .lf label > small { font-weight: 400; color: var(--muted); font-size: .92rem; }
+    .lf input:not([type=checkbox]):not([type=hidden]), .lf select, .lf textarea { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 14px; border: 1px solid #a9b8af; border-radius: 10px; background-color: #fff; color: #17231c; font-weight: 400; }
+    .lf input:focus, .lf select:focus, .lf textarea:focus { outline: 3px solid #8ed60a; outline-offset: 1px; }
+    .lf input[readonly] { background-color: #f1f5f2; }
+    .lf input[type=file] { padding: 9px 12px; }
+    .lf [aria-invalid=true] { border-color: #b42318 !important; }
+    .lf-hint { display: block; margin-top: 6px; color: var(--muted); font-size: .92rem; font-weight: 400; }
+    .lf-bad { display: block; margin-top: 6px; color: #b42318; font-size: .95rem; font-weight: 400; }
+    .lf-check { display: flex !important; align-items: center; gap: 12px; min-height: 46px; cursor: pointer; }
+    .lf-check input { width: 22px; height: 22px; flex: none; accent-color: var(--green); }
+    .lf fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .lf fieldset[disabled] { display: none; }
+    .lf-pick { position: relative; display: flex; gap: 10px; align-items: flex-end; }
+    .lf-pick > div { flex: 1; position: relative; }
+    .lf-pick .sd-btn { min-height: 48px; }
+    .lf-list { position: absolute; z-index: 20; inset: calc(100% + 4px) 0 auto; max-height: 290px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid #a9b8af; border-radius: 10px; box-shadow: 0 12px 28px rgba(6, 61, 32, .16); }
+    .lf-list li { padding: 9px 12px; border-radius: 7px; cursor: pointer; }
+    .lf-list li[aria-selected=true], .lf-list li[role=option]:hover { background: #eff6e4; }
+    .lf-list span, .lf-who span { display: block; color: var(--muted); font-size: .92rem; }
+    .lf-who { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #f3f8ec; }
+    .lf-who > i { color: #3f9a0c; font-size: 1.3rem; }
+    .lf-who .late { color: #8a5a00; }
+    .lf-row { padding: 18px 0; border-top: 1px solid var(--line); }
+    .lf-row:first-child { padding-top: 0; border-top: 0; }
+    .lf-row-top { display: flex; align-items: center; justify-content: space-between; min-height: 40px; margin-bottom: 8px; }
+    .lf-row-top button { border: 0; background: none; color: #b42318; font-weight: 600; min-height: 44px; padding: 0 6px; }
+    .lf-row-top button:hover { text-decoration: underline; }
+    .lf-sum { position: sticky; top: 104px; padding: 24px; border-radius: 16px; background: var(--deep); color: #fff; }
+    .lf-sum h2 { font-size: 1.1rem; }
+    .lf-sum .big { margin: 14px 0 0; font: 700 2rem/1.15 Montserrat, sans-serif; overflow-wrap: anywhere; }
+    .lf-sum p { margin: 2px 0 0; color: #d5e6db; }
+    .lf-sum dl { margin: 18px 0; }
+    .lf-sum dl div { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid #2b6343; }
+    .lf-sum dt { font-weight: 400; color: #d5e6db; }
+    .lf-sum dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+    .lf-sum .sd-btn { width: 100%; }
+    .lf-sum button.sd-btn { background: #8ed60a; color: #063d20; }
+    .lf-sum button.sd-btn:hover { background: #a5e83a; }
+    .lf-sum button.sd-btn[disabled] { opacity: .65; }
+    .lf-sum a.sd-btn { margin-top: 8px; background: none; color: #fff; }
+    .lf-sum a.sd-btn:hover { background: #0b5a2f; }
+    .lf-sum .small { margin-top: 14px; font-size: .9rem; }
+    .lf-plan { max-height: 380px; overflow-y: auto; }
+    .lf-plan th { position: sticky; top: 0; background: #fff; }
+    .lf-plan td { padding: 9px 12px 9px 0; }
+    #qr-reader video { width: 100%; border-radius: 10px; }
+    @media (max-width: 1199px) { .lf { grid-template-columns: minmax(0, 1fr); gap: 0; } .lf-sum { position: static; } }
+    @media (max-width: 640px) {
+        .lf-grid, .lf-grid.three { grid-template-columns: minmax(0, 1fr); }
+        .lf-pick { flex-wrap: wrap; } .lf-pick > div, .lf-pick .sd-btn { flex: 1 1 100%; }
+        .sd .lf-plan td::before { font-size: .88rem; }
     }
 </style>
-@endsection
+@endpush
+
+@php
+    $redo = session()->hasOldInput(); // the form comes back with errors
+    $withCollateral = $redo ? (bool) old('has_collateral') : true;
+    $guarantors = array_values(is_array(old('guarantors')) && old('guarantors') ? old('guarantors') : [[]]);
+    $bad = fn ($name) => $errors->has($name) ? 'aria-invalid="true"' : '';
+@endphp
 
 @section('content')
-<div class="container-fluid">
-    <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Créer une Demande de Prêt</h1>
-        <a href="{{ route('admin.loans.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Retour à la liste
-        </a>
+<div class="sd">
+    <div class="sd-head">
+        <div>
+            <h1>{{ __('new_loan_application') }}</h1>
+            <p>{{ __('lf_intro') }}</p>
+        </div>
+        <a class="sd-btn light" href="{{ route('admin.loans.applications') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ __('lf_back') }}</a>
     </div>
 
     @if ($errors->any())
-        <div class="alert alert-danger">
-            <ul class="mb-0">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+        <div class="la-error" role="alert">
+            <strong>{{ __('lf_errors') }}</strong>
+            <ul class="mb-0 mt-1">@foreach (array_unique($errors->all()) as $error) <li>{{ $error }}</li> @endforeach</ul>
         </div>
     @endif
 
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Formulaire de Demande de Prêt</h6>
-        </div>
-        <div class="card-body">
-            <form action="{{ route('admin.loans.store') }}" method="POST" enctype="multipart/form-data" id="loan-form">
-                @csrf
-
-                <!-- Member Selection with QR Code / Manual Input -->
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="user_id">Sélectionner un Membre <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <select class="form-control @error('user_id') is-invalid @enderror"
-                                        id="user_id" name="user_id" required>
-                                    <option value="">Choisir un membre...</option>
-                                    @foreach($members as $member)
-                                        <option value="{{ $member->id }}" {{ old('user_id') == $member->id ? 'selected' : '' }}>
-                                            {{ $member->name }} ({{ $member->membership_number ?? 'Aucun #' }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <div class="input-group-append">
-                                    <button type="button" class="btn btn-outline-primary" id="btn-qr-scanner"
-                                            title="Scanner le QR Code du membre" data-toggle="tooltip">
-                                        <i class="fas fa-qrcode"></i>
-                                    </button>
-                                    <button type="button" class="btn btn-outline-secondary" id="btn-manual-input"
-                                            title="Saisie manuelle du code membre" data-toggle="tooltip">
-                                        <i class="fas fa-keyboard"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            @error('user_id')
-                                <span class="invalid-feedback">{{ $message }}</span>
-                            @enderror
-                        </div>
+    <form class="lf" id="loan-form" action="{{ route('admin.loans.store') }}" method="POST" enctype="multipart/form-data">
+        @csrf
+        <div>
+            <section class="sd-box">
+                <div class="lf-step"><b>1</b><div><h2>{{ __('lf_member') }}</h2><p>{{ __('lf_member_text') }}</p></div></div>
+                <div class="lf-pick">
+                    <div>
+                        <label for="member_search">{{ __('ad_member') }}</label>
+                        <input type="search" id="member_search" role="combobox" aria-expanded="false" aria-controls="member_list" aria-autocomplete="list" autocomplete="off" required placeholder="{{ __('lf_member_hint') }}" {!! $bad('user_id') !!}>
+                        <ul class="lf-list" id="member_list" role="listbox" aria-label="{{ __('ad_member') }}" hidden></ul>
                     </div>
+                    <button type="button" class="sd-btn light" id="scan"><i class="fas fa-qrcode" aria-hidden="true"></i>{{ __('lf_scan') }}</button>
+                </div>
+                <input type="hidden" id="user_id" name="user_id" value="{{ old('user_id') }}">
+                @error('user_id') <span class="lf-bad">{{ $message }}</span> @enderror
+                <div class="lf-who" id="member_card" aria-live="polite" hidden><i class="fas fa-circle-check" aria-hidden="true"></i><div><strong></strong><span></span><span class="late"></span></div></div>
+                @if ($members->isEmpty())
+                    <p class="lf-hint">{{ __('lf_no_member') }} <a href="{{ route('admin.users.create') }}">{{ __('lf_add_member') }}</a></p>
+                @endif
 
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="amount_applied">Montant demandé (CDF) <span class="text-danger">*</span></label>
-                            <input type="number" step="0.01" class="form-control @error('amount_applied') is-invalid @enderror"
-                                   id="amount_applied" name="amount_applied" value="{{ old('amount_applied') }}"
-                                   required min="1">
-                            @error('amount_applied')
-                                <span class="invalid-feedback">{{ $message }}</span>
-                            @enderror
-                        </div>
-                    </div>
+                <div class="lf-grid mt-4">
+                    <label>{{ __('lf_amount') }}
+                        <input type="number" id="amount_applied" name="amount_applied" value="{{ old('amount_applied') }}" min="10000" max="10000000" step="0.01" inputmode="decimal" required {!! $bad('amount_applied') !!}>
+                        <span class="lf-hint">{{ __('lf_amount_hint') }}</span>
+                    </label>
+                    <label>{{ __('lf_purpose') }}
+                        <textarea name="purpose" rows="3" maxlength="1000" required placeholder="{{ __('lf_purpose_hint') }}" {!! $bad('purpose') !!}>{{ old('purpose') }}</textarea>
+                    </label>
+                </div>
+            </section>
+
+            <section class="sd-box">
+                <div class="lf-step"><b>2</b><div><h2>{{ __('lf_terms') }}</h2><p>{{ __('lf_terms_text') }}</p></div></div>
+                <div class="lf-grid">
+                    <label>{{ __('lf_method') }}
+                        <select id="amortization_method" name="amortization_method">
+                            @foreach (['pato_ndogo', 'french', 'flat_rate', 'constant_capital'] as $method)
+                                <option value="{{ $method }}" @selected(old('amortization_method', 'pato_ndogo') === $method)>{{ __($method . '_method') }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label>{{ __('lf_frequency') }}
+                        <select id="repayment_frequency" name="repayment_frequency">
+                            @foreach (['daily', 'weekly', 'monthly'] as $frequency)
+                                <option value="{{ $frequency }}" @selected(old('repayment_frequency', 'daily') === $frequency)>{{ __('lf_every_' . $frequency) }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label><span id="duration_label"></span>
+                        <input type="number" id="duration_value" name="duration_value" value="{{ old('duration_value', 30) }}" min="1" max="365" step="1" required {!! $bad('duration_value') !!}>
+                    </label>
+                    <label>{{ __('lf_rate') }}
+                        <input type="number" id="interest_rate" name="interest_rate" value="{{ old('interest_rate', 10) }}" min="0" step="0.01" required {!! $bad('interest_rate') !!}>
+                        <span class="lf-hint" id="rate_hint"></span>
+                    </label>
+                    <label class="lf-wide" id="adjusted_row">{{ __('lf_adjusted') }}
+                        <input type="number" id="adjusted_daily_amount" name="adjusted_daily_amount" value="{{ old('adjusted_daily_amount') }}" step="0.01" {!! $bad('adjusted_daily_amount') !!}>
+                        <span class="lf-hint" id="adjusted_hint" aria-live="polite"></span>
+                    </label>
                 </div>
 
-                <!-- Loan Purpose -->
-                <div class="form-group">
-                    <label for="purpose">Objet du prêt <span class="text-danger">*</span></label>
-                    <textarea class="form-control @error('purpose') is-invalid @enderror"
-                              id="purpose" name="purpose" rows="3" required>{{ old('purpose') }}</textarea>
-                    @error('purpose')
-                        <span class="invalid-feedback">{{ $message }}</span>
-                    @enderror
+                <div class="lf-grid mt-3">
+                    <label class="lf-check">
+                        <input type="hidden" name="apply_late_penalty" value="0">
+                        <input type="checkbox" id="apply_late_penalty" name="apply_late_penalty" value="1" @checked(old('apply_late_penalty', '1') === '1')>{{ __('lf_penalty') }}
+                    </label>
+                    <label id="penalty_row">{{ __('lf_penalty_amount') }}
+                        <input type="number" name="late_penalty_amount" value="{{ old('late_penalty_amount', 2000) }}" min="0" step="1" required {!! $bad('late_penalty_amount') !!}>
+                        <span class="lf-hint" id="penalty_hint"></span>
+                    </label>
                 </div>
 
-                <!-- Loan Calculator with Better UI -->
-                <div class="card mb-4 border-primary">
-                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                        <h6 class="m-0 font-weight-bold">Calculateur de Prêt - Aperçu de l'Échéancier</h6>
-                        <span class="badge badge-light">Aperçu seulement</span>
+                <details class="mt-3" id="plan" hidden>
+                    <summary>{{ __('lf_plan') }}</summary>
+                    <div class="lf-plan" tabindex="0">
+                        <table>
+                            <thead><tr><th>{{ __('lf_number') }}</th><th>{{ __('date') }}</th><th class="num">{{ __('lf_due') }}</th><th class="num">{{ __('lf_interest') }}</th><th class="num">{{ __('la_left') }}</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
                     </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="form-group">
-                                    <label for="preview_interest_rate">Taux d'intérêt (%)</label>
-                                    <input type="number" step="0.1" class="form-control"
-                                           id="preview_interest_rate" value="12" min="0" max="100">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group">
-                                    <label for="preview_duration">Durée</label>
-                                    <input type="number" class="form-control"
-                                           id="preview_duration" name="preview_duration" value="12" min="1" max="365">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group">
-                                    <label for="preview_frequency">Fréquence de remboursement</label>
-                                    <select class="form-control" id="preview_frequency" name="preview_frequency">
-                                        <option value="daily" selected>{{ __('daily') }}</option>
-                                        <option value="weekly">{{ __('weekly') }}</option>
-                                        <option value="monthly">{{ __('monthly') }}</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group">
-                                    <label for="preview_amortization">Méthode d'amortissement</label>
-                                    <select class="form-control" id="preview_amortization" name="preview_amortization">
-                                        <option value="pato_ndogo" selected>{{ __('pato_ndogo_method') }}</option>
-                                        <option value="french">{{ __('french_method') }}</option>
-                                        <option value="flat_rate">{{ __('flat_rate_method') }}</option>
-                                        <option value="constant_capital">{{ __('constant_capital_method') }}</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-12">
-                                <div class="form-group">
-                                    <button type="button" class="btn btn-primary" id="calculateLoan">
-                                        <i class="fas fa-calculator"></i> Calculer l'échéancier
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+                </details>
+            </section>
 
-                        <!-- Hidden fields to sync preview calculator with actual loan fields -->
-                        <input type="hidden" name="repayment_frequency" id="repayment_frequency" value="monthly">
-                        <input type="hidden" name="duration_value" id="duration_value" value="12">
-                        <input type="hidden" name="amortization_method" id="amortization_method" value="pato_ndogo">
-                        <input type="hidden" name="interest_rate" id="interest_rate" value="12">
-
-                        <!-- Loan Summary Cards -->
-                        <div class="row mt-3" id="loanSummary" style="display: none;">
-                            <div class="col-md-3">
-                                <div class="card bg-success text-white">
-                                    <div class="card-body py-2">
-                                        <small id="paymentLabel">Paiement Mensuel</small>
-                                        <h6 id="monthlyPayment">CDF 0</h6>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-info text-white">
-                                    <div class="card-body py-2">
-                                        <small>Intérêt Total</small>
-                                        <h6 id="totalInterest">CDF 0</h6>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-primary text-white">
-                                    <div class="card-body py-2">
-                                        <small>Paiement Total</small>
-                                        <h6 id="totalPayment">CDF 0</h6>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-warning text-white">
-                                    <div class="card-body py-2">
-                                        <small>Premier Paiement</small>
-                                        <h6 id="firstPaymentDate">{{ now()->addMonth()->translatedFormat('M Y') }}</h6>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Adjusted Amount Field (Pato Ndogo only) -->
-                        <div class="row mt-3" id="adjustedAmountRow" style="display: none;">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="adjusted_daily_amount">Montant ajusté / Arrondi (CDF) <span class="text-info">*</span></label>
-                                    <input type="number" step="0.01" class="form-control" id="adjusted_daily_amount"
-                                           name="adjusted_daily_amount" placeholder="Entrez le montant journalier arrondi" min="1">
-                                    <small class="text-muted">Modifiez le montant journalier théorique pour un arrondi pratique. L'écart sera suivi comme surplus/manquant.</small>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="surplus_amount">Écart (Surplus / Manquant)</label>
-                                    <input type="text" class="form-control" id="surplus_amount" readonly>
-                                    <small class="text-muted" id="surplus_description"></small>
-                                </div>
-                            </div>
-                            <!-- Hidden fields for form submission -->
-                            <input type="hidden" id="theoretical_daily_amount" name="theoretical_daily_amount" value="">
-                            <input type="hidden" id="total_surplus_amount" name="total_surplus_amount" value="">
-                            <input type="hidden" id="surplus_type" name="surplus_type" value="">
-                        </div>
-
-                        <!-- Late Penalty Settings -->
-                        <div class="row mt-3" id="latePenaltyRow" style="display: none;">
-                            <div class="col-md-12">
-                                <div class="card border-warning">
-                                    <div class="card-header bg-warning text-dark py-2">
-                                        <h6 class="m-0 font-weight-bold"><i class="fas fa-exclamation-triangle"></i> Paramètres de Pénalité de Retard</h6>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <div class="custom-control custom-checkbox">
-                                                        <input type="checkbox" class="custom-control-input" id="apply_late_penalty" name="apply_late_penalty" value="1" {{ old('apply_late_penalty', true) ? 'checked' : '' }}>
-                                                        <label class="custom-control-label" for="apply_late_penalty">
-                                                            <strong>Appliquer une pénalité de retard</strong>
-                                                        </label>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label for="late_penalty_amount">Montant de la pénalité (CDF)</label>
-                                                    <input type="number" step="1" class="form-control" id="late_penalty_amount" name="late_penalty_amount" value="{{ old('late_penalty_amount', 2000) }}" min="0">
-                                                    <small class="text-muted">{{ __('late_penalty_hint') }}</small>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Amortization Table -->
-                        <div class="table-responsive mt-3" id="amortizationTable" style="display: none;">
-                            <table class="table table-sm table-bordered">
-                                <thead class="thead-light">
-                                    <tr>
-                                        <th>#</th>
-                                        <th>Date de paiement</th>
-                                        <th id="paymentHeader">Paiement Mensuel</th>
-                                        <th>Principal</th>
-                                        <th>Intérêt</th>
-                                        <th>Solde</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="amortizationBody">
-                                </tbody>
-                            </table>
-                        </div>
+            <section class="sd-box">
+                <div class="lf-step"><b>3</b><div><h2>{{ __('lf_collateral') }}</h2><p>{{ __('lf_collateral_text') }}</p></div></div>
+                <label class="lf-check"><input type="checkbox" id="has_collateral" name="has_collateral" value="1" @checked($withCollateral)>{{ __('lf_has_collateral') }}</label>
+                <fieldset id="collateral" @disabled(! $withCollateral)>
+                    <div class="lf-grid mt-2">
+                        <label>{{ __('lf_collateral_type') }}
+                            <select name="collateral_type" required {!! $bad('collateral_type') !!}>
+                                <option value="">{{ __('lf_choose') }}</option>
+                                @foreach (['land', 'vehicle', 'building', 'equipment', 'savings', 'other'] as $type)
+                                    <option value="{{ $type }}" @selected(old('collateral_type') === $type)>{{ __($type) }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label>{{ __('lf_collateral_value') }}
+                            <input type="number" name="collateral_value" value="{{ old('collateral_value') }}" min="1" step="0.01" required {!! $bad('collateral_value') !!}>
+                        </label>
+                        <label class="lf-wide">{{ __('lf_collateral_description') }}
+                            <textarea name="collateral_description" rows="2" required placeholder="{{ __('lf_collateral_hint') }}" {!! $bad('collateral_description') !!}>{{ old('collateral_description') }}</textarea>
+                        </label>
                     </div>
-                </div>
+                </fieldset>
+            </section>
 
-                                <!-- Collateral Information -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h6 class="m-0 font-weight-bold text-primary">Informations sur la Garantie</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="form-group">
-                            <div class="custom-control custom-checkbox">
-                                <input type="checkbox" class="custom-control-input" id="has_collateral" name="has_collateral" value="1" {{ old('has_collateral', true) ? 'checked' : '' }}>
-                                <label class="custom-control-label" for="has_collateral">
-                                    <strong>A une Garantie</strong>
+            <section class="sd-box">
+                <div class="lf-step"><b>4</b><div><h2>{{ __('lf_guarantors') }}</h2><p>{{ __('lf_guarantors_text') }}</p></div></div>
+                <div id="guarantors" data-max="3" data-title="{{ __('lf_guarantor') }}">
+                    @foreach ($guarantors as $i => $guarantor)
+                        <div class="lf-row">
+                            <div class="lf-row-top"><strong>{{ __('lf_guarantor') }} {{ $i + 1 }}</strong><button type="button" data-remove @if (count($guarantors) === 1) hidden @endif>{{ __('lf_remove') }}</button></div>
+                            <div class="lf-grid">
+                                @foreach ([['name', 'text', 255, true], ['phone', 'tel', 20, true], ['id_number', 'text', 50, true], ['relationship', 'text', 100, false], ['occupation', 'text', 100, false], ['email', 'email', 255, false]] as [$field, $type, $max, $required])
+                                    <label>{{ __('lf_g_' . $field) }} @unless ($required) <small>({{ __('lf_optional') }})</small> @endunless
+                                        <input type="{{ $type }}" name="guarantors[{{ $i }}][{{ $field }}]" value="{{ $guarantor[$field] ?? '' }}" maxlength="{{ $max }}" @required($required) {!! $bad("guarantors.$i.$field") !!}>
+                                    </label>
+                                @endforeach
+                                <label class="lf-wide">{{ __('lf_g_address') }} <small>({{ __('lf_optional') }})</small>
+                                    <input type="text" name="guarantors[{{ $i }}][address]" value="{{ $guarantor['address'] ?? '' }}">
                                 </label>
                             </div>
                         </div>
+                    @endforeach
+                </div>
+                <button type="button" class="sd-btn light" data-add="guarantors"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('lf_add_guarantor') }}</button>
+            </section>
 
-                        <div id="collateral-fields" style="{{ old('has_collateral', true) ? '' : 'display: none;' }}">
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label for="collateral_type">Type de Garantie <span class="text-danger">*</span></label>
-                                        <select class="form-control @error('collateral_type') is-invalid @enderror"
-                                                id="collateral_type" name="collateral_type" required>
-                                            <option value="">Sélectionner le type</option>
-                                            <option value="land" {{ old('collateral_type') == 'land' ? 'selected' : '' }}>Terrain/Propriété</option>
-                                            <option value="vehicle" {{ old('collateral_type') == 'vehicle' ? 'selected' : '' }}>Véhicule</option>
-                                            <option value="building" {{ old('collateral_type') == 'building' ? 'selected' : '' }}>Bâtiment</option>
-                                            <option value="equipment" {{ old('collateral_type') == 'equipment' ? 'selected' : '' }}>Équipement</option>
-                                            <option value="savings" {{ old('collateral_type') == 'savings' ? 'selected' : '' }}>Épargne</option>
-                                            <option value="other" {{ old('collateral_type') == 'other' ? 'selected' : '' }}>Autre</option>
-                                        </select>
-                                        @error('collateral_type')
-                                            <span class="invalid-feedback">{{ $message }}</span>
-                                        @enderror
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label for="collateral_value">Valeur Estimée (CDF) <span class="text-danger">*</span></label>
-                                        <input type="number" step="0.01" class="form-control @error('collateral_value') is-invalid @enderror"
-                                               id="collateral_value" name="collateral_value" value="{{ old('collateral_value') }}" required min="1">
-                                        @error('collateral_value')
-                                            <span class="invalid-feedback">{{ $message }}</span>
-                                        @enderror
-                                    </div>
-                                </div>
-                                <div class="col-md-12">
-                                    <div class="form-group">
-                                        <label for="collateral_description">Description de la Garantie <span class="text-danger">*</span></label>
-                                        <textarea class="form-control @error('collateral_description') is-invalid @enderror"
-                                                  id="collateral_description" name="collateral_description" rows="2" placeholder="Fournir une description détaillée de la garantie" required>{{ old('collateral_description') }}</textarea>
-                                        @error('collateral_description')
-                                            <span class="invalid-feedback">{{ $message }}</span>
-                                        @enderror
-                                    </div>
-                                </div>
-                            </div>
+            <section class="sd-box">
+                <div class="lf-step"><b>5</b><div><h2>{{ __('lf_documents') }}</h2><p>{{ __('lf_documents_text') }}</p></div></div>
+                @if ($redo) <p class="lf-bad mb-3">{{ __('lf_files_again') }}</p> @endif
+                <div id="documents" data-max="10" data-title="{{ __('lf_document') }}">
+                    <div class="lf-row">
+                        <div class="lf-row-top"><strong>{{ __('lf_document') }} 1</strong><button type="button" data-remove hidden>{{ __('lf_remove') }}</button></div>
+                        <div class="lf-grid">
+                            <label>{{ __('lf_file') }}
+                                <input type="file" name="documents[0]" accept=".pdf,.jpg,.jpeg,.png" required>
+                                <span class="lf-hint">{{ __('lf_file_hint') }}</span>
+                            </label>
+                            <label>{{ __('lf_category') }}
+                                <select name="document_categories[0]" required>
+                                    <option value="">{{ __('lf_choose') }}</option>
+                                    @foreach (['guarantor_id', 'collateral_photo', 'collateral_document', 'proof_of_income', 'bank_statement', 'application_form', 'other'] as $category)
+                                        <option value="{{ $category }}">{{ __('document_category_' . $category) }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label>{{ __('lf_linked') }} <small>({{ __('lf_optional') }})</small>
+                                <select name="document_guarantor[0]" data-guarantor><option value="">{{ __('not_linked_to_guarantor') }}</option></select>
+                            </label>
+                            <label>{{ __('lf_description') }} <small>({{ __('lf_optional') }})</small>
+                                <input type="text" name="document_descriptions[0]" maxlength="255">
+                            </label>
                         </div>
                     </div>
                 </div>
-<!-- Guarantors Information (External People) -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h6 class="m-0 font-weight-bold text-primary">Informations sur les Garants</h6>
-                        <small class="text-muted">Ajouter des garants externes qui ne sont pas membres du système</small>
-                    </div>
-                    <div class="card-body">
-                        <div id="guarantors-container">
-                            <!-- Guarantor Template - First Guarantor -->
-                            <div class="guarantor-row border p-3 mb-3 rounded">
-                                <div class="row">
-                                    <div class="col-md-12 text-right mb-2">
-                                        <button type="button" class="btn btn-danger btn-sm remove-guarantor" style="display: none;">
-                                            <i class="fas fa-trash"></i> Supprimer le Garant
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label>Nom Complet <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control"
-                                                   name="guarantors[0][name]"
-                                                   placeholder="Entrez le nom complet du garant"
-                                                   value="{{ old('guarantors.0.name') }}" required>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label>Numéro de Téléphone <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control"
-                                                   name="guarantors[0][phone]"
-                                                   placeholder="Entrez le numéro de téléphone"
-                                                   value="{{ old('guarantors.0.phone') }}" required>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label>Email (Optionnel)</label>
-                                            <input type="email" class="form-control"
-                                                   name="guarantors[0][email]"
-                                                   placeholder="Entrez l'adresse email"
-                                                   value="{{ old('guarantors.0.email') }}">
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Numéro d'Identité <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control"
-                                                   name="guarantors[0][id_number]"
-                                                   placeholder="Entrez le numéro d'identité national"
-                                                   value="{{ old('guarantors.0.id_number') }}" required>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Profession</label>
-                                            <input type="text" class="form-control"
-                                                   name="guarantors[0][occupation]"
-                                                   placeholder="Entrez la profession"
-                                                   value="{{ old('guarantors.0.occupation') }}">
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <div class="form-group">
-                                            <label>Adresse</label>
-                                            <textarea class="form-control"
-                                                      name="guarantors[0][address]"
-                                                      rows="2" placeholder="Entrez l'adresse physique">{{ old('guarantors.0.address') }}</textarea>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <div class="form-group">
-                                            <label>Relation avec le Membre</label>
-                                            <input type="text" class="form-control"
-                                                   name="guarantors[0][relationship]"
-                                                   placeholder="ex: Frère, Ami, Partenaire d'affaires"
-                                                   value="{{ old('guarantors.0.relationship') }}">
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <button type="button" class="btn btn-sm btn-primary" id="add-guarantor">
-                            <i class="fas fa-plus"></i> Ajouter un Autre Garant
-                        </button>
-                        <small class="text-muted d-block mt-2">Maximum 3 garants autorisés. Tous les garants doivent fournir une pièce d'identité et des coordonnées valides.</small>
-                    </div>
-                </div>
-
-                <!-- Documents Section with 15MB Limit -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h6 class="m-0 font-weight-bold text-primary">Documents Justificatifs</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="alert alert-warning">
-                            <i class="fas fa-exclamation-triangle"></i>
-                            <strong>Limite de taille de fichier :</strong> Maximum 15MB par fichier. Formats autorisés : PDF, JPG, JPEG, PNG
-                        </div>
-
-                        <div id="documents-container">
-                            <!-- Document Template - First Document -->
-                            <div class="document-row border p-3 mb-3 rounded">
-                                <div class="row">
-                                    <div class="col-md-12 text-right mb-2">
-                                        <button type="button" class="btn btn-danger btn-sm remove-document" style="display: none;">
-                                            <i class="fas fa-trash"></i> Supprimer le Document
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label>Catégorie de Document <span class="text-danger">*</span></label>
-                                            <select class="form-control" name="document_categories[0]" required>
-                                                <option value="">{{ __('select_category') }}</option>
-                                                <option value="guarantor_id">{{ __('document_category_guarantor_id') }}</option>
-                                                <option value="collateral_photo">{{ __('document_category_collateral_photo') }}</option>
-                                                <option value="collateral_document">{{ __('document_category_collateral_document') }}</option>
-                                                <option value="proof_of_income">{{ __('document_category_proof_of_income') }}</option>
-                                                <option value="bank_statement">{{ __('document_category_bank_statement') }}</option>
-                                                <option value="application_form">{{ __('document_category_application_form') }}</option>
-                                                <option value="other">{{ __('document_category_other') }}</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label>Lier au Garant (Optionnel)</label>
-                                            <select class="form-control" name="document_guarantor[0]">
-                                                <option value="">{{ __('not_linked_to_guarantor') }}</option>
-                                                @for($i = 0; $i < 3; $i++)
-                                                    <option value="guarantor_{{ $i }}">{{ __('guarantor_number') }} {{ $i + 1 }}</option>
-                                                @endfor
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label>Télécharger le Fichier <span class="text-danger">*</span></label>
-                                            <input type="file" class="form-control-file"
-                                                   name="documents[0]"
-                                                   accept=".pdf,.jpg,.jpeg,.png"
-                                                   data-max-size="15728640" {{-- 15MB in bytes --}}
-                                                   required>
-                                            <small class="text-muted">Max 15MB</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <div class="form-group">
-                                            <label>Description (Optionnel)</label>
-                                            <input type="text" class="form-control"
-                                                   name="document_descriptions[0]"
-                                                   placeholder="Brève description du document"
-                                                   value="{{ old('document_descriptions.0') }}">
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Document Actions & Hints -->
-                        <div class="mt-4 pt-3 border-top">
-                            <button type="button" class="btn btn-sm btn-primary" id="add-document">
-                                <i class="fas fa-plus"></i> Ajouter un Autre Document
-                            </button>
-                            <small class="text-muted d-block mt-2">Maximum 10 documents autorisés. Téléchargez des copies claires et lisibles.</small>
-
-                            <!-- Document type hints -->
-                            <div class="alert alert-light small p-2 mt-3 permanent-note">
-                                <i class="fas fa-info-circle text-info"></i>
-                                <strong>Documents recommandés :</strong>
-                                <ul class="mb-0 mt-1 pl-3">
-                                    <li>Copies des pièces d'identité des garants (liées au garant spécifique)</li>
-                                    <li>Photos/documents de la garantie</li>
-                                    <li>Preuves de revenu (bulletins de paie, relevés bancaires)</li>
-                                    <li>Relevés bancaires (3-6 derniers mois)</li>
-                                    <li>Formulaire de demande complété</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Important Notes -->
-                <div class="alert alert-info permanent-note">
-                    <i class="fas fa-info-circle"></i>
-                    <strong>Note sur le Traitement du Prêt :</strong>
-                    <ul class="mb-0 mt-2">
-                        <li>Le taux d'intérêt, la durée et les paiements mensuels seront définis lors de l'approbation du prêt</li>
-                        <li>Les garants seront contactés et vérifiés par le trésorier pendant le processus de vérification</li>
-                        <li>Tous les documents téléchargés seront examinés lors de la vérification (15MB max par fichier)</li>
-                        <li>La garantie sera inspectée et vérifiée par le trésorier assigné</li>
-                        <li>Cette demande sera en attente jusqu'à ce qu'elle soit assignée à un trésorier pour vérification</li>
-                    </ul>
-                </div>
-            </form>
+                <button type="button" class="sd-btn light" data-add="documents"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('lf_add_document') }}</button>
+            </section>
         </div>
 
-        <!-- Form Footer with Submit Buttons (Mobile only - hidden on desktop where sticky footer shows) -->
-        <div class="card-footer bg-light border-top d-flex justify-content-end py-4 d-md-none">
-            <div class="w-100 text-right">
-                <button type="button" id="mobile-submit-btn" class="btn btn-primary">
-                    <i class="fas fa-save"></i> Soumettre la Demande
-                </button>
-                <a href="{{ route('admin.loans.index') }}" class="btn btn-secondary ml-2">Annuler</a>
+        <aside class="lf-sum" aria-label="{{ __('lf_summary') }}">
+            <h2>{{ __('lf_summary') }}</h2>
+            <p class="big" id="sum_due">-</p>
+            <p id="sum_times">{{ __('lf_summary_empty') }}</p>
+            <dl id="sum_lines" hidden>
+                <div><dt>{{ __('lf_amount_short') }}</dt><dd id="sum_amount"></dd></div>
+                <div><dt>{{ __('lf_interest_total') }}</dt><dd id="sum_interest"></dd></div>
+                <div id="sum_gap_row"><dt>{{ __('lf_gap') }}</dt><dd id="sum_gap"></dd></div>
+                <div><dt>{{ __('lf_total') }}</dt><dd id="sum_total"></dd></div>
+                <div><dt>{{ __('lf_first') }}</dt><dd id="sum_first"></dd></div>
+                <div><dt>{{ __('lf_last') }}</dt><dd id="sum_last"></dd></div>
+            </dl>
+            <button type="submit" class="sd-btn mt-3" id="send">{{ __('lf_send') }}</button>
+            <a class="sd-btn" href="{{ route('admin.loans.applications') }}">{{ __('cancel') }}</a>
+            <p class="small">{{ __('lf_after') }}</p>
+        </aside>
+    </form>
+</div>
+
+<div class="modal fade" id="scan-modal" tabindex="-1" aria-labelledby="scan-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sd" style="padding-top: 0">
+            <div class="modal-header">
+                <h2 class="modal-title" id="scan-title">{{ __('lf_scan_title') }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
+            </div>
+            <div class="modal-body">
+                <div id="qr-reader"></div>
+                <p class="mb-0 mt-2" id="scan-status" role="status"></p>
             </div>
         </div>
     </div>
 </div>
-
-<!-- Sticky Footer for Submit Button (Desktop only) -->
-<div class="sticky-footer d-none d-md-block">
-    <div class="container-fluid">
-        <div class="row justify-content-end">
-            <div class="col-auto">
-                <button type="button" id="sticky-submit-btn" class="btn btn-primary btn-lg px-5">
-                    <i class="fas fa-save"></i> Soumettre la Demande
-                </button>
-                <a href="{{ route('admin.loans.index') }}" class="btn btn-secondary btn-lg px-4 ml-2">
-                    Annuler
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
-
 @endsection
 
 @push('scripts')
 <script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const members = {{ Js::from($members->map(fn ($member) => ['id' => $member->id, 'name' => $member->name, 'number' => (string) $member->membership_number, 'phone' => (string) $member->phone_number, 'open' => $member->open_loans])->values()) }};
+    const text = {{ Js::from([
+        'none' => __('lf_member_none'), 'choose' => __('lf_member_choose'), 'open' => __('lf_member_open'),
+        'units' => ['daily' => __('lf_days'), 'weekly' => __('lf_weeks'), 'monthly' => __('lf_months')],
+        'times' => ['daily' => __('lf_times_daily'), 'weekly' => __('lf_times_weekly'), 'monthly' => __('lf_times_monthly')],
+        'penalty' => ['daily' => __('lf_penalty_daily'), 'weekly' => __('lf_penalty_weekly'), 'monthly' => __('lf_penalty_monthly')],
+        'rateAuto' => __('lf_rate_auto'), 'rateYear' => __('lf_rate_year'),
+        'exact' => __('lf_adjusted_hint'), 'low' => __('lf_adjusted_low'), 'empty' => __('lf_summary_empty'),
+        'number' => __('lf_number'), 'date' => __('date'), 'due' => __('lf_due'), 'interest' => __('lf_interest'), 'left' => __('la_left'),
+        'unlinked' => __('not_linked_to_guarantor'), 'big' => __('lf_file_big'), 'heavy' => __('lf_files_heavy'),
+        'camera' => __('lf_scan_help'), 'cameraError' => __('lf_scan_error'), 'unknown' => __('lf_scan_unknown'),
+    ]) }};
+    const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
+    const money = (amount) => Math.round(amount).toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0CDF';
+    const plain = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const fill = (sentence, values) => sentence.replace(/:([a-z]+)/g, (all, key) => values[key] ?? all);
 
-    // ============================================
-    // QR CODE / MANUAL MEMBER SELECTION HANDLERS
-    // ============================================
-    let html5QrCodeScanner = null;
-    let isScanning = false;
+    // ---- Member: type a name, a number or a phone, or scan the card
+    const search = $('member_search'), list = $('member_list');
+    let found = [], active = -1;
 
-    // QR Code Scanner Modal HTML
-    const qrScannerModalHtml = `
-        <div class="modal fade" id="qrScannerModal" tabindex="-1" role="dialog" aria-labelledby="qrScannerModalLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <div class="modal-header bg-primary text-white">
-                        <h5 class="modal-title" id="qrScannerModalLabel"><i class="fas fa-qrcode"></i> Scanner le QR Code du Membre</h5>
-                        <button type="button" class="close text-white" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
-                    </div>
-                    <div class="modal-body p-3">
-                        <div id="qr-reader" style="width: 100%; max-width: 400px; margin: 0 auto;"></div>
-                        <div class="mt-3 text-center">
-                            <div class="alert alert-info" id="qr-scanner-status" style="display: none;"></div>
-                            <div class="alert alert-warning" id="https-warning" style="display: none;">
-                                <i class="fas fa-exclamation-triangle"></i> <strong>HTTPS requis :</strong> La caméra nécessite une connexion sécurisée (HTTPS).
-                                <br>Sur localhost, utilisez <a href="#" onclick="showManualInputModal(); return false;">la saisie manuelle</a> ou configurez HTTPS local.
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');">
-                            <i class="fas fa-times"></i> Annuler
-                        </button>
-                        <button type="button" class="btn btn-outline-primary" onclick="showManualInputModal(); stopQrScanner();">
-                            <i class="fas fa-keyboard"></i> Saisie Manuelle
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-
-    // Manual Input Modal HTML
-    const manualInputModalHtml = `
-        <div class="modal fade" id="manualInputModal" tabindex="-1" role="dialog" aria-labelledby="manualInputModalLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <div class="modal-header bg-secondary text-white">
-                        <h5 class="modal-title" id="manualInputModalLabel"><i class="fas fa-keyboard"></i> Saisie Manuelle du Code Membre</h5>
-                        <button type="button" class="close text-white" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="$('#manualInputModal').modal('hide');">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
-                    </div>
-                    <div class="modal-body p-3">
-                        <div class="form-group">
-                            <label for="manual_qr_code">Numéro de Membre / Code QR</label>
-                            <input type="text" class="form-control form-control-lg text-center" id="manual_qr_code"
-                                   placeholder="Ex: MEM-2024-001" autocomplete="off" autofocus
-                                   style="font-size: 1.25rem; letter-spacing: 0.1em;">
-                            <small class="text-muted">Entrez le numéro de membre ou le code du QR code</small>
-                        </div>
-                        <div class="alert alert-info mt-3" id="manual-input-status" style="display: none;"></div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="$('#manualInputModal').modal('hide');">
-                            <i class="fas fa-times"></i> Annuler
-                        </button>
-                        <button type="button" class="btn btn-primary" onclick="searchMemberByManualCode()">
-                            <i class="fas fa-search"></i> Rechercher
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-
-    // Inject modals into DOM
-    document.body.insertAdjacentHTML('beforeend', qrScannerModalHtml);
-    document.body.insertAdjacentHTML('beforeend', manualInputModalHtml);
-
-    // Check if we're on localhost (insecure context for camera)
-    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const isSecureContext = window.isSecureContext || window.location.protocol === 'https:';
-
-    // Open QR Scanner Modal
-    document.getElementById('btn-qr-scanner')?.addEventListener('click', function() {
-        $('#qrScannerModal').modal('show');
+    function choose(member) {
+        $('user_id').value = member ? member.id : '';
+        search.setCustomValidity(member ? '' : text.choose);
+        $('member_card').hidden = !member;
+        if (!member) return;
+        search.value = member.name;
+        search.removeAttribute('aria-invalid');
+        const lines = $('member_card').querySelectorAll('strong, span');
+        lines[0].textContent = member.name;
+        lines[1].textContent = [member.number, member.phone].filter(Boolean).join(' · ');
+        lines[2].textContent = member.open ? fill(text.open, { count: member.open }) : '';
+        close();
+    }
+    function close() { list.hidden = true; active = -1; search.setAttribute('aria-expanded', 'false'); search.removeAttribute('aria-activedescendant'); }
+    function mark(index) {
+        active = index;
+        [...list.children].forEach((item, i) => { item.setAttribute('aria-selected', i === index); if (i === index) item.scrollIntoView({ block: 'nearest' }); });
+        search.setAttribute('aria-activedescendant', index < 0 ? '' : 'member-' + index);
+    }
+    function open() {
+        const words = plain(search.value).split(/\s+/).filter(Boolean);
+        found = members.filter((m) => words.every((word) => plain(m.name + ' ' + m.number + ' ' + m.phone).includes(word))).slice(0, 30);
+        list.replaceChildren(...(found.length ? found.map((member, i) => {
+            const item = document.createElement('li'), more = document.createElement('span');
+            item.id = 'member-' + i; item.setAttribute('role', 'option'); item.setAttribute('aria-selected', 'false');
+            item.textContent = member.name; more.textContent = [member.number, member.phone].filter(Boolean).join(' · ');
+            item.append(more);
+            item.addEventListener('mousedown', (event) => { event.preventDefault(); choose(member); });
+            return item;
+        }) : [Object.assign(document.createElement('li'), { textContent: text.none })]));
+        list.hidden = false; active = -1; search.setAttribute('aria-expanded', 'true');
+    }
+    search.addEventListener('focus', () => { if (!$('user_id').value) open(); });
+    search.addEventListener('input', () => { choose(null); open(); });
+    search.addEventListener('blur', close);
+    search.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') return close();
+        if (event.key === 'Enter') { event.preventDefault(); if (!list.hidden && found[Math.max(active, 0)]) choose(found[Math.max(active, 0)]); return; }
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        if (list.hidden) open();
+        if (found.length) mark((active + (event.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length);
     });
+    choose(members.find((member) => String(member.id) === $('user_id').value) || null);
 
-    // Open Manual Input Modal
-    document.getElementById('btn-manual-input')?.addEventListener('click', function() {
-        showManualInputModal();
+    // ---- Card scanner
+    const modal = $('scan-modal');
+    let camera = null;
+    $('scan').addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(modal).show());
+    modal.addEventListener('shown.bs.modal', async () => {
+        const status = $('scan-status');
+        status.textContent = text.camera;
+        try {
+            if (!window.Html5Qrcode) {
+                await new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: 'https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js', onload: done, onerror: fail })));
+            }
+            const scanner = new Html5Qrcode('qr-reader');
+            await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 230 }, (code) => {
+                const number = plain(code).trim(), inside = (number.match(/mem-?\d+-?\d+/) || [])[0];
+                const member = members.find((m) => m.number && [number, inside].includes(plain(m.number)));
+                if (member) { choose(member); bootstrap.Modal.getInstance(modal).hide(); } else status.textContent = text.unknown;
+            }, () => {});
+            camera = scanner;
+            if (!modal.classList.contains('show')) stop(); // closed while the camera was starting
+        } catch (error) { status.textContent = text.cameraError; }
     });
+    async function stop() { const running = camera; camera = null; if (running) { try { await running.stop(); running.clear(); } catch (error) { /* already stopped */ } } }
+    modal.addEventListener('hidden.bs.modal', stop);
 
-    function showManualInputModal() {
-        $('#manualInputModal').modal('show');
-        setTimeout(() => {
-            const input = document.getElementById('manual_qr_code');
-            if (input) input.focus();
-        }, 300);
-    }
+    // ---- Terms: the same rules as LoanApplication::calculateRepayment
+    const method = $('amortization_method'), frequency = $('repayment_frequency'), duration = $('duration_value'), rate = $('interest_rate'), amount = $('amount_applied'), adjusted = $('adjusted_daily_amount');
+    let ownAdjusted = adjusted.value !== '';
 
-    // Check camera permission and HTTPS requirement - called when modal is fully shown
-    function checkCameraPermission() {
-        const statusDiv = document.getElementById('qr-scanner-status');
-        const httpsWarning = document.getElementById('https-warning');
-        const readerDiv = document.getElementById('qr-reader');
+    function calculate() {
+        const principal = parseFloat(amount.value) || 0, count = parseInt(duration.value) || 0, every = frequency.value;
+        const pato = method.value === 'pato_ndogo', automatic = pato || (method.value === 'flat_rate' && every === 'daily');
 
-        // If elements don't exist, fail silently (modal not ready or not our modal)
-        if (!statusDiv || !httpsWarning || !readerDiv) {
-            console.debug('QR scanner modal elements not found');
-            return;
-        }
+        $('duration_label').textContent = text.units[every];
+        duration.max = every === 'monthly' ? 60 : 365;
+        $('penalty_hint').textContent = text.penalty[every];
+        rate.readOnly = automatic;
+        rate.max = pato ? 999 : 100;
+        // 10% per month of 30 days
+        if (automatic) rate.value = (count * { daily: 1, weekly: 7, monthly: 30 }[every] / 30 * 10).toFixed(2);
+        $('rate_hint').textContent = automatic ? text.rateAuto : text.rateYear;
+        $('adjusted_row').hidden = !pato; adjusted.disabled = !pato; adjusted.required = pato;
 
-        if (!isSecureContext && isLocalhost) {
-            // Show HTTPS warning
-            httpsWarning.style.display = 'block';
-            readerDiv.style.display = 'none';
-            statusDiv.style.display = 'none';
-            return;
-        } else {
-            httpsWarning.style.display = 'none';
-            readerDiv.style.display = 'block';
-        }
+        const ready = principal > 0 && count > 0 && count <= +duration.max && rate.value !== '';
+        $('sum_lines').hidden = $('plan').hidden = !ready;
+        if (!ready) { $('sum_due').textContent = '-'; $('sum_times').textContent = text.empty; $('adjusted_hint').textContent = ''; if (!ownAdjusted) adjusted.value = ''; adjusted.setCustomValidity(''); return; }
 
-        // Try to start scanner
-        startQrScanner();
-    }
-
-    // Initialize scanner when QR modal is fully shown
-    $('#qrScannerModal').on('shown.bs.modal', function() {
-        checkCameraPermission();
-    });
-
-    // Start QR Code Scanner using html5-qrcode library
-    function startQrScanner() {
-        if (isScanning) return;
-
-        // Check if html5-qrcode is available
-        if (typeof Html5QrcodeScanner === 'undefined') {
-            // Load the library dynamically
-            const script = document.createElement('script');
-            script.src = 'https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js';
-            script.onload = () => initQrScanner();
-            script.onerror = () => {
-                const statusDiv = document.getElementById('qr-scanner-status');
-                const readerDiv = document.getElementById('qr-reader');
-                if (statusDiv) {
-                    statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> Erreur de chargement du scanner. Utilisez la saisie manuelle.';
-                    statusDiv.style.display = 'block';
-                }
-                if (readerDiv) {
-                    readerDiv.style.display = 'none';
-                }
-            };
-            document.head.appendChild(script);
-        } else {
-            initQrScanner();
-        }
-    }
-
-    function initQrScanner() {
-        const readerDiv = document.getElementById('qr-reader');
-        const statusDiv = document.getElementById('qr-scanner-status');
-
-        if (!readerDiv) return;
-
-        // Check camera permission before initializing
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-                .then(stream => {
-                    // Stop the test stream
-                    stream.getTracks().forEach(track => track.stop());
-                    initHtml5QrCodeScanner();
-                })
-                .catch(err => {
-                    console.error('Camera access error:', err);
-                    if (statusDiv) {
-                        let msg = 'Impossible d\'accéder à la caméra. ';
-                        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-                            msg += 'Veuillez autoriser l\'accès à la caméra dans les paramètres du navigateur.';
-                        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-                            msg += 'Aucune caméra détectée sur cet appareil.';
-                        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-                            msg += 'La caméra est déjà utilisée par une autre application.';
-                        } else if (err.name === 'OverconstrainedError') {
-                            msg += 'La caméra ne supporte pas la configuration requise.';
-                        } else {
-                            msg += 'Erreur : ' + err.message;
-                        }
-                        msg += ' <button type=\"button\" class=\"btn btn-sm btn-outline-primary ml-2\" onclick=\"showManualInputModal(); stopQrScanner();\"><i class=\"fas fa-keyboard\"></i> Saisie Manuelle</button>';
-                        statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + msg;
-                        statusDiv.className = 'alert alert-danger';
-                        statusDiv.style.display = 'block';
-                    }
-                    if (readerDiv) {
-                        readerDiv.style.display = 'none';
-                    }
-                });
-        } else {
-            // Fallback if getUserMedia not available
-            initHtml5QrCodeScanner();
-        }
-
-        function initHtml5QrCodeScanner() {
-            html5QrCodeScanner = new Html5QrcodeScanner(
-                "qr-reader",
-                {
-                    fps: 10,
-                    qrbox: { width: 250, height: 250 },
-                    aspectRatio: 1.0,
-                    rememberLastUsedCamera: true,
-                    showTorchButtonIfSupported: true,
-                    showZoomSliderIfSupported: true
-                },
-                false
-            );
-
-            html5QrCodeScanner.render(
-                onQrScanSuccess,
-                onQrScanFailure
-            );
-
-            isScanning = true;
-            if (statusDiv) statusDiv.style.display = 'none';
-            readerDiv.style.display = 'block';
-        }
-    }
-
-    function onQrScanSuccess(decodedText, decodedResult) {
-        // Stop scanner after successful scan
-        stopQrScanner();
-
-        // Search for member
-        searchMemberByQrCode(decodedText);
-    }
-
-    function onQrScanFailure(error) {
-        // Silently handle scan failures (continuous scanning)
-        // Only show if it's a permission error
-        if (error && error.name === 'NotAllowedError') {
-            const statusDiv = document.getElementById('qr-scanner-status');
-            if (statusDiv) {
-                statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> Accès caméra refusé. Veuillez autoriser l\'accès à la caméra ou utiliser la saisie manuelle.';
-                statusDiv.className = 'alert alert-danger';
-                statusDiv.style.display = 'block';
-            }
-            stopQrScanner();
-        }
-    }
-
-    function stopQrScanner() {
-        if (html5QrCodeScanner && isScanning) {
-            html5QrCodeScanner.clear().catch(err => console.warn('QR Scanner clear error:', err));
-            isScanning = false;
-        }
-        $('#qrScannerModal').modal('hide');
-    }
-
-    // Search member by QR code (AJAX)
-    function searchMemberByQrCode(qrCode) {
-        const statusDiv = document.getElementById('qr-scanner-status');
-        if (statusDiv) {
-            statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Recherche du membre...';
-            statusDiv.className = 'alert alert-info';
-            statusDiv.style.display = 'block';
-        }
-
-        fetch('{{ route("admin.loans.find-member-qr") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({ qr_code: qrCode })
-        })
-        .then(response => {
-            // Handle HTTP errors (404, 500, etc.) with user-friendly messages
-            if (!response.ok) {
-                let errorMsg = '';
-                switch (response.status) {
-                    case 404:
-                        errorMsg = 'La route de recherche est introuvable ou le service est temporairement indisponible (404).';
-                        break;
-                    case 422:
-                        errorMsg = 'Données invalides envoyées au serveur (422).';
-                        break;
-                    case 500:
-                        errorMsg = 'Erreur interne du serveur (500). Veuillez réessayer plus tard.';
-                        break;
-                    case 419:
-                        errorMsg = 'Session expirée. Veuillez rafraîchir la page.';
-                        break;
-                    default:
-                        errorMsg = 'Erreur de communication avec le serveur (' + response.status + ').';
-                }
-                return response.json().catch(() => ({})).then(err => {
-                    throw new Error(errorMsg + (err.message ? ' - ' + err.message : ''));
-                });
-            }
-            return response.json();
-        })
-        .then(data => {
-            if (data.success && data.member) {
-                selectMember(data.member);
-                $('#qrScannerModal').modal('hide');
-                showToast('success', 'Membre trouvé : ' + data.member.name);
-            } else {
-                throw new Error(data.message || 'Membre non trouvé');
-            }
-        })
-        .catch(error => {
-            console.error('QR Search error:', error);
-            let msg = error.message || 'Erreur lors de la recherche';
-
-            // Don't show technical 404 message for "member not found" (that's expected)
-            if (msg.includes('Aucun membre trouvé')) {
-                msg = 'Aucun membre trouvé avec ce code. Vérifiez le numéro et réessayez.';
-            }
-
-            if (statusDiv) {
-                statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + msg;
-                statusDiv.className = 'alert alert-danger';
-                statusDiv.style.display = 'block';
-            }
-            // Don't hide modal, let user retry or switch to manual
+        const annual = automatic ? count * { daily: 1, weekly: 7, monthly: 30 }[every] / 300 : parseFloat(rate.value) / 100;
+        const periodic = annual / { daily: 365, weekly: 52, monthly: 12 }[every];
+        const annuity = periodic > 0 ? principal * periodic * Math.pow(1 + periodic, count) / (Math.pow(1 + periodic, count) - 1) : principal / count;
+        let balance = principal;
+        const rows = Array.from({ length: count }, () => {
+            let interest = automatic ? principal * annual / count : principal * periodic, capital = principal / count;
+            if (method.value === 'french') { interest = balance * periodic; capital = annuity - interest; }
+            if (method.value === 'constant_capital') interest = balance * periodic;
+            balance -= capital;
+            return { due: capital + interest, interest };
         });
-    }
+        const exact = rows[0].due, interest = rows.reduce((sum, row) => sum + row.interest, 0);
 
-    // Search member by manual code input
-    function searchMemberByManualCode() {
-        const input = document.getElementById('manual_qr_code');
-        const statusDiv = document.getElementById('manual-input-status');
-        const qrCode = input?.value?.trim();
-
-        if (!qrCode) {
-            if (statusDiv) {
-                statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> Veuillez entrer un code membre';
-                statusDiv.className = 'alert alert-warning';
-                statusDiv.style.display = 'block';
-            }
-            input?.focus();
-            return;
+        let gap = 0;
+        if (pato) {
+            if (!ownAdjusted) adjusted.value = Math.ceil(Number(exact.toFixed(2)) / 100) * 100; // LoanApplication::roundedDailyAmount
+            const kept = parseFloat(adjusted.value) || 0, low = kept < exact - 0.01;
+            const shown = exact.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            adjusted.setCustomValidity(low ? fill(text.low, { amount: shown }) : '');
+            $('adjusted_hint').textContent = fill(low ? text.low : text.exact, { amount: shown });
+            $('adjusted_hint').className = low ? 'lf-bad' : 'lf-hint';
+            gap = (kept - exact) * count;
+            rows.forEach((row) => { row.due = kept; });
         }
+        const total = rows.reduce((sum, row) => sum + row.due, 0);
 
-        if (statusDiv) {
-            statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Recherche du membre...';
-            statusDiv.className = 'alert alert-info';
-            statusDiv.style.display = 'block';
-        }
+        const day = (step) => {
+            const date = new Date();
+            if (every === 'monthly') date.setMonth(date.getMonth() + step); else date.setDate(date.getDate() + step * (every === 'weekly' ? 7 : 1));
+            return date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+        };
+        $('sum_due').textContent = money(rows[0].due);
+        $('sum_times').textContent = fill(text.times[every], { count });
+        $('sum_amount').textContent = money(principal);
+        $('sum_interest').textContent = money(interest);
+        $('sum_gap_row').hidden = Math.round(gap) <= 0;
+        $('sum_gap').textContent = money(gap);
+        $('sum_total').textContent = money(total);
+        $('sum_first').textContent = day(1);
+        $('sum_last').textContent = day(count);
 
-        fetch('{{ route("admin.loans.find-member-qr") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({ qr_code: qrCode })
-        })
-        .then(response => {
-            // Handle HTTP errors (404, 500, etc.) with user-friendly messages
-            if (!response.ok) {
-                let errorMsg = '';
-                switch (response.status) {
-                    case 404:
-                        errorMsg = 'La route de recherche est introuvable ou le service est temporairement indisponible (404).';
-                        break;
-                    case 422:
-                        errorMsg = 'Données invalides envoyées au serveur (422).';
-                        break;
-                    case 500:
-                        errorMsg = 'Erreur interne du serveur (500). Veuillez réessayer plus tard.';
-                        break;
-                    case 419:
-                        errorMsg = 'Session expirée. Veuillez rafraîchir la page.';
-                        break;
-                    default:
-                        errorMsg = 'Erreur de communication avec le serveur (' + response.status + ').';
-                }
-                return response.json().catch(() => ({})).then(err => {
-                    throw new Error(errorMsg + (err.message ? ' - ' + err.message : ''));
-                });
-            }
-            return response.json();
-        })
-        .then(data => {
-            if (data.success && data.member) {
-                selectMember(data.member);
-                $('#manualInputModal').modal('hide');
-                showToast('success', 'Membre trouvé : ' + data.member.name);
-            } else {
-                throw new Error(data.message || 'Membre non trouvé');
-            }
-        })
-        .catch(error => {
-            console.error('Manual Search error:', error);
-            let msg = error.message || 'Erreur lors de la recherche';
-
-            // Don't show technical 404 message for "member not found" (that's expected)
-            if (msg.includes('Aucun membre trouvé')) {
-                msg = 'Aucun membre trouvé avec ce code. Vérifiez le numéro et réessayez.';
-            }
-
-            if (statusDiv) {
-                statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + msg;
-                statusDiv.className = 'alert alert-danger';
-                statusDiv.style.display = 'block';
-            }
-        });
-    }
-
-    // Select member in dropdown
-    function selectMember(member) {
-        const select = document.getElementById('user_id');
-        if (!select) return;
-
-        // Check if member already exists in options
-        let option = select.querySelector(`option[value="${member.id}"]`);
-        if (!option) {
-            // Add new option
-            option = document.createElement('option');
-            option.value = member.id;
-            option.textContent = `${member.name} (${member.membership_number || 'Aucun #'})`;
-            select.appendChild(option);
-        }
-        select.value = member.id;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-
-        // Visual feedback
-        select.classList.add('is-valid');
-        select.classList.remove('is-invalid');
-        setTimeout(() => select.classList.remove('is-valid'), 2000);
-    }
-
-    // Toast notification helper
-    function showToast(type, message) {
-        // Create toast if not exists
-        let toastContainer = document.getElementById('toast-container');
-        if (!toastContainer) {
-            toastContainer = document.createElement('div');
-            toastContainer.id = 'toast-container';
-            toastContainer.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999;';
-            document.body.appendChild(toastContainer);
-        }
-
-        const toast = document.createElement('div');
-        toast.className = `alert alert-${type === 'success' ? 'success' : 'danger'} alert-dismissible fade show`;
-        toast.style.cssText = 'min-width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);';
-        toast.innerHTML = `
-            ${message}
-            <button type="button" class="close" data-dismiss="alert">&times;</button>
-        `;
-        toastContainer.appendChild(toast);
-
-        // Auto remove after 4 seconds
-        setTimeout(() => {
-            if (toast.parentNode) {
-                toast.classList.remove('show');
-                setTimeout(() => toast.remove(), 300);
-            }
-        }, 4000);
-    }
-
-    // Clean up scanner when modals are hidden
-    $('#qrScannerModal').on('hidden.bs.modal', function() {
-        stopQrScanner();
-    });
-
-    $('#manualInputModal').on('hidden.bs.modal', function() {
-        const input = document.getElementById('manual_qr_code');
-        const statusDiv = document.getElementById('manual-input-status');
-        if (input) input.value = '';
-        if (statusDiv) {
-            statusDiv.style.display = 'none';
-            statusDiv.textContent = '';
-        }
-    });
-
-    // Explicit cancel button handlers (fallback for data-bs-dismiss)
-    document.querySelectorAll('#qrScannerModal .btn-secondary[data-bs-dismiss="modal"]').forEach(btn => {
-        btn.addEventListener('click', function() {
-            stopQrScanner();
-            $('#qrScannerModal').modal('hide');
-        });
-    });
-
-    document.querySelectorAll('#manualInputModal .btn-secondary[data-bs-dismiss="modal"]').forEach(btn => {
-        btn.addEventListener('click', function() {
-            $('#manualInputModal').modal('hide');
-        });
-    });
-
-    // Allow Enter key in manual input
-    document.getElementById('manual_qr_code')?.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            searchMemberByManualCode();
-        }
-    });
-
-    // ============================================
-    // TOGGLE COLLATERAL FIELDS (with null checks)
-    // ============================================
-    const hasCollateralEl = document.getElementById('has_collateral');
-    const collateralFields = document.getElementById('collateral-fields');
-
-    if (hasCollateralEl && collateralFields) {
-        hasCollateralEl.addEventListener('change', function() {
-            const isChecked = this.checked;
-            collateralFields.style.display = isChecked ? 'block' : 'none';
-
-            const collateralInputs = collateralFields.querySelectorAll('input, select, textarea');
-            collateralInputs.forEach(function(input) {
-                if (isChecked) {
-                    input.setAttribute('required', 'required');
-                } else {
-                    input.removeAttribute('required');
-                }
+        let left = total;
+        $('plan').querySelector('tbody').replaceChildren(...rows.map((row, i) => {
+            left -= row.due;
+            const line = document.createElement('tr');
+            [[text.number, i + 1], [text.date, day(i + 1)], [text.due, money(row.due)], [text.interest, money(row.interest)], [text.left, money(Math.max(0, left))]].forEach(([label, value], column) => {
+                const cell = document.createElement('td');
+                cell.dataset.label = label; cell.textContent = value; if (column > 1) cell.className = 'num';
+                line.append(cell);
             });
-        });
-
-        // Initialize on load
-        if (!hasCollateralEl.checked) {
-            collateralFields.style.display = 'none';
-        }
+            return line;
+        }));
     }
+    // An adjusted amount only suits the amount and duration it was chosen for
+    [amount, duration, frequency, method].forEach((field) => field.addEventListener('input', () => { ownAdjusted = false; calculate(); }));
+    rate.addEventListener('input', calculate);
+    adjusted.addEventListener('input', () => { ownAdjusted = adjusted.value !== ''; calculate(); });
+    calculate();
 
-    // ============================================
-    // GUARANTOR MANAGEMENT (with null checks)
-    // ============================================
-    let guarantorCount = 1;
-    const maxGuarantors = 3;
-    const addGuarantorBtn = document.getElementById('add-guarantor');
-    const guarantorsContainer = document.getElementById('guarantors-container');
+    const penalty = $('apply_late_penalty');
+    const togglePenalty = () => { $('penalty_row').hidden = !penalty.checked; $('penalty_row').querySelector('input').disabled = !penalty.checked; };
+    penalty.addEventListener('change', togglePenalty); togglePenalty();
+    $('has_collateral').addEventListener('change', (event) => { $('collateral').disabled = !event.target.checked; });
 
-    if (addGuarantorBtn && guarantorsContainer) {
-        addGuarantorBtn.addEventListener('click', function() {
-            if (guarantorCount >= maxGuarantors) {
-                alert('Maximum de ' + maxGuarantors + ' garants autorisés');
-                return;
-            }
-
-            const template = document.querySelector('.guarantor-row');
-            if (!template) return;
-
-            const newRow = template.cloneNode(true);
-
-            // Update indices and clear values
-            newRow.querySelectorAll('input, textarea, select').forEach(element => {
-                const name = element.getAttribute('name');
-                if (name) {
-                    element.setAttribute('name', name.replace(/\[\d+\]/, `[${guarantorCount}]`));
-                    if (element.tagName === 'SELECT') {
-                        element.value = '';
-                    } else {
-                        element.value = '';
-                    }
-                }
-            });
-
-            // Show remove button
-            const removeBtn = newRow.querySelector('.remove-guarantor');
-            if (removeBtn) {
-                removeBtn.style.display = 'inline-block';
-                removeBtn.addEventListener('click', function() {
-                    if (document.querySelectorAll('.guarantor-row').length > 1) {
-                        newRow.remove();
-                        guarantorCount--;
-                    }
-                });
-            }
-
-            guarantorsContainer.appendChild(newRow);
-            guarantorCount++;
+    // ---- Guarantors and documents: rows are numbered again after each change
+    let ids = 0;
+    function number(box) {
+        const rows = [...box.children];
+        rows.forEach((row, i) => {
+            row.dataset.row ??= ++ids;
+            row.querySelector('strong').textContent = box.dataset.title + ' ' + (i + 1);
+            row.querySelector('[data-remove]').hidden = rows.length === 1;
+            row.querySelectorAll('[name]').forEach((field) => { field.name = field.name.replace(/\[\d+\]/, '[' + i + ']'); });
+        });
+        document.querySelector('[data-add=' + box.id + ']').hidden = rows.length >= +box.dataset.max;
+        link();
+    }
+    // Each document may belong to one of the guarantors typed above
+    function link() {
+        const guarantors = [...$('guarantors').children];
+        document.querySelectorAll('[data-guarantor]').forEach((select) => {
+            const kept = select.selectedOptions[0]?.dataset.row;
+            select.replaceChildren(new Option(text.unlinked, ''), ...guarantors.map((row, i) => {
+                const name = row.querySelector('input').value.trim();
+                const option = new Option($('guarantors').dataset.title + ' ' + (i + 1) + (name ? ' : ' + name : ''), 'guarantor_' + i);
+                option.dataset.row = row.dataset.row; option.selected = kept === row.dataset.row;
+                return option;
+            }));
         });
     }
-
-    // Initialize remove buttons for existing guarantor rows
-    document.querySelectorAll('.remove-guarantor').forEach(btn => {
-        btn.addEventListener('click', function() {
-            if (document.querySelectorAll('.guarantor-row').length > 1) {
-                this.closest('.guarantor-row').remove();
-                guarantorCount--;
-            }
+    ['guarantors', 'documents'].forEach((id) => {
+        const box = $(id);
+        document.querySelector('[data-add=' + id + ']').addEventListener('click', () => {
+            const row = box.firstElementChild.cloneNode(true);
+            delete row.dataset.row;
+            row.querySelectorAll('input, select').forEach((field) => { field.value = ''; field.removeAttribute('aria-invalid'); field.setCustomValidity(''); });
+            box.append(row); number(box);
+            row.querySelector('input').focus();
         });
+        box.addEventListener('click', (event) => {
+            if (event.target.closest('[data-remove]')) { event.target.closest('.lf-row').remove(); number(box); sizes(); }
+        });
+        number(box);
     });
+    $('guarantors').addEventListener('change', link);
 
-    // ============================================
-    // DOCUMENT MANAGEMENT (with null checks)
-    // ============================================
-    let documentCount = 1;
-    const maxDocuments = 10;
-    const addDocumentBtn = document.getElementById('add-document');
-    const documentsContainer = document.getElementById('documents-container');
-
-    if (addDocumentBtn && documentsContainer) {
-        addDocumentBtn.addEventListener('click', function() {
-            if (documentCount >= maxDocuments) {
-                alert('Maximum de ' + maxDocuments + ' documents autorisés');
-                return;
-            }
-
-            const template = document.querySelector('.document-row');
-            if (!template) return;
-
-            const newRow = template.cloneNode(true);
-
-            // Update indices and clear values
-            newRow.querySelectorAll('select, input').forEach(element => {
-                const name = element.getAttribute('name');
-                if (name) {
-                    element.setAttribute('name', name.replace(/\[\d+\]/, `[${documentCount}]`));
-                    if (element.tagName === 'INPUT' && element.type === 'file') {
-                        element.value = '';
-                    } else if (element.tagName === 'SELECT') {
-                        element.value = '';
-                    } else {
-                        element.value = '';
-                    }
-                }
-            });
-
-            // Show remove button
-            const removeBtn = newRow.querySelector('.remove-document');
-            if (removeBtn) {
-                removeBtn.style.display = 'inline-block';
-                removeBtn.addEventListener('click', function() {
-                    if (document.querySelectorAll('.document-row').length > 1) {
-                        newRow.remove();
-                        documentCount--;
-                    }
-                });
-            }
-
-            documentsContainer.appendChild(newRow);
-            documentCount++;
+    // 15 MB per file, 90 MB for the whole request (the server refuses more than 100)
+    function sizes() {
+        let sum = 0;
+        document.querySelectorAll('input[type=file]').forEach((field) => {
+            const size = field.files[0]?.size || 0;
+            sum += size;
+            field.setCustomValidity(size > 15 * 1048576 ? text.big : sum > 90 * 1048576 ? text.heavy : '');
         });
     }
+    $('documents').addEventListener('change', (event) => { if (event.target.type === 'file') { sizes(); event.target.reportValidity(); } });
 
-    // Initialize remove buttons for existing document rows
-    document.querySelectorAll('.remove-document').forEach(btn => {
-        btn.addEventListener('click', function() {
-            if (document.querySelectorAll('.document-row').length > 1) {
-                this.closest('.document-row').remove();
-                documentCount--;
-            }
-        });
-    });
-
-    // ============================================
-    // FILE SIZE VALIDATION (15MB limit)
-    // ============================================
-    document.addEventListener('change', function(e) {
-        if (e.target.type === 'file' && e.target.hasAttribute('data-max-size')) {
-            const maxSize = parseInt(e.target.getAttribute('data-max-size'));
-            if (e.target.files.length > 0) {
-                const fileSize = e.target.files[0].size;
-                if (fileSize > maxSize) {
-                    alert('La taille du fichier dépasse la limite de 15MB. Veuillez choisir un fichier plus petit.');
-                    e.target.value = '';
-                    return;
-                }
-
-                // Show file name and size
-                const fileRow = e.target.closest('.document-row');
-                const sizeInMB = (fileSize / (1024 * 1024)).toFixed(2);
-                const fileName = e.target.files[0].name;
-
-                // Create or update file info display
-                let infoDiv = fileRow?.querySelector('.file-info');
-                if (!infoDiv) {
-                    infoDiv = document.createElement('div');
-                    infoDiv.className = 'file-info small text-muted mt-1';
-                    const formGroup = e.target.closest('.form-group');
-                    if (formGroup) formGroup.appendChild(infoDiv);
-                }
-                if (infoDiv) {
-                    infoDiv.innerHTML = `<i class="fas fa-file"></i> ${fileName} (${sizeInMB} MB)`;
-                }
-            }
-        }
-    });
-
-    // ============================================
-    // LOAN CALCULATOR FUNCTION
-    // ============================================
-    let calculatedPeriodicPayment = 0; // Store for adjusted amount calculation
-
-    const calculateLoanBtn = document.getElementById('calculateLoan');
-    if (calculateLoanBtn) {
-        calculateLoanBtn.addEventListener('click', function() {
-            const amountEl = document.getElementById('amount_applied');
-            const interestRateEl = document.getElementById('preview_interest_rate');
-            const durationEl = document.getElementById('preview_duration');
-            const frequencyEl = document.getElementById('preview_frequency');
-            const amortizationMethodEl = document.getElementById('preview_amortization');
-
-            // Null checks
-            if (!amountEl || !interestRateEl || !durationEl || !frequencyEl || !amortizationMethodEl) {
-                console.error('Missing calculator elements');
-                return;
-            }
-
-            const amount = parseFloat(amountEl.value);
-            const interestRate = parseFloat(interestRateEl.value);
-            const duration = parseInt(durationEl.value);
-            const frequency = frequencyEl.value;
-            const amortizationMethod = amortizationMethodEl.value;
-
-            if (!amount || amount <= 0) {
-                alert('Veuillez d\'abord entrer un montant de prêt valide');
-                amountEl.focus();
-                return;
-            }
-
-            if (duration < 1) {
-                alert('Veuillez entrer une durée valide');
-                durationEl.focus();
-                return;
-            }
-
-            // AUTO-CALCULATE INTEREST RATE for Daily Flat Rate
-            let calculatedInterestRate = interestRate;
-            let isAutoCalculatedRate = false;
-
-            if (amortizationMethod === 'pato_ndogo' || (frequency === 'daily' && amortizationMethod === 'flat_rate')) {
-                // 10% per month of 30 days
-                calculatedInterestRate = (duration * { daily: 1, weekly: 7, monthly: 30 }[frequency] / 30) * 10;
-                interestRateEl.value = calculatedInterestRate.toFixed(2);
-                isAutoCalculatedRate = true;
-            }
-
-            // Validate interest rate only if not auto-calculated
-            if (!isAutoCalculatedRate && calculatedInterestRate <= 0) {
-                alert('Veuillez entrer un taux d\'intérêt valide');
-                interestRateEl.focus();
-                return;
-            }
-
-            // Calculate based on frequency
-            const annualRate = calculatedInterestRate / 100;
-            let periodicRate, periods, firstPaymentDate;
-
-            switch (frequency) {
-                case 'daily':
-                    periodicRate = annualRate / 365;
-                    periods = duration;
-                    firstPaymentDate = new Date();
-                    firstPaymentDate.setDate(firstPaymentDate.getDate() + 1);
-                    break;
-                case 'weekly':
-                    periodicRate = annualRate / 52;
-                    periods = duration;
-                    firstPaymentDate = new Date();
-                    firstPaymentDate.setDate(firstPaymentDate.getDate() + 7);
-                    break;
-                case 'monthly':
-                default:
-                    periodicRate = annualRate / 12;
-                    periods = duration;
-                    firstPaymentDate = new Date();
-                    firstPaymentDate.setMonth(firstPaymentDate.getMonth() + 1);
-                    break;
-            }
-
-            let periodicPayment, totalInterest, totalPayment;
-            let remainingBalance = amount;
-
-            switch (amortizationMethod) {
-                case 'flat_rate':
-                case 'pato_ndogo':
-                    if (frequency === 'daily' || amortizationMethod === 'pato_ndogo') {
-                        totalInterest = amount * annualRate;
-                        totalPayment = amount + totalInterest;
-                        periodicPayment = totalPayment / periods;
-                    } else {
-                        const periodicPrincipal = amount / periods;
-                        const periodicInterest = amount * periodicRate;
-                        periodicPayment = periodicPrincipal + periodicInterest;
-                        totalInterest = periodicInterest * periods;
-                        totalPayment = amount + totalInterest;
-                    }
-                    break;
-
-                case 'constant_capital':
-                    const fixedPrincipal = amount / periods;
-                    periodicPayment = fixedPrincipal + (amount * periodicRate);
-                    totalInterest = 0;
-                    remainingBalance = amount;
-                    for (let i = 1; i <= periods; i++) {
-                        totalInterest += remainingBalance * periodicRate;
-                        remainingBalance -= fixedPrincipal;
-                    }
-                    totalPayment = amount + totalInterest;
-                    break;
-
-                case 'french':
-                default:
-                    if (periodicRate === 0) {
-                        periodicPayment = amount / periods;
-                    } else {
-                        periodicPayment = amount * periodicRate * Math.pow(1 + periodicRate, periods) / (Math.pow(1 + periodicRate, periods) - 1);
-                    }
-                    totalPayment = periodicPayment * periods;
-                    totalInterest = totalPayment - amount;
-                    break;
-            }
-
-            // Store calculated periodic payment for adjusted amount feature
-            calculatedPeriodicPayment = periodicPayment;
-
-            // Show/hide adjusted amount row for Pato Ndogo daily
-            const adjustedRow = document.getElementById('adjustedAmountRow');
-            if (adjustedRow) {
-                if (amortizationMethod === 'pato_ndogo') {
-                    adjustedRow.style.display = 'flex';
-                    const adjustedAmountEl = document.getElementById('adjusted_daily_amount');
-                    if (adjustedAmountEl) adjustedAmountEl.value = Math.ceil(Number(periodicPayment.toFixed(2)) / 100) * 100;
-                    calculateSurplus();
-                } else {
-                    adjustedRow.style.display = 'none';
-                }
-            }
-
-            // Show/hide late penalty row for daily flat_rate/pato_ndogo
-            const latePenaltyRow = document.getElementById('latePenaltyRow');
-            if (latePenaltyRow) {
-                if ((amortizationMethod === 'flat_rate' || amortizationMethod === 'pato_ndogo') && frequency === 'daily') {
-                    latePenaltyRow.style.display = 'block';
-                } else {
-                    latePenaltyRow.style.display = 'none';
-                }
-            }
-
-            // Update labels based on frequency
-            const frequencyLabels = {
-                'daily': { payment: '{{ __("daily_payment") }}', period: '{{ __("day") }}' },
-                'weekly': { payment: '{{ __("weekly_payment") }}', period: '{{ __("week") }}' },
-                'monthly': { payment: '{{ __("monthly_payment") }}', period: '{{ __("month") }}' }
-            };
-
-            const labels = frequencyLabels[frequency] || frequencyLabels['monthly'];
-            const paymentLabel = document.getElementById('paymentLabel');
-            const paymentHeader = document.getElementById('paymentHeader');
-            if (paymentLabel) paymentLabel.textContent = labels.payment;
-            if (paymentHeader) paymentHeader.textContent = labels.payment;
-
-            // Display summary with formatted numbers
-            const monthlyPaymentEl = document.getElementById('monthlyPayment');
-            const totalInterestEl = document.getElementById('totalInterest');
-            const totalPaymentEl = document.getElementById('totalPayment');
-            const loanSummaryEl = document.getElementById('loanSummary');
-
-            if (monthlyPaymentEl) monthlyPaymentEl.textContent = 'CDF ' + Math.round(periodicPayment).toLocaleString();
-            if (totalInterestEl) totalInterestEl.textContent = 'CDF ' + Math.round(totalInterest).toLocaleString();
-            if (totalPaymentEl) totalPaymentEl.textContent = 'CDF ' + Math.round(totalPayment).toLocaleString();
-            if (loanSummaryEl) loanSummaryEl.style.display = 'flex';
-
-            // Sync preview calculator values to hidden loan fields
-            const repaymentFrequencyEl = document.getElementById('repayment_frequency');
-            const durationValueEl = document.getElementById('duration_value');
-            const amortizationMethodHiddenEl = document.getElementById('amortization_method');
-            const interestRateHiddenEl = document.getElementById('interest_rate');
-
-            if (repaymentFrequencyEl) repaymentFrequencyEl.value = frequency;
-            if (durationValueEl) durationValueEl.value = duration;
-            if (amortizationMethodHiddenEl) amortizationMethodHiddenEl.value = amortizationMethod;
-            if (interestRateHiddenEl) interestRateHiddenEl.value = calculatedInterestRate;
-
-            // Generate amortization schedule
-            remainingBalance = amount;
-            let schedule = '';
-            let paymentDate = new Date(firstPaymentDate);
-
-            for (let i = 1; i <= periods; i++) {
-                let principalPayment, interestPayment;
-
-                switch (amortizationMethod) {
-                    case 'flat_rate':
-                case 'pato_ndogo':
-                        if (frequency === 'daily' || amortizationMethod === 'pato_ndogo') {
-                            principalPayment = amount / periods;
-                            interestPayment = totalInterest / periods;
-                        } else {
-                            principalPayment = amount / periods;
-                            interestPayment = amount * periodicRate;
-                        }
-                        remainingBalance -= principalPayment;
-                        break;
-
-                    case 'constant_capital':
-                        principalPayment = amount / periods;
-                        interestPayment = remainingBalance * periodicRate;
-                        remainingBalance -= principalPayment;
-                        break;
-
-                    case 'french':
-                    default:
-                        interestPayment = remainingBalance * periodicRate;
-                        principalPayment = periodicPayment - interestPayment;
-                        remainingBalance -= principalPayment;
-                        break;
-                }
-
-                // Format date based on frequency
-                let dateStr;
-                const currentDate = new Date(paymentDate);
-                if (frequency === 'daily') {
-                    dateStr = currentDate.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
-                } else if (frequency === 'weekly') {
-                    dateStr = 'Sem ' + getWeekNumber(currentDate) + ' ' + currentDate.getFullYear();
-                } else {
-                    dateStr = currentDate.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
-                }
-
-                schedule += `<tr>
-                    <td>${i}</td>
-                    <td>${dateStr}</td>
-                    <td>CDF ${Math.round(periodicPayment).toLocaleString()}</td>
-                    <td>CDF ${Math.round(principalPayment).toLocaleString()}</td>
-                    <td>CDF ${Math.round(interestPayment).toLocaleString()}</td>
-                    <td>CDF ${Math.max(0, Math.round(remainingBalance)).toLocaleString()}</td>
-                </tr>`;
-
-                // Increment date for next period
-                if (frequency === 'daily') {
-                    paymentDate.setDate(paymentDate.getDate() + 1);
-                } else if (frequency === 'weekly') {
-                    paymentDate.setDate(paymentDate.getDate() + 7);
-                } else {
-                    paymentDate.setMonth(paymentDate.getMonth() + 1);
-                }
-            }
-
-            const amortizationBody = document.getElementById('amortizationBody');
-            const amortizationTable = document.getElementById('amortizationTable');
-            if (amortizationBody) amortizationBody.innerHTML = schedule;
-            if (amortizationTable) amortizationTable.style.display = 'block';
-        });
-    }
-
-    // ============================================
-    // SURPLUS/SHORTFALL CALCULATION
-    // ============================================
-    function calculateSurplus() {
-        const theoreticalAmount = calculatedPeriodicPayment;
-        const adjustedAmountEl = document.getElementById('adjusted_daily_amount');
-        const adjustedAmount = adjustedAmountEl ? parseFloat(adjustedAmountEl.value) || 0 : 0;
-        const surplusInput = document.getElementById('surplus_amount');
-        const surplusDesc = document.getElementById('surplus_description');
-
-        if (!surplusInput || !surplusDesc) return;
-
-        if (adjustedAmount > 0) {
-            const durationEl = document.getElementById('preview_duration');
-            const duration = durationEl ? parseInt(durationEl.value) || 1 : 1;
-            const difference = (adjustedAmount - theoreticalAmount) * duration;
-            const absDiff = Math.abs(difference);
-
-            if (difference > 0) {
-                surplusInput.value = 'CDF ' + absDiff.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ({{ __("surplus_total") }})';
-                surplusInput.className = 'form-control text-success';
-                surplusDesc.textContent = '{{ __("surplus_description") }}';
-                surplusDesc.className = 'text-success';
-                const surplusTypeEl = document.getElementById('surplus_type');
-                if (surplusTypeEl) surplusTypeEl.value = 'surplus';
-            } else if (difference < 0) {
-                surplusInput.value = 'CDF ' + absDiff.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ({{ __("shortfall_total") }})';
-                surplusInput.className = 'form-control text-danger';
-                surplusDesc.textContent = '{{ __("shortfall_description") }}';
-                surplusDesc.className = 'text-danger';
-                const surplusTypeEl = document.getElementById('surplus_type');
-                if (surplusTypeEl) surplusTypeEl.value = 'shortfall';
-            } else {
-                surplusInput.value = 'CDF 0 ({{ __("balanced") }})';
-                surplusInput.className = 'form-control text-info';
-                surplusDesc.textContent = '{{ __("balanced_description") }}';
-                surplusDesc.className = 'text-info';
-                const surplusTypeEl = document.getElementById('surplus_type');
-                if (surplusTypeEl) surplusTypeEl.value = 'none';
-            }
-
-            // Populate hidden fields for form submission
-            const theoreticalDailyEl = document.getElementById('theoretical_daily_amount');
-            const totalSurplusEl = document.getElementById('total_surplus_amount');
-            if (theoreticalDailyEl) theoreticalDailyEl.value = theoreticalAmount.toFixed(2);
-            if (totalSurplusEl) totalSurplusEl.value = absDiff.toFixed(2);
-        } else {
-            surplusInput.value = '';
-            surplusDesc.textContent = '';
-            const surplusTypeEl = document.getElementById('surplus_type');
-            const theoreticalDailyEl = document.getElementById('theoretical_daily_amount');
-            const totalSurplusEl = document.getElementById('total_surplus_amount');
-            if (surplusTypeEl) surplusTypeEl.value = '';
-            if (theoreticalDailyEl) theoreticalDailyEl.value = '';
-            if (totalSurplusEl) totalSurplusEl.value = '';
-        }
-    }
-
-    // Event listener for adjusted amount input
-    const adjustedDailyAmountEl = document.getElementById('adjusted_daily_amount');
-    if (adjustedDailyAmountEl) {
-        adjustedDailyAmountEl.addEventListener('input', calculateSurplus);
-    }
-
-    // ============================================
-    // HELPER FUNCTIONS
-    // ============================================
-    function getWeekNumber(date) {
-        if (!date) return 1;
-        const firstDayOfYear = new Date(date.getFullYear(), 0, 1);
-        const pastDaysOfYear = (date - firstDayOfYear) / 86400000;
-        return Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7);
-    }
-
-    // ============================================
-    // FORM SUBMISSION HANDLERS
-    // ============================================
-    const stickySubmitBtn = document.getElementById('sticky-submit-btn');
-    if (stickySubmitBtn) {
-        stickySubmitBtn.addEventListener('click', function() {
-            const form = document.getElementById('loan-form');
-            if (form) {
-                if (form.checkValidity()) {
-                    form.submit();
-                } else {
-                    form.reportValidity();
-                }
-            }
-        });
-    }
-
-    const mobileSubmitBtn = document.getElementById('mobile-submit-btn');
-    if (mobileSubmitBtn) {
-        mobileSubmitBtn.addEventListener('click', function() {
-            const form = document.getElementById('loan-form');
-            if (form) {
-                if (form.checkValidity()) {
-                    form.submit();
-                } else {
-                    form.reportValidity();
-                }
-            }
-        });
-    }
-
-    // ============================================
-    // CLEANUP ON PAGE UNLOAD
-    // ============================================
-    window.addEventListener('beforeunload', function() {
-        stopQrScanner();
-    });
-
+    $('loan-form').addEventListener('submit', () => { $('send').disabled = true; });
+    window.addEventListener('pageshow', () => { $('send').disabled = false; });
+})();
 </script>
 @endpush

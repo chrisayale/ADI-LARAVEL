@@ -344,6 +344,7 @@ class LoanController extends Controller
     {
         $members = User::inCurrentSacco()->role('member')
             ->where('status', 'active')
+            ->withCount(['loanApplications as open_loans' => fn ($loans) => $loans->whereNotIn('status', ['completed', 'rejected'])])
             ->orderBy('name')
             ->get();
 
@@ -406,6 +407,8 @@ class LoanController extends Controller
      */
     public function store(StoreLoanApplicationRequest $request)
     {
+        $terms = $this->requestedTerms($request);
+
         try {
             DB::beginTransaction();
 
@@ -444,7 +447,7 @@ class LoanController extends Controller
                 'collateral_value' => $collateralValue,
                 'status' => 'pending',
                 'created_by' => auth()->id()
-            ]);
+            ], $terms);
 
             // Create loan application
             $loan = LoanApplication::create($data);
@@ -534,6 +537,43 @@ class LoanController extends Controller
                 ->with('error', __('msg_error_creating_loan_application_error', ['error' => $e->getMessage()]))
                 ->withInput();
         }
+    }
+
+    /**
+     * Terms of a request, computed here and never taken from the page.
+     */
+    private function requestedTerms(StoreLoanApplicationRequest $request): array
+    {
+        $terms = [
+            'apply_late_penalty' => $request->boolean('apply_late_penalty', true),
+            'late_penalty_amount' => $request->late_penalty_amount ?? 2000,
+            'adjusted_daily_amount' => null, 'theoretical_daily_amount' => null,
+            'total_surplus_amount' => 0, 'surplus_type' => 'none',
+        ];
+        [$method, $frequency, $duration] = [$request->amortization_method, $request->repayment_frequency, (int) $request->duration_value];
+
+        // 10% per month of 30 days
+        if ($frequency && $duration && ($method === 'pato_ndogo' || ($method === 'flat_rate' && $frequency === 'daily'))) {
+            $terms['interest_rate'] = round(LoanApplication::patoNdogoRate($frequency, $duration) * 100, 2);
+        }
+        if ($method !== 'pato_ndogo' || !$frequency || !$duration) {
+            return $terms;
+        }
+
+        $exact = (new LoanApplication)->calculateRepayment($request->amount_applied, $terms['interest_rate'] / 100, $frequency, $duration, $method)['periodic_payment'];
+        $adjusted = round((float) ($request->adjusted_daily_amount ?? LoanApplication::roundedDailyAmount($exact)), 2);
+        // One cent of tolerance: the page displays a rounded amount
+        if ($adjusted < $exact - 0.01) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'adjusted_daily_amount' => __('lf_adjusted_low', ['amount' => number_format($exact, 2, ',', ' ')]),
+            ]);
+        }
+        $surplus = max(0, round(($adjusted - $exact) * $duration, 2));
+
+        return array_merge($terms, [
+            'adjusted_daily_amount' => $adjusted, 'theoretical_daily_amount' => round($exact, 2),
+            'total_surplus_amount' => $surplus, 'surplus_type' => $surplus > 0 ? 'surplus' : 'none',
+        ]);
     }
 
     /**
