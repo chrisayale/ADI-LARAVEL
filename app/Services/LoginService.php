@@ -45,6 +45,13 @@ class LoginService
         }
     }
 
+    /** The secret was just changed: earlier failures no longer count. */
+    public function unblock(User $user): void
+    {
+        RateLimiter::clear($this->key($user->email) . ':minute');
+        RateLimiter::clear($this->key($user->email) . ':hour');
+    }
+
     private function key(string $login): string
     {
         return 'login:' . hash('sha256', Str::lower(trim($login)));
@@ -90,8 +97,7 @@ class LoginService
         }
 
         $user = $signedIn;
-        RateLimiter::clear($this->key($user->email) . ':minute');
-        RateLimiter::clear($this->key($user->email) . ':hour');
+        $this->unblock($user);
 
         if ($user->status !== 'active') {
             $this->refuse(__('lg_inactive'));

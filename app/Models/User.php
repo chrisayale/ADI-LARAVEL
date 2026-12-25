@@ -56,6 +56,7 @@ class User extends Authenticatable
         'membership_date' => 'date',
         'employment_date' => 'date',
         'birth_date' => 'date',
+        'whatsapp_notifications' => 'boolean',
     ];
 
     /**

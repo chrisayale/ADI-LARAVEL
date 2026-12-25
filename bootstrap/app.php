@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Between our own programs: no session, no cookie; the controller checks the secret
+        then: fn () => \Illuminate\Support\Facades\Route::post('/internal/whatsapp', \App\Http\Controllers\WhatsAppWebhookController::class),
     )
     ->withMiddleware(function (Middleware $middleware) {
         // Register middleware aliases (these replace $routeMiddleware in Kernel.php)

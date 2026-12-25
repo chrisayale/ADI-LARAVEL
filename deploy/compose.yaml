@@ -8,6 +8,8 @@ services:
       dockerfile: deploy/Dockerfile
       target: app
     env_file: .env
+    environment: &whatsapp-address
+      WHATSAPP_URL: http://whatsapp:8090
     depends_on:
       db:
         condition: service_healthy
@@ -36,6 +38,44 @@ services:
       - storage:/var/www/storage:ro
     restart: unless-stopped
 
+  # Sends the waiting WhatsApp messages every minute, and the reminders every morning
+  scheduler:
+    image: adi-app:${RELEASE:-latest}
+    pull_policy: never
+    # As the site does: a file written by root in the shared storage would block it
+    user: www-data
+    entrypoint: ["php", "artisan", "schedule:work"]
+    command: []
+    env_file: .env
+    environment:
+      <<: *whatsapp-address
+      HOME: /tmp
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - storage:/var/www/storage
+    restart: unless-stopped
+
+  # The only program linked to WhatsApp. No public port.
+  whatsapp:
+    image: adi-whatsapp:${RELEASE:-latest}
+    build:
+      context: ../whatsapp
+    environment:
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:?missing in deploy/.env}
+      WHATSAPP_WEBHOOK: http://web/internal/whatsapp
+      TZ: UTC
+    volumes:
+      - whatsapp:/data
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+
   db:
     # Must be at least the version of the database that is imported.
     image: postgres:${POSTGRES_VERSION:-17}-alpine
@@ -55,3 +95,4 @@ services:
 volumes:
   storage:
   database:
+  whatsapp:

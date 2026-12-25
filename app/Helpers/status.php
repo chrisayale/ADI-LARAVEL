@@ -5,7 +5,7 @@ if (!function_exists('translate_status')) {
      * Translate a status value using Laravel's translation system.
      * Falls back to ucfirst if translation not found.
      */
-    function translate_status(string $status, string $locale = null): string
+    function translate_status(string $status, ?string $locale = null): string
     {
         $locale = $locale ?? app()->getLocale();
         $key = strtolower(str_replace(' ', '_', $status));

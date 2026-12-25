@@ -158,3 +158,18 @@ cd /opt/adi/deploy
 docker compose ps
 docker compose logs --tail 80 app web
 ```
+
+## WhatsApp
+
+Le conteneur `whatsapp` (dossier `whatsapp/`, écrit en Go avec whatsmeow) est le seul relié à
+WhatsApp. Le conteneur `scheduler` envoie chaque minute les notifications en attente et écrit les
+rappels d'échéance à 8 h. Le secret qu'ils partagent, `WHATSAPP_TOKEN`, est créé par `deploy.sh`.
+
+1. Prenez un numéro réservé à ADI : whatsmeow n'est pas officiel, WhatsApp peut bloquer le numéro.
+2. Super admin > WhatsApp > « Relier un numéro », puis scannez le code avec ce téléphone.
+3. Envoyez un message d'essai depuis la même page.
+
+La liaison est gardée dans le volume `adi_whatsapp`. Elle n'est pas sauvegardée : en cas de perte,
+scannez de nouveau le code. Journaux : `cd deploy && docker compose logs --tail 80 whatsapp scheduler`.
+Si WhatsApp change son service et que plus rien ne passe, mettez whatsmeow à jour :
+`cd whatsapp && go get go.mau.fi/whatsmeow@latest && go mod tidy && go test ./...`, puis redéployez.

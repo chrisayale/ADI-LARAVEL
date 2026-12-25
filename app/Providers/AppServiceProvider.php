@@ -26,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
         // TrustProxies handles HTTPS detection from Render's proxy headers
         // URL::forceScheme('https'); // Disabled - let TrustProxies handle it
 
+        \App\Services\WhatsApp\Notifier::listen();
+
         // View Composer for sidebar loan counts
         View::composer('partials.sidebar', function ($view) {
             if (Auth::check() && (Auth::user()->hasRole('admin') || Auth::user()->hasRole('treasurer'))) {

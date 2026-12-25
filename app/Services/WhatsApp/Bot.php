@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Services\WhatsApp;
+
+use App\Models\LoanApplication;
+use App\Models\MemberNotification;
+use App\Models\PaymentTransaction;
+use App\Models\SavingsTransaction;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+
+/**
+ * Answers the members on WhatsApp with a menu of numbers. WhatsApp guarantees the number
+ * of the sender: a member only ever sees the accounts saved with that number.
+ */
+class Bot
+{
+    private const MINUTES = 30; // a conversation is forgotten after this
+
+    private const WORDS = [
+        'menu' => ['0', 'menu', 'bonjour', 'bonsoir', 'salut', 'hello', 'hi', 'aide', 'help', 'jambo', 'mbote', 'start'],
+        'savings' => ['1', 'epargne', 'mon epargne', 'solde', 'mon solde'],
+        'loan' => ['2', 'credit', 'mon credit', 'pret', 'mon pret', 'dette'],
+        'next' => ['3', 'echeance', 'prochaine echeance'],
+        'history' => ['4', 'operations', 'paiements', 'historique'],
+        'contact' => ['5', 'message', 'contact', 'agent'],
+        'accounts' => ['6', 'compte', 'changer de compte'],
+        'stop' => ['stop', 'arret', 'arreter'],
+        'resume' => ['reprendre'],
+    ];
+
+    /** @return string the answer, empty to stay silent */
+    public function answer(string $from, string $text): string
+    {
+        $phone = Gateway::number($from);
+        // Another robot, or someone playing: silence, or the two would talk forever
+        if (! $phone || ! RateLimiter::attempt("wa-bot:{$phone}", 30, fn () => true, 600)) {
+            return '';
+        }
+
+        $members = PhoneCodes::members($phone);
+        if ($members->isEmpty()) {
+            return Cache::add("wa-bot:unknown:{$phone}", 1, now()->addDay()) ? $this->text('unknown') : '';
+        }
+
+        $text = trim($text);
+        $word = trim(preg_replace('/[^a-z0-9 ]+/', ' ', Str::lower(Str::ascii($text))));
+        $action = collect(self::WORDS)->search(fn (array $words) => in_array($word, $words, true)) ?: null;
+        $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];
+
+        if ($action === 'stop' || $action === 'resume') {
+            User::whereKey($members->modelKeys())->update(['whatsapp_notifications' => $action === 'resume']);
+
+            return $this->text($action);
+        }
+
+        $member = $members->count() === 1 ? $members->first() : $members->find($chat['user']);
+
+        if ($chat['step'] === 'account') {
+            $member = ctype_digit($word) && strlen($word) < 4 ? $members->get((int) $word - 1) : null;
+            if ($member) {
+                return $this->remember($phone, $member, null, $this->menu($member, $members));
+            }
+        }
+        if (! $member || ($action === 'accounts' && $members->count() > 1)) {
+            return $this->remember($phone, null, 'account', $this->accounts($members));
+        }
+        if ($chat['step'] === 'message' && $action !== 'menu') {
+            return $text === ''
+                ? $this->text('text_only')
+                : $this->remember($phone, $member, null, $this->forward($member, $text));
+        }
+
+        return match ($action) {
+            'menu' => $this->remember($phone, $member, null, $this->menu($member, $members)),
+            'savings' => $this->remember($phone, $member, null, $this->savings($member)),
+            'loan' => $this->remember($phone, $member, null, $this->loans($member)),
+            'next' => $this->remember($phone, $member, null, $this->next($member)),
+            'history' => $this->remember($phone, $member, null, $this->history($member)),
+            'contact' => $this->remember($phone, $member, 'message', $this->contact($member)),
+            default => $this->remember($phone, $member, null, ($text === '' ? $this->text('text_only') : $this->text('not_understood')) . "\n\n" . $this->menu($member, $members)),
+        };
+    }
+
+    private function remember(string $phone, ?User $member, ?string $step, string $answer): string
+    {
+        Cache::put("wa-bot:chat:{$phone}", ['user' => $member?->id, 'step' => $step], now()->addMinutes(self::MINUTES));
+
+        return $answer;
+    }
+
+    private function text(string $key, array $values = []): string
+    {
+        return __("wa_bot_{$key}", $values, Notifier::LOCALE);
+    }
+
+    private function back(string $answer): string
+    {
+        return "{$answer}\n\n" . $this->text('back');
+    }
+
+    private function menu(User $member, Collection $members): string
+    {
+        return $this->text('menu', ['name' => strtok($member->name, ' '), 'sacco' => $member->sacco->name])
+            . ($members->count() > 1 ? "\n" . $this->text('menu_accounts') : '') . "\n\n" . $this->text('menu_stop');
+    }
+
+    private function accounts(Collection $members): string
+    {
+        return $this->text('accounts') . "\n" . $members->map(fn (User $member, int $i) => '*' . ($i + 1) . "* {$member->name} ({$member->sacco->name})")->implode("\n");
+    }
+
+    private function savings(User $member): string
+    {
+        $pending = (float) SavingsTransaction::allSaccos()->where('user_id', $member->id)->pending()->sum('amount');
+
+        return $this->back($this->text('savings', ['amount' => Notifier::money($member->total_savings)])
+            . ($pending > 0 ? "\n" . $this->text('savings_pending', ['amount' => Notifier::money($pending)]) : ''));
+    }
+
+    /** Loans with something left to pay, late penalties included. */
+    private function activeLoans(User $member): Collection
+    {
+        return LoanApplication::allSaccos()->where('user_id', $member->id)->collectable()->with('repayments')->orderBy('id')->get();
+    }
+
+    private function loans(User $member): string
+    {
+        $loans = $this->activeLoans($member)->map(function (LoanApplication $loan) {
+            $sum = $loan->collectionSummary();
+
+            return $this->text('loan', ['number' => $loan->application_number, 'paid' => Notifier::money($sum['paid']), 'left' => Notifier::money($sum['remaining'])])
+                . ($sum['penalties'] > 0 ? "\n" . $this->text('penalties', ['amount' => Notifier::money($sum['penalties']), 'total' => Notifier::money($sum['total'])]) : '');
+        });
+
+        // Requests that are still being studied
+        $waiting = LoanApplication::allSaccos()->where('user_id', $member->id)
+            ->whereIn('status', ['pending', 'under_verification', 'verified', 'approved'])->orderBy('id')->get()
+            ->map(fn (LoanApplication $loan) => $this->text('loan_waiting', ['number' => $loan->application_number, 'status' => __($loan->status, [], Notifier::LOCALE)]));
+
+        return $this->back($loans->concat($waiting)->implode("\n\n") ?: $this->text('no_loan'));
+    }
+
+    private function next(User $member): string
+    {
+        $lines = $this->activeLoans($member)->map(function (LoanApplication $loan) {
+            $unpaid = $loan->repayments->whereIn('status', ['pending', 'partial'])->sortBy('due_date');
+            $late = $unpaid->filter(fn ($repayment) => $repayment->due_date->lt(today()));
+            $next = $unpaid->first(fn ($repayment) => $repayment->due_date->gte(today()));
+
+            return collect([
+                "*{$loan->application_number}*",
+                $late->isNotEmpty() ? $this->text('late', ['count' => $late->count(), 'amount' => Notifier::money($late->sum('principal_balance'))]) : null,
+                $next ? $this->text('next', ['date' => $next->due_date->format('d/m/Y'), 'amount' => Notifier::money($next->principal_balance)]) : null,
+            ])->filter();
+        })->filter(fn (Collection $lines) => $lines->count() > 1)->map(fn (Collection $lines) => $lines->implode("\n"));
+
+        return $this->back($lines->implode("\n\n") ?: $this->text('no_installment'));
+    }
+
+    private function history(User $member): string
+    {
+        $savings = SavingsTransaction::allSaccos()->where('user_id', $member->id)->approved()->latest('id')->limit(5)->get()
+            ->map(fn ($item) => [$item->created_at, $item->transaction_type, $item->amount]);
+        $payments = PaymentTransaction::allSaccos()->where('user_id', $member->id)->completed()->latest('id')->limit(5)->get()
+            ->map(fn ($item) => [$item->created_at, $item->payment_type, $item->amount]);
+
+        $lines = $savings->concat($payments)->sortByDesc(fn ($line) => $line[0])->take(5)
+            ->map(fn ($line) => $line[0]->format('d/m/Y') . ' : ' . $this->text("line_{$line[1]}") . ' ' . Notifier::money($line[2]));
+
+        return $this->back($lines->isEmpty() ? $this->text('no_history') : $this->text('history') . "\n" . $lines->implode("\n"));
+    }
+
+    private function contact(User $member): string
+    {
+        $contact = array_filter($member->sacco->contact());
+
+        return "*{$member->sacco->name}*\n" . ($contact ? implode("\n", $contact) . "\n" : '') . "\n" . $this->text('write');
+    }
+
+    private function forward(User $member, string $text): string
+    {
+        $admins = User::where('sacco_id', $member->sacco_id)->role('admin')->where('status', 'active')->get();
+        foreach ($admins as $admin) {
+            MemberNotification::create([
+                'user_id' => $admin->id,
+                'sender_id' => $member->id,
+                'sacco_id' => $member->sacco_id,
+                'title' => __('wa_from_member', ['name' => Str::limit($member->name, 60)], Notifier::LOCALE),
+                'message' => Str::limit($text, 1000) . "\n\n{$member->membership_number} · {$member->phone_number}",
+                'type' => 'admin_message',
+                'data' => [],
+            ]);
+        }
+
+        return $this->back($this->text($admins->isEmpty() ? 'nobody' : 'forwarded'));
+    }
+}

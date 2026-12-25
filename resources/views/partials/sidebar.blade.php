@@ -553,6 +553,12 @@
                         <span style="font-size: 13px;">{{ __('sd_create') }}</span>
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('super-admin.whatsapp.*') ? 'active' : '' }}" href="{{ route('super-admin.whatsapp.index') }}">
+                        <i class="fab fa-whatsapp me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">WhatsApp</span>
+                    </a>
+                </li>
 
             @else
                 <!-- MEMBER MENU - Flat structure -->

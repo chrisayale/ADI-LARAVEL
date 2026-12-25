@@ -1,0 +1,397 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\LoanApplication;
+use App\Models\MemberNotification;
+use App\Models\Sacco;
+use App\Models\SavingsTransaction;
+use App\Models\User;
+use App\Models\WhatsAppMessage;
+use App\Services\WhatsApp\Outbox;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\CreatesLoanWithUsers;
+use Tests\TestCase;
+
+class WhatsAppTest extends TestCase
+{
+    use CreatesLoanWithUsers, RefreshDatabase;
+
+    private const TOKEN = 'a-long-secret-shared-by-the-two-programs';
+
+    private const PHONE = '+243970000001';
+
+    private array $gateway = ['state' => 'connected', 'send' => 200];
+
+    private array $sent = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['whatsapp.url' => 'http://whatsapp.test', 'whatsapp.token' => self::TOKEN]);
+        $this->createSaccoWithLoan();
+        $this->users['member']->forceFill(['name' => 'Amina Kabuya', 'phone_number' => '0970000001', 'pin_code' => Hash::make('1111')])->save();
+
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
+            if (! $request->hasHeader('Authorization', 'Bearer ' . self::TOKEN)) {
+                return Http::response([], 401);
+            }
+            if (str_ends_with($request->url(), '/send')) {
+                if ($this->gateway['send'] === 200) {
+                    // Like the real program: the same id is sent once (tests replay what runs after an answer)
+                    $this->sent[$request['id']] ??= $request->data();
+                }
+
+                return Http::response([], $this->gateway['send']);
+            }
+
+            return Http::response(['state' => $this->gateway['state'], ...($this->gateway['more'] ?? [])]);
+        });
+    }
+
+    private function write(string $text, string $from = self::PHONE, ?string $id = null): string
+    {
+        auth()->logout();
+
+        return $this->withToken(self::TOKEN)->postJson('/internal/whatsapp', ['id' => $id ?? uniqid('', true), 'from' => $from, 'text' => $text])->assertOk()->json('reply');
+    }
+
+    private function saving(User $user, float $amount, string $type = 'deposit', string $status = 'approved'): SavingsTransaction
+    {
+        return SavingsTransaction::forceCreate(['transaction_number' => uniqid('SAV-'), 'user_id' => $user->id, 'sacco_id' => $user->sacco_id, 'amount' => $amount,
+            'transaction_type' => $type, 'status' => $status, 'transaction_date' => today(), 'recorded_by' => $this->users['admin']->id, 'balance_after' => 0]);
+    }
+
+    private function member(string $name, string $phone, ?Sacco $sacco = null): User
+    {
+        $user = User::forceCreate(['name' => $name, 'email' => uniqid() . '@example.test', 'password' => bcrypt('secret'), 'phone_number' => $phone, 'status' => 'active',
+            'sacco_id' => $sacco?->id ?? $this->users['member']->sacco_id, 'membership_number' => uniqid('M-')]);
+
+        return $user->assignRole('member');
+    }
+
+    // ---------- notifications
+
+    public function test_a_payment_is_announced_once_with_what_is_left(): void
+    {
+        $this->pay('treasurer', '/treasurer/repayments/process', 3700, [1])->assertSessionMissing('error');
+
+        $message = WhatsAppMessage::sole();
+        $this->assertSame(self::PHONE, $message->phone);
+        foreach (['Bonjour Amina', '3 700 CDF', 'Reste à payer : *7 400 CDF*', 'SACCO A', 'STOP'] as $text) {
+            $this->assertStringContainsString($text, $message->body);
+        }
+        $this->assertSame([], $this->sent, 'the payment itself never waits for WhatsApp');
+
+        $this->assertSame(1, app(Outbox::class)->deliver(5));
+        $this->assertSame(0, app(Outbox::class)->deliver(5));
+        $this->assertCount(1, $this->sent);
+        $this->assertSame('sent', $message->fresh()->status);
+    }
+
+    public function test_savings_loans_and_site_notifications_are_announced(): void
+    {
+        $member = $this->users['member'];
+        $this->saving($member, 5000);
+        $pending = $this->saving($member, 2000, 'withdrawal', 'pending');
+        $this->assertSame(1, WhatsAppMessage::count());
+
+        $pending->forceFill(['status' => 'approved'])->save();
+        $pending->forceFill(['notes' => 'x'])->save();
+        $this->assertStringContainsString('Votre épargne : *3 000 CDF*', WhatsAppMessage::latest('id')->first()->body);
+
+        $loan = $this->createLoan();
+        $loan->update(['status' => 'rejected']);
+        MemberNotification::create(['user_id' => $member->id, 'sacco_id' => $member->sacco_id, 'title' => 'Réunion', 'message' => 'Samedi à 9 h', 'type' => 'meeting', 'data' => []]);
+
+        $this->assertSame(4, WhatsAppMessage::count());
+        $this->assertStringContainsString('Samedi à 9 h', WhatsAppMessage::latest('id')->first()->body);
+    }
+
+    public function test_nothing_is_written_when_off_without_number_or_after_stop(): void
+    {
+        $member = $this->users['member'];
+        $member->forceFill(['phone_number' => '12'])->save();
+        $this->saving($member, 100);
+
+        $member->forceFill(['phone_number' => self::PHONE])->save();
+        $this->write('Stop');
+        $this->saving($member->fresh(), 100);
+        $this->write('reprendre');
+
+        config(['whatsapp.url' => null]);
+        $this->saving($member->fresh(), 100);
+        $this->assertSame(0, WhatsAppMessage::count());
+
+        config(['whatsapp.url' => 'http://whatsapp.test']);
+        $this->saving($member->fresh(), 100);
+        $this->assertSame(1, WhatsAppMessage::count());
+    }
+
+    public function test_the_outbox_waits_offline_gives_up_and_drops_old_news(): void
+    {
+        foreach ([1, 2, 3] as $amount) {
+            $this->saving($this->users['member'], $amount);
+        }
+        [$first, $second, $third] = WhatsAppMessage::orderBy('id')->get()->all();
+        $first->forceFill(['created_at' => now()->subDays(2)])->save();
+
+        $this->gateway['state'] = 'unlinked';
+        $this->assertSame(0, app(Outbox::class)->deliver(5));
+        $this->assertSame(['expired', 'pending', 'pending'], WhatsAppMessage::orderBy('id')->pluck('status')->all());
+
+        $this->gateway = ['state' => 'connected', 'send' => 502];
+        app(Outbox::class)->deliver(5);
+        $this->assertSame([1, 1], [$second->fresh()->attempts, $third->fresh()->attempts]);
+        foreach (range(1, 4) as $try) {
+            $this->travel(1)->hours();
+            app(Outbox::class)->deliver(5);
+        }
+        $this->assertSame('failed', $second->fresh()->status);
+
+        $this->saving($this->users['member'], 9);
+        $this->gateway['send'] = 404;
+        app(Outbox::class)->deliver(5);
+        $this->assertSame('no_whatsapp', WhatsAppMessage::latest('id')->first()->status);
+    }
+
+    public function test_reminders_the_day_before_and_the_day_after_only_once(): void
+    {
+        $this->artisan('whatsapp:reminders')->assertSuccessful();
+        $this->artisan('whatsapp:reminders')->assertSuccessful();
+        $this->assertStringContainsString('à payer demain', WhatsAppMessage::sole()->body); // installment 1 is due tomorrow
+
+        $this->travel(2)->days(); // 1 is one day late, 2 is due today, 3 tomorrow
+        $this->artisan('whatsapp:reminders');
+        $this->assertSame(3, WhatsAppMessage::count());
+
+        $this->loan->update(['status' => 'completed']);
+        $this->travel(2)->days();
+        $this->artisan('whatsapp:reminders');
+        $this->assertSame(3, WhatsAppMessage::where('event_key', 'not like', 'loan:%')->count());
+    }
+
+    // ---------- chatbot
+
+    public function test_the_webhook_needs_the_secret(): void
+    {
+        $body = ['id' => '1', 'from' => self::PHONE, 'text' => '1'];
+        $this->postJson('/internal/whatsapp', $body)->assertNotFound();
+        $this->withToken('wrong')->postJson('/internal/whatsapp', $body)->assertNotFound();
+        config(['whatsapp.token' => null]);
+        $this->withToken('')->postJson('/internal/whatsapp', $body)->assertNotFound();
+    }
+
+    public function test_the_menu_answers_with_the_numbers_of_the_member(): void
+    {
+        $this->saving($this->users['member'], 5000);
+        $this->loan->forceFill(['apply_late_penalty' => true, 'late_penalty_amount' => 2000, 'repayment_frequency' => 'daily'])->save();
+        $this->loan->repayments()->where('installment_number', 1)->update(['due_date' => today()->subDays(2)->toDateString()]);
+
+        $menu = $this->write('Bonjour !');
+        $this->assertStringContainsString('Bonjour Amina, bienvenue chez *SACCO A*', $menu);
+        $this->assertStringNotContainsString('Changer de compte', $menu);
+
+        $this->assertStringContainsString('Votre épargne : *5 000 CDF*', $this->write('1'));
+        $loan = $this->write('Mon crédit');
+        foreach ([$this->loan->application_number, 'Reste à payer : *11 100 CDF*', 'Pénalités de retard : 4 000 CDF', 'Total à payer : *15 100 CDF*'] as $text) {
+            $this->assertStringContainsString($text, $loan);
+        }
+        $next = $this->write('3');
+        $this->assertStringContainsString('En retard : 1 échéance(s), *3 700 CDF*', $next);
+        $this->assertStringContainsString(today()->addDays(2)->format('d/m/Y'), $next);
+        $this->assertStringContainsString('dépôt de 5 000 CDF', $this->write('4'));
+
+        $this->assertStringContainsString("Je n'ai pas compris", $this->write('blabla'));
+        $this->assertStringContainsString('messages écrits', $this->write(''));
+        foreach (['0', '1', '2', '3', '4', '5'] as $choice) {
+            $this->assertStringNotContainsString('wa_', $this->write($choice));
+        }
+    }
+
+    public function test_a_member_never_sees_someone_else(): void
+    {
+        $other = $this->member('Jean Autre', '+243970000002');
+        $this->saving($other, 777);
+
+        $this->assertStringContainsString('*0 CDF*', $this->write('1'));
+        $this->assertStringContainsString('*777 CDF*', $this->write('1', '+243970000002'));
+        $this->assertStringContainsString('aucun crédit', $this->write('2', '+243970000002'));
+
+        // Unknown, inactive and staff numbers open nothing, and get one answer a day
+        $this->users['treasurer']->forceFill(['phone_number' => '+243970000003'])->save();
+        $other->forceFill(['status' => 'inactive'])->save();
+        foreach (['+243970000002', '+243970000003', '+243970000009'] as $number) {
+            $this->assertStringContainsString("n'est lié à aucun compte", $this->write('1', $number));
+            $this->assertSame('', $this->write('1', $number));
+        }
+    }
+
+    public function test_a_shared_number_chooses_the_account(): void
+    {
+        $child = $this->member('Benoit Kabuya', '243970000001');
+        $this->saving($child, 250);
+
+        $this->assertStringContainsString('*2* Benoit Kabuya (SACCO A)', $this->write('1'));
+        $this->assertStringContainsString('*2* Benoit', $this->write('7'));
+        $this->assertStringContainsString('Bonjour Benoit', $this->write('2'));
+        $this->assertStringContainsString('*250 CDF*', $this->write('1'));
+        $this->assertStringContainsString('*1* Amina', $this->write('6'));
+        $this->write('1');
+        $this->assertStringContainsString('*0 CDF*', $this->write('1'));
+    }
+
+    public function test_a_message_reaches_the_administrators_of_the_right_sacco(): void
+    {
+        $sacco = Sacco::forceCreate(['name' => 'SACCO B', 'code' => 'TB0001', 'status' => 'active']);
+        User::forceCreate(['name' => 'Admin B', 'email' => 'b@example.test', 'password' => bcrypt('x'), 'status' => 'active', 'sacco_id' => $sacco->id])->assignRole('admin');
+
+        $this->assertStringContainsString('SACCO A', $this->write('5'));
+        $this->assertStringContainsString('transmis à votre SACCO', $this->write('Je passe demain <b>1</b>'));
+        $note = MemberNotification::sole();
+        $this->assertSame($this->users['admin']->id, $note->user_id);
+        $this->assertSame('Message WhatsApp de Amina Kabuya', $note->title);
+        $this->actingAs($this->users['admin'])->get("/notifications/{$note->id}")->assertOk()->assertSee('Je passe demain <b>1</b>');
+
+        $this->write('5');
+        $this->assertStringContainsString('bienvenue', $this->write('0'));
+        $this->assertSame(1, MemberNotification::count());
+    }
+
+    public function test_repeated_messages_and_robots_get_no_endless_answers(): void
+    {
+        $this->assertNotSame('', $this->write('0', id: 'same'));
+        $this->assertSame('', $this->write('0', id: 'same'));
+
+        for ($i = 0; $i < 40; $i++) {
+            $last = $this->write('0');
+        }
+        $this->assertSame('', $last);
+    }
+
+    // ---------- forgotten PIN
+
+    private function askCode(string $phone = '0970 000 001'): ?string
+    {
+        $this->post('/forgot', ['phone' => $phone])->assertRedirect('/forgot')->assertSessionHasNoErrors();
+        preg_match('/\*(\d{6})\*/', end($this->sent)['text'] ?? '', $found);
+
+        return $found[1] ?? null;
+    }
+
+    public function test_a_member_chooses_a_new_pin(): void
+    {
+        $member = $this->users['member'];
+        $this->get('/login')->assertSee(route('forgot.show'));
+        $this->get('/forgot')->assertOk()->assertSee('Code PIN oublié');
+        $code = $this->askCode();
+        $this->assertSame(self::PHONE, reset($this->sent)['to']);
+        $this->assertSame(0, WhatsAppMessage::count(), 'a code is never stored');
+
+        $this->get('/forgot')->assertSee('Regardez votre WhatsApp')->assertDontSee('fp_');
+        $this->post('/forgot/code', ['code' => $code])->assertRedirect('/forgot');
+        $this->get('/forgot')->assertSee('Nouveau code PIN')->assertSee('Amina Kabuya')->assertDontSee('fp_');
+
+        $this->post('/forgot/secret', ['account' => $member->id, 'secret' => '12', 'secret_confirmation' => '12'])->assertSessionHasErrors('secret');
+        $this->post('/forgot/secret', ['account' => $member->id, 'secret' => '4826', 'secret_confirmation' => '4826'])->assertRedirect('/login');
+        $this->assertStringContainsString("vient d'être changé", end($this->sent)['text']);
+
+        foreach (['1111', 'secret'] as $old) {
+            $this->post('/login', ['email' => '0970000001', 'password' => $old])->assertSessionHasErrors('email');
+        }
+        $this->post('/login', ['email' => '0970000001', 'password' => '4826'])->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($member->fresh());
+    }
+
+    public function test_a_code_works_once_and_five_wrong_ones_close_it(): void
+    {
+        $code = $this->askCode();
+        $wrong = $code === '000000' ? '000001' : '000000';
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/forgot/code', ['code' => $wrong])->assertSessionHasErrors('code');
+        }
+        $this->post('/forgot/code', ['code' => $code])->assertSessionHasErrors('code');
+
+        $this->travel(2)->minutes();
+        $code = $this->askCode();
+        $this->travel(11)->minutes();
+        $this->post('/forgot/code', ['code' => $code])->assertSessionHasErrors('code');
+    }
+
+    public function test_an_unknown_or_staff_number_looks_the_same_and_opens_nothing(): void
+    {
+        $this->users['admin']->forceFill(['phone_number' => '+243970000005'])->save();
+        foreach (['0970000099', '0970000005'] as $phone) {
+            $this->assertNull($this->askCode($phone));
+            $this->get('/forgot')->assertSee('Regardez votre WhatsApp');
+            $this->post('/forgot/code', ['code' => '000000'])->assertSessionHasErrors('code');
+        }
+        $this->assertSame([], $this->sent);
+    }
+
+    public function test_codes_are_limited_and_need_whatsapp(): void
+    {
+        $this->askCode();
+        $this->post('/forgot', ['phone' => self::PHONE])->assertSessionHasErrors('phone');
+        foreach ([1, 2] as $again) {
+            $this->travel(2)->minutes();
+            $this->askCode();
+        }
+        $this->travel(2)->minutes();
+        $this->post('/forgot', ['phone' => self::PHONE])->assertSessionHasErrors('phone');
+        $this->assertCount(3, $this->sent);
+
+        $this->gateway['state'] = 'connecting';
+        $this->post('/forgot', ['phone' => '0970000050'])->assertSessionHasErrors(['phone' => __('fp_offline')]);
+        config(['whatsapp.url' => null]);
+        $this->get('/forgot')->assertNotFound();
+        $this->get('/login')->assertDontSee('/forgot')->assertSee(__('lg_forgot'));
+    }
+
+    public function test_only_the_accounts_of_the_checked_phone_can_change(): void
+    {
+        $other = $this->member('Jean Autre', '+243970000002');
+        $child = $this->member('Benoit Kabuya', self::PHONE);
+        $new = ['secret' => 'new-secret-1', 'secret_confirmation' => 'new-secret-1'];
+
+        $this->post('/forgot/secret', ['account' => $child->id] + $new)->assertRedirect('/forgot')->assertSessionHas('error');
+        $this->post('/forgot/code', ['code' => $this->askCode()]);
+        $this->get('/forgot')->assertSee('Quel compte')->assertSee('Benoit Kabuya')->assertDontSee('Jean Autre');
+        $this->post('/forgot/secret', ['account' => $other->id] + $new)->assertSessionHas('error');
+        $this->assertTrue(Hash::check('secret', $other->fresh()->password));
+
+        $this->get("/forgot?account={$child->id}")->assertSee('Nouveau mot de passe');
+        $this->post('/forgot/secret', ['account' => $child->id] + $new)->assertRedirect('/login');
+        $this->assertTrue(Hash::check('new-secret-1', $child->fresh()->password));
+        $this->assertTrue(Hash::check('1111', $this->users['member']->fresh()->pin_code));
+    }
+
+    // ---------- super admin
+
+    public function test_only_the_super_admin_manages_the_number(): void
+    {
+        foreach (['admin', 'treasurer', 'collector', 'member'] as $role) {
+            $this->actingAs($this->users[$role])->get('/super-admin/whatsapp')->assertForbidden();
+            $this->actingAs($this->users[$role])->get('/super-admin/whatsapp/status')->assertForbidden();
+        }
+
+        $this->saving($this->users['member'], 5000);
+        $boss = User::forceCreate(['name' => 'Boss', 'email' => 'boss@example.test', 'password' => bcrypt('x'), 'status' => 'active'])->assignRole('super_admin');
+        $this->actingAs($boss);
+        $this->get('/super-admin/whatsapp')->assertOk()->assertSee('Connecté')->assertSee('Amina Kabuya')->assertDontSee('5 000')->assertDontSee('wp_');
+        $this->post('/super-admin/whatsapp/test', ['phone' => '0970000001'])->assertSessionHas('success');
+        $this->assertCount(1, $this->sent);
+
+        foreach (['unlinked', 'connecting', 'banned'] as $state) {
+            $this->gateway['state'] = $state;
+            $this->get('/super-admin/whatsapp')->assertOk()->assertDontSee('wp_state');
+        }
+        $this->gateway = ['state' => 'qr', 'send' => 200, 'more' => ['qr' => '2@abc,def,ghi']];
+        $this->get('/super-admin/whatsapp')->assertSee('data:image/svg+xml;base64,', false)->assertSee('Appareils connectés');
+        $this->assertStringStartsWith('data:image/svg+xml;base64,', $this->get('/super-admin/whatsapp/status')->json('qr'));
+        $this->post('/super-admin/whatsapp/link')->assertRedirect('/super-admin/whatsapp');
+    }
+}

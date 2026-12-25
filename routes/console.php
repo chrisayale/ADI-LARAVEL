@@ -2,7 +2,20 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote')->hourly();
+
+// WhatsApp (see App\Services\WhatsApp). The "scheduler" container runs both.
+Artisan::command('whatsapp:send', function (App\Services\WhatsApp\Outbox $outbox) {
+    $this->info($outbox->deliver(50) . ' message(s) sent');
+})->purpose('Send the waiting WhatsApp messages');
+
+Artisan::command('whatsapp:reminders', function (App\Services\WhatsApp\Notifier $notifier) {
+    $this->info($notifier->reminders() . ' reminder(s) written');
+})->purpose('Remind the members of their installments');
+
+Schedule::command('whatsapp:send')->everyMinute()->withoutOverlapping(10)->runInBackground();
+Schedule::command('whatsapp:reminders')->dailyAt('08:00');

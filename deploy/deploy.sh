@@ -9,6 +9,12 @@ for name in APP_KEY DB_PASSWORD; do
 done
 if grep -qE '^APP_DEBUG=true' .env; then echo "APP_DEBUG doit rester a false."; exit 1; fi
 
+# Secret shared by the site and the WhatsApp program: made once
+if ! grep -qE '^WHATSAPP_TOKEN=.+' .env; then
+    sed -i '/^WHATSAPP_TOKEN=/d' .env
+    printf '\nWHATSAPP_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
+fi
+
 RELEASE=$(git rev-parse --short HEAD)
 export RELEASE
 docker compose build

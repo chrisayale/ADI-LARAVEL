@@ -64,6 +64,15 @@ Route::get('/lang/{locale}', function ($locale) {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login']);
+
+    // Forgotten PIN, with a code sent on WhatsApp
+    Route::controller(\App\Http\Controllers\Auth\ForgotPasswordController::class)->prefix('forgot')->name('forgot.')->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::post('/', 'send')->name('send')->middleware('throttle:20,1');
+        Route::post('/code', 'verify')->name('verify')->middleware('throttle:20,1');
+        Route::post('/secret', 'change')->name('change')->middleware('throttle:20,1');
+        Route::post('/restart', 'restart')->name('restart');
+    });
 });
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
@@ -326,6 +335,15 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
 
 // ==================== SUPER ADMIN ROUTES ====================
 Route::middleware(['auth', 'role:super_admin'])->prefix('super-admin')->name('super-admin.')->group(function () {
+    // WhatsApp number of the platform
+    Route::controller(\App\Http\Controllers\SuperAdmin\WhatsAppController::class)->prefix('whatsapp')->name('whatsapp.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/status', 'status')->name('status');
+        Route::post('/link', 'link')->name('link');
+        Route::post('/unlink', 'unlink')->name('unlink');
+        Route::post('/test', 'test')->name('test')->middleware('throttle:5,1');
+    });
+
     // SACCO Management
     Route::prefix('sacos')->name('sacos.')->group(function () {
         Route::get('/', [SuperAdminSaccoController::class, 'index'])->name('index');
