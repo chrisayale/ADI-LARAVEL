@@ -114,7 +114,7 @@ class UserController extends Controller
 
         // Handle duplicates
         $counter = 1;
-        while (\App\Models\User::where('email', $email)->exists()) {
+        while (\App\Models\User::withTrashed()->where('email', $email)->exists()) {
             $email = $slugName . $counter . '@adi-digital.cd';
             $counter++;
         }
@@ -151,7 +151,7 @@ class UserController extends Controller
     if ($request->role === 'member') {
         // Auto-generate membership number if not provided
         if (empty($request->membership_number)) {
-            $userData['membership_number'] = $this->generateMembershipNumber();
+            $userData['membership_number'] = User::nextMembershipNumber();
         } else {
             $userData['membership_number'] = $request->membership_number;
         }
@@ -336,7 +336,7 @@ public function update(Request $request, User $user)
 
     // Add role-specific fields
     if ($user->hasRole('member')) {
-        $updateData['membership_number'] = $request->membership_number;
+        $updateData['membership_number'] = $request->membership_number ?: $user->membership_number;
         $updateData['membership_date'] = $request->membership_date;
         $updateData['zone_id'] = $request->zone_id;
     } elseif ($user->hasRole('treasurer')) {
@@ -370,11 +370,21 @@ public function update(Request $request, User $user)
     {
         // Check if user has active loans
         $activeLoans = $user->loanApplications()
-            ->whereIn('status', ['approved', 'disbursed'])
+            ->whereIn('status', ['approved', 'disbursed', 'defaulted'])
             ->exists();
 
         if ($activeLoans) {
             return back()->with('error', 'Cannot delete user with active loans.');
+        }
+
+        if ($user->total_savings > 0) {
+            return back()->with('error', __('cannot_delete_user_with_savings', [
+                'balance' => number_format($user->total_savings, 2),
+            ]));
+        }
+
+        if ($user->hasRecordedMoney()) {
+            return back()->with('error', __('cannot_delete_user_who_recorded_money'));
         }
 
         $user->delete();
@@ -399,25 +409,6 @@ public function update(Request $request, User $user)
     }
 
     // In UserController.php, add these methods:
-
-/**
- * Generate next membership number
- */
-private function generateMembershipNumber()
-{
-    $lastMember = User::role('member')
-        ->where('membership_number', 'LIKE', 'MEM-' . date('Y') . '-%')
-        ->orderBy('id', 'desc')
-        ->first();
-
-    if ($lastMember && preg_match('/MEM-\d+-(\d+)/', $lastMember->membership_number, $matches)) {
-        $nextNumber = intval($matches[1]) + 1;
-    } else {
-        $nextNumber = 1;
-    }
-
-    return 'MEM-' . date('Y') . '-' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
-}
 
 /**
  * Generate next employee ID

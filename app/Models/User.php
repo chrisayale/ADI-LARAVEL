@@ -191,6 +191,29 @@ public function guaranteedLoans()
         return $this->hasRole('member');
     }
 
+    /**
+     * Next free membership number of the year. Deleted members keep theirs.
+     */
+    public static function nextMembershipNumber(): string
+    {
+        $prefix = 'MEM-' . date('Y') . '-';
+        $last = self::withTrashed()->where('membership_number', 'like', $prefix . '%')->pluck('membership_number')
+            ->map(fn ($number) => substr($number, strlen($prefix)))
+            ->filter(fn ($number) => ctype_digit($number) && strlen($number) <= 9)
+            ->max(fn ($number) => (int) $number) ?? 0;
+
+        return $prefix . str_pad($last + 1, 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Has this person recorded money, for a receipt to name?
+     */
+    public function hasRecordedMoney(): bool
+    {
+        return PaymentTransaction::allSaccos()->where('recorded_by', $this->id)->exists()
+            || SavingsTransaction::allSaccos()->where('recorded_by', $this->id)->exists();
+    }
+
     public function getTotalSavingsAttribute()
     {
         $deposits = $this->savingsTransactions()

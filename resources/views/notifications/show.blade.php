@@ -47,7 +47,12 @@
                     @if($notification->data)
                         <hr>
                         <h6 class="font-weight-bold">Additional Data:</h6>
-                        <pre class="bg-light p-3 rounded"><code>{{ json_encode($notification->data, JSON_PRETTY_PRINT) }}</code></pre>
+                        <dl class="bg-light p-3 rounded mb-0">
+                            @foreach((array) $notification->data as $key => $value)
+                                <dt>{{ __($key) }}</dt>
+                                <dd>{{ is_scalar($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE) }}</dd>
+                            @endforeach
+                        </dl>
                     @endif
                 </div>
             </div>

@@ -32,6 +32,11 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
+// An id is a number: anything else is an unknown page, not a database error
+foreach (['loan', 'document', 'defaulter', 'transaction', 'member', 'collector', 'zone', 'user', 'saving', 'sacco', 'requestSacco', 'repayment', 'guarantor', 'id', 'userId'] as $parameter) {
+    Route::pattern($parameter, '[0-9]{1,18}');
+}
+
 // Public routes
 Route::get('/', function () {
     return view('welcome');
@@ -64,6 +69,9 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
 
 // ==================== PROFILE ROUTES (Common for all authenticated users) ====================
+// Loan documents: the admin, the assigned treasurer and the member (checked in the controller)
+Route::middleware('auth')->get('/loans/documents/{document}/download', [AdminLoanController::class, 'downloadDocument'])->name('loans.download-document');
+
 Route::middleware('auth')->prefix('profile')->name('profile.')->group(function () {
     Route::get('/', [ProfileController::class, 'show'])->name('show');
     Route::get('/edit', [ProfileController::class, 'edit'])->name('edit');
@@ -186,9 +194,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::post('/{loan}/settle-surplus', [AdminLoanController::class, 'settleSurplus'])->name('settle-surplus');
 
 
-        // Document download route - ADD THIS
-        Route::get('/documents/{document}/download', [AdminLoanController::class, 'downloadDocument'])->name('download-document');
-
         // Defaulter management
         Route::post('/defaulters/{defaulter}/follow-up', [AdminLoanController::class, 'followUpDefaulter'])->name('defaulters.follow-up');
         Route::post('/defaulters/{defaulter}/assign', [AdminLoanController::class, 'assignDefaulter'])->name('defaulters.assign');
@@ -284,11 +289,7 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
         Route::get('/repayments', [TreasurerRepaymentController::class, 'index'])->name('repayments');
         Route::get('/assigned', [TreasurerRepaymentController::class, 'assignedLoans'])->name('assigned');
         Route::get('/{loan}/repayments', [TreasurerRepaymentController::class, 'loanRepayments'])->name('loan-repayments');
-        Route::post('/repayments/record', [TreasurerRepaymentController::class, 'recordRepayment'])->name('record-repayment');
         Route::get('/receipt/{transaction}', [TreasurerRepaymentController::class, 'printReceipt'])->name('print-receipt');
-
-        // Defaulter follow up
-        Route::post('/{loan}/follow-up', [TreasurerRepaymentController::class, 'followUp'])->name('follow-up');
     });
 
     Route::prefix('savings')->name('savings.')->group(function () {

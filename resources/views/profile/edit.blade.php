@@ -56,27 +56,27 @@
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label for="phone_number" class="form-label">{{ __('phone_number') }} <span class="text-danger">*</span></label>
+                                <label for="phone_number" class="form-label">{{ __('phone_number') }}</label>
                                 <input type="text" class="form-control @error('phone_number') is-invalid @enderror"
-                                       id="phone_number" name="phone_number" value="{{ old('phone_number', $user->phone_number) }}" required style="min-height: 44px;">
+                                       id="phone_number" name="phone_number" value="{{ old('phone_number', $user->phone_number) }}" style="min-height: 44px;">
                                 @error('phone_number')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label for="national_id" class="form-label">{{ __('national_id_passport') }} <span class="text-danger">*</span></label>
+                                <label for="national_id" class="form-label">{{ __('national_id_passport') }}</label>
                                 <input type="text" class="form-control @error('national_id') is-invalid @enderror"
-                                       id="national_id" name="national_id" value="{{ old('national_id', $user->national_id) }}" required style="min-height: 44px;">
+                                       id="national_id" name="national_id" value="{{ old('national_id', $user->national_id) }}" style="min-height: 44px;">
                                 @error('national_id')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
                             <div class="col-12">
-                                <label for="address" class="form-label">{{ __('physical_address') }} <span class="text-danger">*</span></label>
+                                <label for="address" class="form-label">{{ __('physical_address') }}</label>
                                 <textarea class="form-control @error('address') is-invalid @enderror"
-                                          id="address" name="address" rows="2" required style="min-height: 44px;">{{ old('address', $user->address) }}</textarea>
+                                          id="address" name="address" rows="2" style="min-height: 44px;">{{ old('address', $user->address) }}</textarea>
                                 @error('address')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -141,30 +141,30 @@
                         <h5 class="border-bottom pb-2 mb-4 mt-4">{{ __('next_of_kin_information') }}</h5>
                         <div class="row g-3">
                             <div class="col-12 col-md-4">
-                                <label for="next_of_kin_name" class="form-label">{{ __('next_of_kin_name') }} <span class="text-danger">*</span></label>
+                                <label for="next_of_kin_name" class="form-label">{{ __('next_of_kin_name') }}</label>
                                 <input type="text" class="form-control @error('next_of_kin_name') is-invalid @enderror"
                                        id="next_of_kin_name" name="next_of_kin_name"
-                                       value="{{ old('next_of_kin_name', $user->next_of_kin_name) }}" required style="min-height: 44px;">
+                                       value="{{ old('next_of_kin_name', $user->next_of_kin_name) }}" style="min-height: 44px;">
                                 @error('next_of_kin_name')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
                             <div class="col-12 col-md-4">
-                                <label for="next_of_kin_phone" class="form-label">{{ __('next_of_kin_phone') }} <span class="text-danger">*</span></label>
+                                <label for="next_of_kin_phone" class="form-label">{{ __('next_of_kin_phone') }}</label>
                                 <input type="text" class="form-control @error('next_of_kin_phone') is-invalid @enderror"
                                        id="next_of_kin_phone" name="next_of_kin_phone"
-                                       value="{{ old('next_of_kin_phone', $user->next_of_kin_phone) }}" required style="min-height: 44px;">
+                                       value="{{ old('next_of_kin_phone', $user->next_of_kin_phone) }}" style="min-height: 44px;">
                                 @error('next_of_kin_phone')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
                             <div class="col-12 col-md-4">
-                                <label for="next_of_kin_relationship" class="form-label">{{ __('relationship') }} <span class="text-danger">*</span></label>
+                                <label for="next_of_kin_relationship" class="form-label">{{ __('relationship') }}</label>
                                 <input type="text" class="form-control @error('next_of_kin_relationship') is-invalid @enderror"
                                        id="next_of_kin_relationship" name="next_of_kin_relationship"
-                                       value="{{ old('next_of_kin_relationship', $user->next_of_kin_relationship) }}" required style="min-height: 44px;">
+                                       value="{{ old('next_of_kin_relationship', $user->next_of_kin_relationship) }}" style="min-height: 44px;">
                                 @error('next_of_kin_relationship')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror

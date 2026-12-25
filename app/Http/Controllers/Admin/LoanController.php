@@ -615,6 +615,10 @@ class LoanController extends Controller
             return redirect()->back()->withErrors($validator);
         }
 
+        if (!in_array($loan->status, ['pending', 'under_verification'])) {
+            return redirect()->back()->with('error', __('loan_action_not_allowed'));
+        }
+
         $loan->update([
             'treasurer_id' => $request->treasurer_id,
             'status' => 'under_verification',
@@ -651,9 +655,13 @@ class LoanController extends Controller
                 ->withInput();
         }
 
+        if (!in_array($loan->status, ['pending', 'under_verification'])) {
+            return redirect()->back()->with('error', __('loan_action_not_allowed'));
+        }
+
         // Update guarantor statuses if they were verified
         if ($request->guarantors_verified) {
-            $loan->guarantors()->update(['status' => 'verified']);
+            $loan->guarantors()->update(['status' => 'approved']);
         }
 
         DB::transaction(function () use ($loan, $request) {
@@ -856,6 +864,11 @@ class LoanController extends Controller
                 ->withInput();
         }
 
+        // The money of a disbursed loan is already with the member
+        if (!in_array($loan->status, ['pending', 'under_verification', 'verified', 'approved'])) {
+            return redirect()->back()->with('error', __('loan_action_not_allowed'));
+        }
+
         $loan->update([
             'status' => 'rejected',
             'rejection_reason' => $request->rejection_reason,
@@ -917,7 +930,12 @@ public function disburse(Request $request, LoanApplication $loan)
             ->with('error', 'Only approved loans can be disbursed.');
     }
 
-    DB::transaction(function () use ($loan, $request) {
+    $disbursed = DB::transaction(function () use ($loan, $request) {
+        // A double click must not pay the loan twice
+        if (LoanApplication::whereKey($loan->id)->lockForUpdate()->value('status') !== 'approved') {
+            return false;
+        }
+
         $loan->update([
             'status' => 'disbursed',
             'disbursed_by' => auth()->id(),
@@ -940,7 +958,14 @@ public function disburse(Request $request, LoanApplication $loan)
             'recorded_by' => auth()->id(),
             'status' => 'completed'
         ]);
+
+        return true;
     });
+
+    if (!$disbursed) {
+        return redirect()->back()
+            ->with('error', 'Only approved loans can be disbursed.');
+    }
 
     return redirect()->route('admin.loans.show', $loan)
         ->with('success', 'Loan disbursed successfully.');
@@ -1034,7 +1059,9 @@ public function disburse(Request $request, LoanApplication $loan)
     public function exportReport(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'type' => 'nullable|in:completed,defaulters',
             'status' => 'nullable|string',
+            'search' => 'nullable|string|max:255',
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from'
         ]);
@@ -1043,10 +1070,18 @@ public function disburse(Request $request, LoanApplication $loan)
             return redirect()->back()->withErrors($validator);
         }
 
-        $query = LoanApplication::with(['user', 'treasurer', 'repayments']);
+        $query = LoanApplication::with(['user', 'treasurer', 'repayments'])
+            ->when($request->type === 'completed', fn ($q) => $q->where('status', 'completed'))
+            ->when($request->type === 'defaulters', fn ($q) => $q->whereHas('defaulterTracking'))
+            ->when($request->search, fn ($q, $search) => $q->whereHas('user', fn ($user) => $user
+                ->where(fn ($names) => $names->where('name', 'like', "%{$search}%")
+                    ->orWhere('membership_number', 'like', "%{$search}%"))));
 
+        // On the defaulters page, the status is the one of the follow-up
         if ($request->status && $request->status != 'all') {
-            $query->where('status', $request->status);
+            $request->type === 'defaulters'
+                ? $query->whereHas('defaulterTracking', fn ($q) => $q->where('status', $request->status))
+                : $query->where('status', $request->status);
         }
 
         if ($request->date_from) {
@@ -1057,13 +1092,37 @@ public function disburse(Request $request, LoanApplication $loan)
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
-        $loans = $query->get();
+        $loans = $query->latest()->get();
 
-        // Generate CSV or Excel report
-        // You can implement export functionality here
+        return response()->streamDownload(function () use ($loans) {
+            $file = fopen('php://output', 'w');
+            fwrite($file, "\xEF\xBB\xBF"); // Excel needs it to read the accents
 
-        return redirect()->back()
-            ->with('success', 'Report generated successfully.');
+            // A name starting with one of these signs would run as a formula in Excel
+            $text = fn ($value) => preg_match('/^[=+\-@\t\r]/', (string) $value) ? "'" . $value : (string) $value;
+
+            fputcsv($file, [
+                __('application_number'), __('member'), __('membership_number'), __('status'), __('disbursed_date'),
+                __('amount_approved'), __('total_repayable'), __('total_paid'), __('remaining_balance'),
+            ], ';', '"', '');
+
+            foreach ($loans as $loan) {
+                $paid = $loan->repayments->sum('amount_paid');
+                fputcsv($file, [
+                    $loan->application_number,
+                    $text($loan->user?->name),
+                    $text($loan->user?->membership_number),
+                    translate_status($loan->status),
+                    $loan->disbursed_at?->format('d/m/Y'),
+                    $loan->amount_approved,
+                    $loan->total_repayable,
+                    number_format($paid, 2, '.', ''),
+                    number_format(max(0, $loan->total_repayable - $paid), 2, '.', ''),
+                ], ';', '"', '');
+            }
+
+            fclose($file);
+        }, 'credits-' . date('Y-m-d') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

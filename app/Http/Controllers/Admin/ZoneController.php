@@ -128,6 +128,11 @@ class ZoneController extends Controller
                 ->with('error', "Impossible de supprimer cette zone : elle a des collecteurs assignés.");
         }
 
+        if ($zone->members()->exists()) {
+            return redirect()->route('admin.zones.index')
+                ->with('error', __('cannot_delete_zone_with_members'));
+        }
+
         $zoneName = $zone->name;
         $zone->delete();
 

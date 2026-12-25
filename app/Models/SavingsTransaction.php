@@ -36,7 +36,7 @@ class SavingsTransaction extends Model
     // Relationships
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /** The SACCO that received the money. */
@@ -47,7 +47,7 @@ class SavingsTransaction extends Model
 
     public function recorder()
     {
-        return $this->belongsTo(User::class, 'recorded_by');
+        return $this->belongsTo(User::class, 'recorded_by')->withTrashed();
     }
 
     public function approver()

@@ -123,7 +123,7 @@ class CollectorController extends Controller
 
             // Handle duplicates
             $counter = 1;
-            while (\App\Models\User::where('email', $email)->exists()) {
+            while (\App\Models\User::withTrashed()->where('email', $email)->exists()) {
                 $email = $slugName . $counter . '@adi-digital.cd';
                 $counter++;
             }
@@ -285,7 +285,7 @@ class CollectorController extends Controller
 
             // Handle duplicates
             $counter = 1;
-            while (\App\Models\User::where('email', $email)->where('id', '!=', $collector->id)->exists()) {
+            while (\App\Models\User::withTrashed()->where('email', $email)->where('id', '!=', $collector->id)->exists()) {
                 $email = $slugName . $counter . '@adi-digital.cd';
                 $counter++;
             }
@@ -352,7 +352,7 @@ class CollectorController extends Controller
                 ->with('error', "Cet utilisateur n'est pas un collecteur.");
         }
 
-        $hasTransactions = $collector->savingsTransactions()->exists();
+        $hasTransactions = $collector->hasRecordedMoney();
 
         if ($hasTransactions) {
             $collector->status = 'suspended';

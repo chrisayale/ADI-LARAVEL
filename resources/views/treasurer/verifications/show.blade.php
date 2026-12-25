@@ -322,7 +322,7 @@
                                     <tr id="document-{{ $document->id }}">
                                         <td>
                                             <i class="fas {{ $document->file_icon }} mr-2"></i>
-                                            <a href="{{ route('admin.loans.download-document', $document) }}" target="_blank">
+                                            <a href="{{ route('loans.download-document', $document) }}" target="_blank">
                                                 {{ Str::limit($document->document_name, 40) }}
                                             </a>
                                             @if($document->description)

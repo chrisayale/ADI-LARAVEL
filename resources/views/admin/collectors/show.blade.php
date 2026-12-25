@@ -228,7 +228,7 @@
     <div class="card shadow">
         <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h6 class="m-0 font-weight-bold text-primary">{{ __("recent_transactions") }}</h6>
-            <a href="{{ route("collector.transactions.index") }}" class="btn btn-sm btn-outline-primary" target="_blank" style="min-height: 44px;">
+            <a href="{{ route("admin.payments.history") }}" class="btn btn-sm btn-outline-primary" target="_blank" style="min-height: 44px;">
                 <i class="fas fa-external-link-alt"></i> {{ __("view_all") }}
             </a>
         </div>

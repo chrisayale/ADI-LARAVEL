@@ -175,7 +175,7 @@ class CollectorMemberController extends Controller
         $preselectedZone = $zones->count() === 1 ? $zones->first() : null;
 
         // Generate membership number preview
-        $membershipNumber = $this->generateMembershipNumber($saccoId);
+        $membershipNumber = User::nextMembershipNumber();
 
         return view('collector.members.create', compact(
             'collector',
@@ -254,14 +254,14 @@ class CollectorMemberController extends Controller
                 $baseEmail = $baseSlug . '@adi-digital.cd';
                 $email = $baseEmail;
                 $counter = 1;
-                while (User::where('email', $email)->exists()) {
+                while (User::withTrashed()->where('email', $email)->exists()) {
                     $email = $baseSlug . $counter . '@adi-digital.cd';
                     $counter++;
                 }
             }
 
             // Generate membership number
-            $membershipNumber = $this->generateMembershipNumber($saccoId);
+            $membershipNumber = User::nextMembershipNumber();
 
             // Handle authentication
             if ($request->auth_method === 'pin') {
@@ -302,8 +302,10 @@ class CollectorMemberController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            report($e);
+
             return redirect()->back()
-                ->with('error', 'Erreur lors de la création du membre : ' . $e->getMessage())
+                ->with('error', 'Erreur lors de la création du membre. Aucun compte n\'a été créé.')
                 ->withInput();
         }
     }
@@ -368,21 +370,6 @@ class CollectorMemberController extends Controller
             'totalWithdrawals',
             'netSavings'
         ));
-    }
-
-    /**
-     * Generate unique membership number for SACCO.
-     */
-    private function generateMembershipNumber($saccoId)
-    {
-        $sacco = Sacco::find($saccoId);
-        $prefix = $sacco ? Str::upper(Str::substr($sacco->code ?? 'MEM', 0, 4)) : 'MEM';
-        $year = Carbon::now()->year;
-        $count = User::where('sacco_id', $saccoId)
-            ->whereYear('created_at', $year)
-            ->count() + 1;
-
-        return sprintf('%s-%d-%05d', $prefix, $year, $count);
     }
 
     /**

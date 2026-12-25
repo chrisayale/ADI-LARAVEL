@@ -185,6 +185,9 @@ class SavingsController extends Controller
     }
 
     // Calculate current balance
+    DB::beginTransaction();
+    User::whereKey($request->user_id)->lockForUpdate()->first(); // one balance at a time
+
     $deposits = SavingsTransaction::where('user_id', $request->user_id)
         ->where('status', 'approved')
         ->where('transaction_type', 'deposit')
@@ -199,12 +202,12 @@ class SavingsController extends Controller
 
     // Validate withdrawal amount
     if ($request->transaction_type === 'withdrawal' && $request->amount > $currentBalance) {
+        DB::rollBack();
+
         return redirect()->back()
             ->with('error', 'Insufficient balance. Current balance: CDF ' . number_format($currentBalance, 2))
             ->withInput();
     }
-
-    DB::beginTransaction();
 
     try {
         // Calculate new balance
@@ -251,7 +254,7 @@ class SavingsController extends Controller
         Log::error('Bindings: ' . json_encode($e->getBindings()));
 
         return redirect()->back()
-            ->with('error', 'Database error: ' . $e->getMessage())
+            ->with('error', 'Failed to record transaction. Please try again.')
             ->withInput();
 
     } catch (\Exception $e) {
@@ -260,7 +263,7 @@ class SavingsController extends Controller
         Log::error('Stack trace: ' . $e->getTraceAsString());
 
         return redirect()->back()
-            ->with('error', 'Failed to record transaction. Error: ' . $e->getMessage())
+            ->with('error', 'Failed to record transaction. Please try again.')
             ->withInput();
     }
 }
@@ -386,6 +389,23 @@ class SavingsController extends Controller
         DB::beginTransaction();
 
         try {
+            // Lock the member: two pending withdrawals must not both use the same balance
+            $member = User::withTrashed()->lockForUpdate()->findOrFail($saving->user_id);
+            $saving->refresh();
+            $isWithdrawal = $saving->transaction_type === 'withdrawal';
+            $error = $saving->status !== 'pending' ? 'Only pending transactions can be approved.'
+                : ($isWithdrawal && $saving->amount > $member->total_savings ? __('withdrawal_exceeds_balance', [
+                    'balance' => number_format($member->total_savings, 2),
+                ]) : null);
+
+            if ($error) {
+                DB::rollBack();
+
+                return redirect()->back()->with('error', $error);
+            }
+
+            $saving->balance_after = $member->total_savings + ($isWithdrawal ? -$saving->amount : $saving->amount);
+
             // Generate receipt number
             $receiptNumber = 'RCT-' . date('Ymd') . '-' . str_pad($saving->id, 6, '0', STR_PAD_LEFT);
 

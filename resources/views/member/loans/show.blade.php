@@ -329,7 +329,6 @@
             <div class="card shadow mb-4">
                 <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h6 class="m-0 font-weight-bold text-primary">{{ __('uploaded_documents') }}</h6>
-                    <a href="{{ route('member.loans.documents', $loan) }}" class="btn btn-sm btn-primary" style="min-height: 44px;">{{ __('view_all') }}</a>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive table-responsive-custom">
@@ -352,7 +351,7 @@
                                         {{ Str::limit($document->document_name, 30) }}
                                     </td>
                                     <td data-label="{{ __('category') }}">
-                                        <span class="badge bg-info px-3 py-2">{{ str_replace('_', ' ', ucfirst($document->category)) }}</span>
+                                        <span class="badge bg-info px-3 py-2">{{ __('document_category_' . $document->category) }}</span>
                                     </td>
                                     <td data-label="{{ __('size') }}">{{ $document->formatted_size }}</td>
                                     <td data-label="{{ __('uploaded') }}">{{ $document->created_at->format('d M Y') }}</td>
@@ -369,7 +368,7 @@
                                         </span>
                                     </td>
                                     <td data-label="{{ __('action') }}">
-                                        <a href="{{ route('admin.loans.download-document', $document) }}"
+                                        <a href="{{ route('loans.download-document', $document) }}"
                                            target="_blank"
                                            class="btn btn-sm btn-primary" style="min-height: 44px; min-width: 44px;">
                                             <i class="fas fa-download"></i> {{ __('view') }}

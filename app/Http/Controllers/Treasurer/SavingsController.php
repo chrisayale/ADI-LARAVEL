@@ -102,6 +102,9 @@ class SavingsController extends Controller
         }
 
         // Calculate current balance
+        DB::beginTransaction();
+        User::whereKey($request->user_id)->lockForUpdate()->first(); // one balance at a time
+
         $deposits = SavingsTransaction::where('user_id', $request->user_id)
             ->where('status', 'approved')
             ->where('transaction_type', 'deposit')
@@ -116,12 +119,12 @@ class SavingsController extends Controller
 
         // Validate withdrawal amount
         if ($request->transaction_type === 'withdrawal' && $request->amount > $currentBalance) {
+            DB::rollBack();
+
             return redirect()->back()
                 ->with('error', 'Insufficient balance. Current balance: CDF ' . number_format($currentBalance, 2))
                 ->withInput();
         }
-
-        DB::beginTransaction();
 
         try {
             // Calculate new balance

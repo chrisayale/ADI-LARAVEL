@@ -234,7 +234,7 @@
                                             @elseif($loan->amortization_method == 'constant_capital')
                                                 {{ __('constant_capital_method') }}
                                             @else
-                                                {{ __('amortization_method_' . $loan->amortization_method) }}
+                                                {{ __($loan->amortization_method) }}
                                             @endif
                                         </span>
                                     </td>
@@ -433,7 +433,7 @@
                 <div class="card-body">
                     <div class="row">
                         <div class="col-12 col-md-4 mb-3 mb-md-0">
-                            <strong>{{ __('type') }}:</strong> {{ __('collateral_type_' . $loan->collateral_type) }}
+                            <strong>{{ __('type') }}:</strong> {{ __($loan->collateral_type) }}
                         </div>
                         <div class="col-12 col-md-4 mb-3 mb-md-0">
                             <strong>{{ __('value') }}:</strong> CDF {{ number_format($loan->collateral_value, 2) }}
@@ -481,7 +481,7 @@
                                             @endif
                                         </td>
                                         <td data-label="{{ __('category') }}">
-                                            <span class="badge bg-info px-3 py-2">{{ __('document_category.' . $document->category) }}</span>
+                                            <span class="badge bg-info px-3 py-2">{{ __('document_category_' . $document->category) }}</span>
                                         </td>
                                         <td data-label="{{ __('size') }}">{{ $document->formatted_size }}</td>
                                         <td data-label="{{ __('status') }}">
@@ -512,7 +512,7 @@
                                             <small class="text-muted">{{ __('by') }} {{ $document->uploader->name ?? __('n_a') }}</small>
                                         </td>
                                         <td data-label="{{ __('action') }}">
-                                            <a href="{{ route('admin.loans.download-document', $document) }}"
+                                            <a href="{{ route('loans.download-document', $document) }}"
                                                target="_blank"
                                                class="btn btn-sm btn-primary" style="min-height: 44px;">
                                                 <i class="fas fa-download"></i> {{ __('view') }}
@@ -1307,3 +1307,4 @@
         }
     }
 </style>
+@endpush

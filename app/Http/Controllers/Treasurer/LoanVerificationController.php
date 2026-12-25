@@ -118,6 +118,10 @@ class LoanVerificationController extends Controller
                 ->with('error', 'This loan is not assigned to you.');
         }
 
+        if ($loan->status !== 'under_verification') {
+            return redirect()->back()->with('error', __('loan_action_not_allowed'));
+        }
+
         // Determine if collateral verification is required
         // For 'pato_ndogo' method, collateral is optional if loan has no collateral
         $isPatoNdogoWithoutCollateral = ($loan->amortization_method === 'pato_ndogo' && !$loan->has_collateral);
@@ -189,6 +193,10 @@ class LoanVerificationController extends Controller
         if ($loan->treasurer_id != auth()->id()) {
             return redirect()->back()
                 ->with('error', 'This loan is not assigned to you.');
+        }
+
+        if ($loan->status !== 'under_verification') {
+            return redirect()->back()->with('error', __('loan_action_not_allowed'));
         }
 
         $validator = Validator::make($request->all(), [

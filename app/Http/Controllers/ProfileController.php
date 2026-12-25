@@ -53,21 +53,19 @@ class ProfileController extends Controller
         $rules = [
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
-            'phone_number' => 'required|string|max:20',
-            'address' => 'required|string',
-            'national_id' => 'required|string|unique:users,national_id,' . $user->id,
-            'next_of_kin_name' => 'required|string|max:255',
-            'next_of_kin_phone' => 'required|string|max:20',
-            'next_of_kin_relationship' => 'required|string|max:100',
+            'phone_number' => 'nullable|string|max:20',
+            'address' => 'nullable|string',
+            'national_id' => 'nullable|string|unique:users,national_id,' . $user->id,
+            'next_of_kin_name' => 'nullable|string|max:255',
+            'next_of_kin_phone' => 'nullable|string|max:20',
+            'next_of_kin_relationship' => 'nullable|string|max:100',
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ];
 
         // Add role-specific validation rules
         if ($user->hasRole('member')) {
-            $rules['membership_number'] = 'nullable|string|unique:users,membership_number,' . $user->id;
             $rules['membership_date'] = 'nullable|date';
         } elseif ($user->hasRole('treasurer')) {
-            $rules['employee_id'] = 'nullable|string|unique:users,employee_id,' . $user->id;
             $rules['employment_date'] = 'nullable|date';
             $rules['position'] = 'nullable|string|max:255';
         }
@@ -93,16 +91,14 @@ class ProfileController extends Controller
 
         // Add role-specific fields
         if ($user->hasRole('member')) {
-            $updateData['membership_number'] = $request->membership_number;
             $updateData['membership_date'] = $request->membership_date;
         } elseif ($user->hasRole('treasurer')) {
-            $updateData['employee_id'] = $request->employee_id;
             $updateData['employment_date'] = $request->employment_date;
             $updateData['position'] = $request->position;
         }
 
         // Handle password update if provided
-        if ($request->filled('current_password') && $request->filled('new_password')) {
+        if ($request->filled('current_password') || $request->filled('new_password')) {
             $validator = Validator::make($request->all(), [
                 'current_password' => 'required|current_password',
                 'new_password' => 'required|string|min:8|confirmed',

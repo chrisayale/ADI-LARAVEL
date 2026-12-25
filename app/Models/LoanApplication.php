@@ -51,7 +51,12 @@ class LoanApplication extends Model
         'surplus_to_savings',
         'surplus_refunded',
         'surplus_settled_at',
-        'surplus_settled_by'
+        'surplus_settled_by',
+        'created_by',
+        'assigned_at',
+        'rejection_reason',
+        'rejected_by',
+        'rejected_at',
     ];
 
     protected $casts = [
@@ -69,6 +74,8 @@ class LoanApplication extends Model
         'surplus_refunded' => 'decimal:2',
         'surplus_settled_at' => 'datetime',
         'has_collateral' => 'boolean',
+        'assigned_at' => 'datetime',
+        'rejected_at' => 'datetime',
         'verified_at' => 'datetime',
         'approved_at' => 'datetime',
         'disbursed_at' => 'datetime',
@@ -81,7 +88,7 @@ class LoanApplication extends Model
     // Relationships
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function treasurer()
@@ -527,6 +534,16 @@ public function createRepaymentSchedule()
         };
     }
 }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
+    }
+
+    public function rejector()
+    {
+        return $this->belongsTo(User::class, 'rejected_by')->withTrashed();
+    }
 
     public function verifier()
     {
