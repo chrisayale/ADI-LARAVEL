@@ -34,14 +34,14 @@ class AppServiceProvider extends ServiceProvider
                 $saccoId = Auth::user()->sacco_id;
 
                 $loanCounts = [
-                    'countDemandes' => LoanApplication::where('sacco_id', $saccoId)->count(),
+                    'countDemandes' => LoanApplication::where('sacco_id', $saccoId)->whereIn('status', LoanApplication::GRANTED)->count(),
                     'countPending' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'pending')->count(),
                     'countUnderReview' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'under_verification')->count(),
                     'countVerified' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'verified')->count(),
                     'countApproved' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'approved')->count(),
                     'countDisbursed' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'disbursed')->count(),
                     'countCompleted' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'completed')->count(),
-                    'countDefault' => LoanApplication::where('sacco_id', $saccoId)->where('status', 'defaulted')->count(),
+                    'countDefault' => LoanApplication::where('sacco_id', $saccoId)->late()->count(),
                 ];
 
                 $view->with($loanCounts);

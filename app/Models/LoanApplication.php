@@ -628,6 +628,29 @@ public function createRepaymentSchedule()
         return $query->where('status', 'defaulted');
     }
 
+    /** Loans given to a member, or ready to be. */
+    public const GRANTED = ['approved', 'disbursed', 'completed', 'defaulted'];
+
+    /** Loans on which members still owe money. */
+    public const RUNNING = ['disbursed', 'defaulted'];
+
+    /** Running loans with at least one installment past its date. */
+    public function scopeLate($query)
+    {
+        return $query->whereIn('status', self::RUNNING)->whereHas('repayments', fn ($repayments) => $repayments->overdue());
+    }
+
+    /** Adds late_since, the date of the oldest installment not paid on time. */
+    public function scopeWithLateSince($query)
+    {
+        return $query->withMin(['repayments as late_since' => fn ($repayments) => $repayments->overdue()], 'due_date');
+    }
+
+    public function getLateDaysAttribute(): int
+    {
+        return $this->late_since ? (int) round(\Carbon\Carbon::parse($this->late_since)->startOfDay()->diffInDays(today())) : 0;
+    }
+
     public function scopeActive($query)
     {
         return $query->whereIn('status', ['disbursed', 'approved']);

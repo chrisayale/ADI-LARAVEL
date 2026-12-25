@@ -189,7 +189,7 @@
                         <i class="fas fa-check-circle me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('verified') }}</span>
                         @if($countVerified > 0)
-                            <span class="sidebar-badge bg-success bg-opacity-25 text-success">{{ $countVerified }}</span>
+                            <span class="sidebar-badge bg-success">{{ $countVerified }}</span>
                         @endif
                     </a>
                 </li>
@@ -428,7 +428,7 @@
                         <i class="fas fa-check me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('verified') }}</span>
                         @if($countVerified > 0)
-                            <span class="sidebar-badge bg-success bg-opacity-25 text-success">{{ $countVerified }}</span>
+                            <span class="sidebar-badge bg-success">{{ $countVerified }}</span>
                         @endif
                     </a>
                 </li>

@@ -204,8 +204,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
 
         // Defaulter management
-        Route::post('/defaulters/{defaulter}/follow-up', [AdminLoanController::class, 'followUpDefaulter'])->name('defaulters.follow-up');
-        Route::post('/defaulters/{defaulter}/assign', [AdminLoanController::class, 'assignDefaulter'])->name('defaulters.assign');
+        Route::post('/{loan}/follow-up', [AdminLoanController::class, 'followUp'])->name('follow-up');
+        Route::post('/{loan}/follow-up/assign', [AdminLoanController::class, 'assignFollowUp'])->name('follow-up.assign');
 
         // Bulk operations
         Route::post('/bulk-assign-treasurer', [AdminLoanController::class, 'bulkAssignTreasurer'])->name('bulk-assign-treasurer');

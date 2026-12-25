@@ -79,7 +79,6 @@ class DashboardController extends Controller
             ->with(['user', 'repayments' => fn ($repayments) => $this->late($repayments)])
             ->orderBy('late_since')->take(5)->get()
             ->each(function (LoanApplication $loan) {
-                $loan->late_days = (int) round(\Carbon\Carbon::parse($loan->late_since)->startOfDay()->diffInDays(today()));
                 $loan->late_amount = $loan->collectionSummary()['total'];
             });
     }
