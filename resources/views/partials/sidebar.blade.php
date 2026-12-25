@@ -2,7 +2,7 @@
     <!-- Sidebar Header -->
     <div class="sidebar-header text-center py-3 px-3 border-bottom border-white-10">
         <div class="d-flex align-items-center justify-content-center mb-2">
-            <img src="{{ asset('logo.png') }}" alt="ADI-digital" class="d-block" style="width: 48px; height: 48px;">
+            <img src="{{ asset('logo-small.png') }}" alt="ADI-digital" class="d-block" style="width: 48px; height: 48px;">
         </div>
         <h6 class="mb-0 fw-bold text-white" style="font-size: 14px;">{{ auth()->check() ? auth()->user()->name : 'Guest' }}</h6>
         @if(auth()->check() && auth()->user()->membership_number)

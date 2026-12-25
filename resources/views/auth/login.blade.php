@@ -68,7 +68,7 @@
 <main class="lg">
     <div class="lg-side">
         <div class="lg-side-in">
-            <a class="lg-brand" href="{{ url('/') }}"><img src="{{ asset('logo.png') }}" alt="">ADI-digital</a>
+            <a class="lg-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png') }}" alt="">ADI-digital</a>
             <div class="lg-text">
                 <h2>{{ __('lg_side_title') }}</h2>
                 <ul class="lg-roles">
@@ -92,7 +92,7 @@
         </div>
 
         <div class="lg-box">
-            <a class="lg-brand" href="{{ url('/') }}"><img src="{{ asset('logo.png') }}" alt="">ADI-digital</a>
+            <a class="lg-brand" href="{{ url('/') }}"><img src="{{ asset('logo-small.png') }}" alt="">ADI-digital</a>
             <h1>{{ __('lg_title') }}</h1>
             <p class="lg-intro">{{ __('lg_intro') }}</p>
 

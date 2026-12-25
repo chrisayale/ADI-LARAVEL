@@ -803,7 +803,7 @@
                 <div class="auth-header mt-4">
 
                     <div class="auth-logo">
-                            <img src="{{ asset('logo.png') }}" alt="ADI-digital" class="d-block" style="width: 100%; height: 100%; object-fit: contain;">
+                            <img src="{{ asset('logo-small.png') }}" alt="ADI-digital" class="d-block" style="width: 100%; height: 100%; object-fit: contain;">
                         </div>
                         <h2>ADI-digital</h2>
                     <p>@yield('subtitle', __('member_management_system'))</p>

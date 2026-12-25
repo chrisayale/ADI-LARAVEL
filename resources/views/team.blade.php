@@ -1,4 +1,4 @@
-@extends('layouts.guest')
+@extends('layouts.guest-animated')
 
 @section('title', 'Our Team - ADI-digital')
 

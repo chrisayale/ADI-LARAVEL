@@ -48,4 +48,13 @@ class PublicPagesTest extends TestCase
         $this->get('/team')->assertRedirect('/');
         $this->get('/testimonials')->assertRedirect('/');
     }
+
+    public function test_public_pages_stay_light_for_slow_connections(): void
+    {
+        foreach (['/', '/services', '/login'] as $page) {
+            $this->get($page)->assertOk()->assertSee('logo-small.png')
+                ->assertDontSee('logo.png')->assertDontSee('preloader')->assertDontSee('<script src=', false);
+        }
+        $this->assertLessThan(40000, filesize(public_path('logo-small.png')));
+    }
 }
