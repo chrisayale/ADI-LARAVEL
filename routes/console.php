@@ -32,5 +32,5 @@ Artisan::command('whatsapp:statements', function (App\Services\WhatsApp\Notifier
 Schedule::command('whatsapp:send')->everyMinute()->withoutOverlapping(10)->runInBackground();
 Schedule::command('whatsapp:morning')->dailyAt('07:00');
 Schedule::command('whatsapp:reminders')->dailyAt('08:00');
-Schedule::command('whatsapp:evening')->dailyAt('20:00');
+Schedule::command('whatsapp:evening')->dailyAt('21:00')->timezone('Africa/Lubumbashi'); // GMT+2
 Schedule::command('whatsapp:statements')->monthlyOn(1, '09:00');
