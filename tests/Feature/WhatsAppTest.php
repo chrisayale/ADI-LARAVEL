@@ -371,6 +371,39 @@ class WhatsAppTest extends TestCase
 
     // ---------- super admin
 
+    public function test_the_super_admin_turns_the_bot_off_and_on(): void
+    {
+        $member = $this->users['member'];
+        $boss = User::forceCreate(['name' => 'Boss', 'email' => 'boss@example.test', 'password' => bcrypt('x'), 'status' => 'active'])->assignRole('super_admin');
+        $page = '/super-admin/whatsapp';
+
+        $this->actingAs($this->users['admin'])->post("{$page}/bot", ['enabled' => 0])->assertForbidden();
+        $this->assertStringContainsString('Amina', $this->write('menu'));
+
+        $this->actingAs($boss)->get($page)->assertSee('Désactiver le chatbot');
+        $this->post("{$page}/bot", [])->assertSessionHasErrors('enabled');
+        $this->post("{$page}/bot", ['enabled' => 0])->assertRedirect($page)->assertSessionHas('success');
+        $this->get($page)->assertSee('Activer le chatbot')->assertDontSee('wp_bot');
+
+        foreach (['menu', '1', 'n\'importe quoi'] as $text) {
+            $this->assertSame('', $this->write($text));
+        }
+        $this->assertSame('', $this->write('stop', '+243970000099'));
+
+        // Notifications still go out, without offering the menu, and can still be stopped
+        $this->saving($member, 5000);
+        $body = WhatsAppMessage::sole()->body;
+        $this->assertStringContainsString('STOP', $body);
+        $this->assertStringNotContainsString('MENU', $body);
+        $this->assertNotSame('', $this->write('STOP'));
+        $this->assertFalse((bool) $member->fresh()->whatsapp_notifications);
+        $this->assertNotSame('', $this->write('reprendre'));
+        $this->assertTrue((bool) $member->fresh()->whatsapp_notifications);
+
+        $this->actingAs($boss)->post("{$page}/bot", ['enabled' => 1])->assertSessionHas('success');
+        $this->assertStringContainsString('Amina', $this->write('menu'));
+    }
+
     public function test_only_the_super_admin_manages_the_number(): void
     {
         foreach (['admin', 'treasurer', 'collector', 'member'] as $role) {

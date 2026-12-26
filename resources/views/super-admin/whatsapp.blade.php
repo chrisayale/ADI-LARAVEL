@@ -48,6 +48,21 @@
         @endif
     </div>
 
+    <div class="sd-box">
+        <h2>{{ __('wp_bot') }}</h2>
+        <div class="wp-line" style="margin-top: 14px">
+            <div>
+                <span @class(['sd-state', 'off' => ! $bot])>{{ __($bot ? 'wp_bot_on' : 'wp_bot_off') }}</span>
+                <p style="margin: 8px 0 0; max-width: 60ch">{{ __($bot ? 'wp_bot_on_help' : 'wp_bot_off_help') }}</p>
+            </div>
+            <form method="POST" action="{{ route('super-admin.whatsapp.bot') }}">
+                @csrf
+                <input type="hidden" name="enabled" value="{{ $bot ? 0 : 1 }}">
+                <button type="submit" @class(['sd-btn', 'light' => $bot])>{{ __($bot ? 'wp_bot_disable' : 'wp_bot_enable') }}</button>
+            </form>
+        </div>
+    </div>
+
     @if ($status['state'] === 'connected')
         <div class="sd-box">
             <h2>{{ __('wp_test') }}</h2>

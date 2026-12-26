@@ -134,7 +134,7 @@ class Notifier
         return (bool) WhatsAppMessage::insertOrIgnore([
             'user_id' => $user->id,
             'phone' => $phone,
-            'body' => mb_strimwidth("{$hello}\n\n{$text}", 0, 3500, '…') . "\n\n_{$sacco}_\n" . $this->text('wa_footer'),
+            'body' => mb_strimwidth("{$hello}\n\n{$text}", 0, 3500, '…') . "\n\n_{$sacco}_\n" . $this->text(Bot::enabled() ? 'wa_footer' : 'wa_footer_no_bot'),
             'event_key' => $event,
             'status' => 'pending',
             'available_at' => now(),

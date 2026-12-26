@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\WhatsAppMessage;
+use App\Services\WhatsApp\Bot;
 use App\Services\WhatsApp\Gateway;
 use App\Services\WhatsApp\Notifier;
 use App\Services\WhatsApp\SendResult;
@@ -22,6 +23,7 @@ class WhatsAppController extends Controller
     {
         return view('super-admin.whatsapp', [
             'status' => $this->describe(),
+            'bot' => Bot::enabled(),
             'counts' => WhatsAppMessage::where('created_at', '>=', now()->subDays(7))->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             // Without the text: it holds the amounts of the members
             'messages' => WhatsAppMessage::with('user.sacco')->latest('id')->limit(15)->get(),
@@ -41,6 +43,15 @@ class WhatsAppController extends Controller
     public function unlink()
     {
         return $this->back($this->gateway->unlink(), 'wp_unlinked');
+    }
+
+    public function bot(Request $request)
+    {
+        $request->validate(['enabled' => 'required|boolean']);
+        $on = $request->boolean('enabled');
+        Bot::enable($on);
+
+        return $this->back(true, $on ? 'wp_bot_enabled' : 'wp_bot_disabled');
     }
 
     public function test(Request $request)

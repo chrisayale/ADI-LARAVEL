@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Models\AppSetting;
 use App\Models\LoanApplication;
 use App\Models\MemberNotification;
 use App\Models\PaymentTransaction;
@@ -32,6 +33,17 @@ class Bot
         'resume' => ['reprendre'],
     ];
 
+    /** On until the super admin turns it off. Notifications and codes do not depend on it. */
+    public static function enabled(): bool
+    {
+        return AppSetting::whereKey('whatsapp_bot')->value('value') !== '0';
+    }
+
+    public static function enable(bool $on): void
+    {
+        AppSetting::updateOrCreate(['key' => 'whatsapp_bot'], ['value' => $on ? '1' : '0']);
+    }
+
     /** @return string the answer, empty to stay silent */
     public function answer(string $from, string $text): string
     {
@@ -41,14 +53,21 @@ class Bot
             return '';
         }
 
-        $members = PhoneCodes::members($phone);
-        if ($members->isEmpty()) {
-            return Cache::add("wa-bot:unknown:{$phone}", 1, now()->addDay()) ? $this->text('unknown') : '';
-        }
-
         $text = trim($text);
         $word = trim(preg_replace('/[^a-z0-9 ]+/', ' ', Str::lower(Str::ascii($text))));
         $action = collect(self::WORDS)->search(fn (array $words) => in_array($word, $words, true)) ?: null;
+
+        // Turned off: silence, but a member can always stop the notifications, which still go out
+        $enabled = self::enabled();
+        if (! $enabled && ! in_array($action, ['stop', 'resume'], true)) {
+            return '';
+        }
+
+        $members = PhoneCodes::members($phone);
+        if ($members->isEmpty()) {
+            return $enabled && Cache::add("wa-bot:unknown:{$phone}", 1, now()->addDay()) ? $this->text('unknown') : '';
+        }
+
         $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];
 
         if ($action === 'stop' || $action === 'resume') {
