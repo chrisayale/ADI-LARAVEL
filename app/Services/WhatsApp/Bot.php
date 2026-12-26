@@ -22,6 +22,8 @@ use Illuminate\Support\Str;
  */
 class Bot
 {
+    private const STAFF = ['super_admin', 'admin', 'boss', 'treasurer', 'collector'];
+
     private const MINUTES = 30; // a conversation is forgotten after this
 
     private const WORDS = [
@@ -75,7 +77,8 @@ class Bot
         $members = PhoneCodes::members($phone);
         $isGuarantor = LoanGuarantor::allSaccos()->where('phone', $phone)->where('status', '!=', 'rejected')->exists();
 
-        $staff = User::withPhone($phone)->role(['admin', 'treasurer', 'collector', 'boss'])->where('status', 'active')->pluck('id')->all();
+        $employees = User::withPhone($phone)->role(self::STAFF)->with(['roles', 'sacco'])->orderBy('id')->get();
+        $staff = $employees->where('status', 'active')->modelKeys();
 
         if (in_array($action, ['stop', 'resume'], true) && ($isGuarantor || $staff || $members->isNotEmpty() || WhatsAppMessage::where('phone', $phone)->exists())) {
             User::whereKey([...$members->modelKeys(), ...$staff])->update(['whatsapp_notifications' => $action === 'resume']);
@@ -96,7 +99,9 @@ class Bot
             // Whatever the conversation was about, it goes on afterwards
             return $bosses->map(fn (User $boss) => app(EveningReports::class)->now($boss))->implode("\n\n");
         }
-        if ($new = (new Newcomer)->answer($phone, $chat, $text, $word, $members->isNotEmpty())) {
+        // Someone who works for a SACCO already has an account: no question about joining or creating one
+        $isEmployee = $members->isEmpty() && $employees->isNotEmpty();
+        if (! $isEmployee && $new = (new Newcomer)->answer($phone, $chat, $text, $word, $members->isNotEmpty())) {
             return $this->keep($phone, $chat['user'], $new[1], $new[0], $new[2]);
         }
 
@@ -106,9 +111,15 @@ class Bot
                 return '';
             }
 
-            return $this->keep($phone, null, 'new_menu', $isGuarantor || $staff
-                ? ($isGuarantor ? $this->guarantees($phone) : $this->text('staff') . ($bosses->isNotEmpty() ? "\n\n" . $this->text('boss') : '')) . "\n\n" . $this->text('new_menu')
-                : $this->text('unknown'));
+            if ($isEmployee) {
+                return $this->keep($phone, null, null, implode("\n\n", array_filter([
+                    $this->employee($employees),
+                    $bosses->isNotEmpty() ? $this->text('boss') : null,
+                    $isGuarantor ? $this->guarantees($phone) : null,
+                ])));
+            }
+
+            return $this->keep($phone, null, 'new_menu', $isGuarantor ? $this->guarantees($phone) . "\n\n" . $this->text('new_menu') : $this->text('unknown'));
         }
 
         $member = $members->count() === 1 ? $members->first() : $members->find($chat['user']);
@@ -144,6 +155,19 @@ class Bot
             'newcomer' => $this->remember($phone, $member, 'new_menu', $this->back($this->text('new_menu'))),
             default => $this->remember($phone, $member, null, ($text === '' ? $this->text('text_only') : $this->text('not_understood')) . "\n\n" . $this->menu($member, $members)),
         };
+    }
+
+    /** The accounts of someone who works for a SACCO. */
+    private function employee(Collection $employees): string
+    {
+        $active = $employees->where('status', 'active');
+        $lines = ($active->isEmpty() ? $employees : $active)->map(fn (User $user) => $this->text($active->isEmpty() ? 'staff_closed' : 'staff_account', [
+            'role' => __(collect(self::STAFF)->first(fn (string $role) => $user->hasRole($role)), [], Notifier::LOCALE),
+            'sacco' => $user->sacco?->name ?? 'ADI',
+        ]));
+
+        return $this->text('staff_hello', ['name' => strtok($employees->first()->name, ' ')]) . "\n\n" . $lines->unique()->implode("\n")
+            . ($active->isEmpty() ? '' : "\n\n" . $this->text('staff', ['url' => route('login')]));
     }
 
     /** 12 becomes 1️⃣2️⃣ */

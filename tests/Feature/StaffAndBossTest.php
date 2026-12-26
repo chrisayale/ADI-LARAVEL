@@ -346,4 +346,32 @@ class StaffAndBossTest extends TestCase
         $ids = [$staff('treasurer')->employee_id, $staff('boss')->employee_id, $staff('treasurer')->employee_id, $staff('collector')->employee_id];
         $this->assertCount(4, array_unique($ids));
     }
+
+    public function test_someone_who_works_for_a_sacco_is_never_asked_to_join_or_create_one(): void
+    {
+        $phones = ['collector' => '+243970000061', 'treasurer' => '+243970000062', 'admin' => '+243970000063'];
+        foreach ($phones as $role => $phone) {
+            $this->users[$role]->forceFill(['name' => 'Nathalie Agent', 'phone_number' => $phone])->save();
+        }
+        $this->boss();
+        $names = ['collector' => 'Collecteur', 'treasurer' => 'Trésorier', 'admin' => 'Administrateur', 'boss' => 'Boss'];
+        foreach ($phones + ['boss' => '+243970000080'] as $role => $phone) {
+            // Even with the numbers and the words of that menu
+            foreach (['Bonjour', '1', '2', '8', 'devenir membre', 'créer un sacco', 'ok'] as $text) {
+                $answer = $this->write($text, $phone);
+                $this->assertStringContainsString("Votre compte *{$names[$role]}* est ouvert chez *SACCO A*", $answer);
+                $this->assertStringContainsString('/login', $answer);
+                $this->assertDoesNotMatchRegularExpression('/Devenir membre|Créer un SACCO|aucun SACCO|wa_|:(name|role|sacco|url)\b/', $answer);
+            }
+        }
+
+        // A closed account still exists
+        $this->users['collector']->update(['status' => 'suspended']);
+        $answer = $this->write('Bonjour', $phones['collector']);
+        $this->assertStringContainsString('n\'est pas actif', $answer);
+        $this->assertStringNotContainsString('Devenir membre', $answer);
+
+        // Someone without any account keeps the menu
+        $this->assertStringContainsString('Devenir membre', $this->write('Bonjour', '+243970000055'));
+    }
 }

@@ -433,7 +433,7 @@ class WhatsAppTest extends TestCase
     public function test_the_staff_can_stop_the_reports(): void
     {
         $this->staffWithPhones();
-        $this->assertStringContainsString('agent du SACCO', $this->write('bonjour', '+243970000061'));
+        $this->assertStringContainsString('Votre compte *', $this->write('bonjour', '+243970000061'));
         $this->assertStringContainsString('ne recevrez plus', $this->write('stop', '+243970000061'));
         app(MorningReports::class)->write();
         $this->assertSame('', $this->reportsOf('collector'));
@@ -496,7 +496,7 @@ class WhatsAppTest extends TestCase
         // Unknown, inactive and staff numbers open nothing, whatever they write
         $this->users['treasurer']->forceFill(['phone_number' => '+243970000003'])->save();
         $other->forceFill(['status' => 'inactive'])->save();
-        foreach (['+243970000002' => 'n\'appartient à aucun SACCO', '+243970000003' => 'agent du SACCO', '+243970000009' => 'n\'appartient à aucun SACCO'] as $number => $answer) {
+        foreach (['+243970000002' => 'n\'appartient à aucun SACCO', '+243970000003' => 'Votre compte *', '+243970000009' => 'n\'appartient à aucun SACCO'] as $number => $answer) {
             $this->assertStringContainsString($answer, $this->write('1', $number));
             $again = $this->write('solde', $number);
             $this->assertStringContainsString($answer, $again);
