@@ -71,7 +71,7 @@ class Bot
         $members = PhoneCodes::members($phone);
         $isGuarantor = LoanGuarantor::allSaccos()->where('phone', $phone)->where('status', '!=', 'rejected')->exists();
 
-        $staff = User::withPhone($phone)->role(['admin', 'treasurer', 'collector'])->where('status', 'active')->pluck('id')->all();
+        $staff = User::withPhone($phone)->role(['admin', 'treasurer', 'collector', 'boss'])->where('status', 'active')->pluck('id')->all();
 
         if (in_array($action, ['stop', 'resume'], true) && ($isGuarantor || $staff || $members->isNotEmpty() || WhatsAppMessage::where('phone', $phone)->exists())) {
             User::whereKey([...$members->modelKeys(), ...$staff])->update(['whatsapp_notifications' => $action === 'resume']);

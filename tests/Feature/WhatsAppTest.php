@@ -231,9 +231,12 @@ class WhatsAppTest extends TestCase
         $grace->update(['status' => 'active']);
         $this->assertSame(1, WhatsAppMessage::count());
 
-        // The staff is not concerned, and a member created by a collector is
+        // The staff gets its access, and a member created by a collector is welcomed too
         $this->post('/admin/users', ['role' => 'treasurer', 'phone_number' => '+243970000079', 'national_id' => 'N-79', 'name' => 'Tresor'] + $form)->assertSessionHas('success');
-        $this->assertSame(1, WhatsAppMessage::count());
+        $this->assertSame(2, WhatsAppMessage::count());
+        // Without the link, whose signature may hold any digits
+        $body = WhatsAppMessage::where('phone', '+243970000079')->sole()->body;
+        $this->assertStringNotContainsString('7391', preg_replace('~https?://\S+~', '', $body), $body);
         $this->actingAs($this->users['collector'])->post('/collector/members', ['name' => 'Jeanne', 'phone_number' => '+243970000080', 'zone_id' => $this->users['collector']->zone_id,
             'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'])->assertSessionHas('success');
         $this->assertSame('+243970000080', WhatsAppMessage::latest('id')->first()->phone);

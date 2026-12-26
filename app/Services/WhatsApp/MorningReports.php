@@ -39,13 +39,13 @@ class MorningReports
             $zones = Zone::allSaccos()->with('collectors')->where('sacco_id', $sacco->id)->orderBy('name')->get();
             $rows = $this->rows($sacco);
 
-            return $collectors->sum(fn (User $collector) => $this->send($collector, 'collector', fn () => $this->forCollector($collector, $zones, $rows)))
-                + $treasurers->sum(fn (User $treasurer) => $this->send($treasurer, 'treasurer', fn () => $this->forTreasurer($zones, $rows)));
+            return $collectors->sum(fn (User $collector) => $this->send($collector, 'morning:collector', fn () => $this->forCollector($collector, $zones, $rows)))
+                + $treasurers->sum(fn (User $treasurer) => $this->send($treasurer, 'morning:treasurer', fn () => $this->forTreasurer($zones, $rows)));
         });
     }
 
     /** The figures of every active member, computed like the collector's page. */
-    private function rows(Sacco $sacco): Collection
+    public function rows(Sacco $sacco): Collection
     {
         $members = User::role('member')->where('sacco_id', $sacco->id)->where('status', 'active')->orderBy('name')->orderBy('id')->get();
         $loans = LoanApplication::allSaccos()->with('repayments')->where('sacco_id', $sacco->id)->collectable(LoanApplication::RUNNING)->get()->groupBy('user_id');
@@ -138,9 +138,10 @@ class MorningReports
         return ['days' => $row['days']] + array_map(Notifier::money(...), array_intersect_key($row, array_flip(['due', 'penalties', 'collect', 'left', 'savings'])));
     }
 
-    private function send(User $user, string $kind, \Closure $blocks): int
+    /** Once a day at most for each kind of report. */
+    public function send(User $user, string $kind, \Closure $blocks): int
     {
-        $event = "morning:{$kind}:{$user->id}:" . today()->toDateString();
+        $event = "{$kind}:{$user->id}:" . today()->toDateString();
         // Started again the same day, with figures that changed: the report is not sent twice
         if (WhatsAppMessage::where('event_key', "{$event}:1")->exists()) {
             return 0;

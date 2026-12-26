@@ -74,7 +74,7 @@ class UserController extends Controller
         'next_of_kin_name' => 'required|string|max:255', // Required for all
         'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
         'next_of_kin_relationship' => 'required|string|max:100', // Required for all
-        'role' => 'required|in:member,treasurer,collector',
+        'role' => 'required|in:member,treasurer,collector,boss',
         'status' => 'required|in:active,inactive,pending',
         'employee_id' => 'nullable|string|unique:users,employee_id,NULL,id',
         'employment_date' => 'nullable|date',
@@ -199,7 +199,7 @@ class UserController extends Controller
     rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->welcome($user));
 
     // Prepare success message with generated ID
-    $identifier = $request->role === 'member' ? $user->membership_number : $user->employee_id;
+    $identifier = $request->role === 'member' ? $user->membership_number : ($user->employee_id ?? $user->phone_number);
     $roleName = __($request->role);
 
     return redirect()->route('admin.users.index')

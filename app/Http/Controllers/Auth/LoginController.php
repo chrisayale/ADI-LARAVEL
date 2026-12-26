@@ -37,7 +37,7 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         // Redirect based on role using Spatie
-        foreach (['admin', 'treasurer', 'collector', 'member'] as $role) {
+        foreach (['admin', 'treasurer', 'collector', 'boss', 'member'] as $role) {
             if ($user->hasRole($role)) {
                 return redirect()->intended(route("{$role}.dashboard"));
             }

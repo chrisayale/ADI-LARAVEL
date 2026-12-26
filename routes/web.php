@@ -65,6 +65,12 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login']);
 
+    // New staff choose their PIN or password with the link received on WhatsApp
+    Route::controller(\App\Http\Controllers\Auth\StaffAccessController::class)->middleware('throttle:20,1')->name('access.')->group(function () {
+        Route::get('/access', 'show')->name('show');
+        Route::post('/access', 'store')->name('store');
+    });
+
     // Forgotten PIN, with a code sent on WhatsApp
     Route::controller(\App\Http\Controllers\Auth\ForgotPasswordController::class)->prefix('forgot')->name('forgot.')->group(function () {
         Route::get('/', 'show')->name('show');
@@ -99,6 +105,8 @@ Route::middleware('auth')->get('/dashboard', function () {
         return redirect()->route('treasurer.dashboard');
     } elseif ($user->hasRole('collector')) {
         return redirect()->route('collector.dashboard');
+    } elseif ($user->hasRole('boss')) {
+        return redirect()->route('boss.dashboard');
     } elseif ($user->hasRole('member')) {
         return redirect()->route('member.dashboard');
     } elseif ($user->hasRole('super_admin')) {
@@ -405,6 +413,9 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
     });
 });
 // ==================== COLLECTOR ROUTES ====================
+// ==================== BOSS: read only ====================
+Route::middleware(['auth', 'role:boss'])->get('/boss/dashboard', \App\Http\Controllers\Boss\DashboardController::class)->name('boss.dashboard');
+
 Route::middleware(['auth', 'role:collector'])->prefix('collector')->name('collector.')->group(function () {
     // Dashboard
     Route::get('/dashboard', [CollectorDashboardController::class, 'index'])->name('dashboard');

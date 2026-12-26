@@ -16,6 +16,8 @@
                     {{ __('treasurer') }}
                 @elseif(auth()->user()->hasRole('collector'))
                     {{ __('collector') }}
+                @elseif(auth()->user()->hasRole('boss'))
+                    {{ __('boss') }}
                 @elseif(auth()->user()->hasRole('super_admin'))
                     {{ __('super_admin') }}
                 @else
@@ -73,7 +75,7 @@
                         <span style="font-size: 13px;">{{ __('dashboard') }}</span>
                     </a>
                 @elseif(auth()->check())
-                    <a class="nav-link py-2 px-3 {{ request()->routeIs('member.dashboard', 'dashboard') ? 'active' : '' }}"
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('member.dashboard', 'boss.dashboard', 'dashboard') ? 'active' : '' }}"
                        href="{{ route('dashboard') }}">
                         <i class="fas fa-chart-pie me-2" style="width: 20px; font-size: 14px;"></i>
                         <span style="font-size: 13px;">{{ __('dashboard') }}</span>

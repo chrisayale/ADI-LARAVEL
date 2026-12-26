@@ -33,7 +33,7 @@ class PhoneCodes
             ->whereHas('sacco', fn ($sacco) => $sacco->where('status', 'active'))
             ->with('sacco')->orderBy('id')->get()
             // Someone who is also in the staff keeps the way of the staff
-            ->reject(fn (User $user) => $user->hasAnyRole(['admin', 'super_admin', 'treasurer', 'collector']))->values();
+            ->reject(fn (User $user) => $user->hasAnyRole(['admin', 'super_admin', 'treasurer', 'collector', 'boss']))->values();
     }
 
     /** Seconds before another code may be asked, 0 when it is allowed now. Known or not, a number is treated alike. */

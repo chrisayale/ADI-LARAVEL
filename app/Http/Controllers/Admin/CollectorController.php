@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Sacco;
 use App\Models\Zone;
+use App\Services\WhatsApp\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -174,6 +175,7 @@ class CollectorController extends Controller
 
         // Sync zones
         $user->zones()->sync($request->zones ?? []);
+        rescue(fn () => app(Notifier::class)->welcome($user));
 
         return redirect()->route('admin.collectors.index')
             ->with('success', "Collecteur créé avec succès. ID: {$user->employee_id}");
@@ -339,7 +341,8 @@ class CollectorController extends Controller
         $collector->update($updateData);
 
         // Sync zones
-        $collector->zones()->sync($request->zones ?? []);
+        $changes = $collector->zones()->sync($request->zones ?? []);
+        rescue(fn () => app(Notifier::class)->zones($collector, $changes));
 
         return redirect()->route('admin.collectors.index')
             ->with('success', 'Collecteur mis à jour avec succès.');
@@ -406,7 +409,8 @@ class CollectorController extends Controller
                 ->withInput();
         }
 
-        $collector->zones()->sync($request->zones ?? []);
+        $changes = $collector->zones()->sync($request->zones ?? []);
+        rescue(fn () => app(Notifier::class)->zones($collector, $changes));
 
         return redirect()->route('admin.collectors.index')
             ->with('success', 'Zones affectées au collecteur avec succès.');

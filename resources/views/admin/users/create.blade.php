@@ -59,6 +59,12 @@
                                    {{ old('role') == 'collector' ? 'checked' : '' }} onchange="toggleUserType()">
                             <label class="form-check-label" for="role_collector">{{ __('collector') }}</label>
                         </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="role" id="role_boss" value="boss"
+                                   {{ old('role') == 'boss' ? 'checked' : '' }} onchange="toggleUserType()">
+                            <label class="form-check-label" for="role_boss">{{ __('boss') }}</label>
+                        </div>
+                        <small class="text-muted d-block">{{ __('bs_help') }}</small>
                         @error('role')
                             <div class="text-danger small">{{ $message }}</div>
                         @enderror
@@ -405,6 +411,9 @@
             document.getElementById('membership_number').value = '';
             document.getElementById('membership_date').value = '{{ date('Y-m-d') }}';
             document.getElementById('zone_id').value = '';
+        } else {
+            // Boss: nothing more to fill in
+            memberFields.style.display = treasurerFields.style.display = collectorFields.style.display = 'none';
         }
     }
 

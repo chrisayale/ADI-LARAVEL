@@ -171,7 +171,7 @@ class SaccoController extends Controller
         return view('super-admin.sacos.show', [
             'sacco' => $sacco,
             'members' => $withRole(['member']),
-            'staff' => $withRole(['admin', 'treasurer', 'collector']),
+            'staff' => $withRole(['admin', 'treasurer', 'collector', 'boss']),
             'zones' => Zone::withoutGlobalScopes()->where('sacco_id', $sacco->id)->count(),
             'officialUser' => SaccoOfficialAccountService::find($sacco),
             'sourceRequest' => RequestSacco::where('status', 'approved')->where('code', $sacco->code)->first(),

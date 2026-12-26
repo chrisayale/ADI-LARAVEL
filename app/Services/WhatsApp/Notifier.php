@@ -10,6 +10,8 @@ use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\WhatsAppMessage;
+use App\Models\Zone;
+use App\Services\StaffAccess;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -110,6 +112,13 @@ class Notifier
     /** The account is open. Never the PIN or the password: they are given by hand. */
     public function welcome(User $member): void
     {
+        foreach (StaffAccess::ROLES as $role) {
+            if ($member->hasRole($role)) {
+                $this->welcomeStaff($member, $role);
+
+                return;
+            }
+        }
         if ($member->hasRole('member')) {
             $this->queue($member, "welcome:{$member->id}", $this->text('wa_welcome', [
                 'sacco' => $member->sacco?->name ?? 'ADI',
@@ -117,6 +126,62 @@ class Notifier
                 'url' => route('login'),
             ]));
         }
+    }
+
+    /** The address, the login and a link to choose the PIN or password: the secret itself is never written. */
+    private function welcomeStaff(User $user, string $role): void
+    {
+        $zones = $role === 'collector' ? $user->zones()->orderBy('name')->pluck('zones.name')->implode(', ') : '';
+
+        $this->queue($user, "welcome:{$user->id}", $this->text('wa_staff_welcome', [
+            'role' => $this->text($role),
+            'sacco' => $user->sacco?->name ?? 'ADI',
+            'url' => route('login'),
+            'login' => Gateway::number($user->phone_number),
+            'email' => $user->email,
+            'link' => StaffAccess::link($user),
+            'days' => StaffAccess::HOURS / 24,
+            'work' => ($zones ? $this->text('wa_staff_zones', ['zones' => $zones]) . "\n" : '') . $this->text("wa_staff_{$role}"),
+        ]));
+    }
+
+    /**
+     * Tells a collector, on the site and on WhatsApp, which zones were given or taken away.
+     *
+     * @param  array  $changes  what sync() returned
+     */
+    public function zones(User $collector, array $changes): void
+    {
+        $names = fn (array $ids) => Zone::allSaccos()->whereKey($ids)->orderBy('name')->pluck('name')->implode(', ');
+        $lines = [];
+        if ($changes['attached']) {
+            $lines[] = $this->text('wa_zones_added', ['zones' => $names($changes['attached'])]);
+        }
+        if ($changes['detached']) {
+            $lines[] = $this->text('wa_zones_removed', ['zones' => $names($changes['detached'])]);
+        }
+        if (! $lines) {
+            return;
+        }
+
+        $all = $collector->zones()->orderBy('name')->get();
+        $lines[] = $all->isEmpty() ? $this->text('wa_zones_none') : $this->text('wa_zones_now', [
+            'zones' => $all->map(fn (Zone $zone) => $this->text('wa_zones_line', [
+                'zone' => $zone->name,
+                'count' => User::role('member')->where('zone_id', $zone->id)->where('status', 'active')->count(),
+            ]))->implode("\n"),
+        ]);
+
+        // The WhatsApp message follows from the notification
+        MemberNotification::create([
+            'user_id' => $collector->id,
+            'sender_id' => auth()->id(),
+            'sacco_id' => $collector->sacco_id,
+            'title' => $this->text('wa_zones_title'),
+            'message' => implode("\n\n", $lines),
+            'type' => 'system',
+            'data' => [],
+        ]);
     }
 
     /**

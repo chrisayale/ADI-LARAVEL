@@ -88,6 +88,9 @@ class RolePermissionSeeder extends Seeder
             'collect payments',
         ]);
 
+        // The owner of a SACCO: reads its daily report
+        Role::firstOrCreate(['name' => 'boss', 'guard_name' => 'web']);
+
         // Create Super Admin role
         $superAdminRole = Role::firstOrCreate(
             ['name' => 'super_admin', 'guard_name' => 'web'],

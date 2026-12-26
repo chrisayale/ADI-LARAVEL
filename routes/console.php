@@ -21,6 +21,10 @@ Artisan::command('whatsapp:morning', function (App\Services\WhatsApp\MorningRepo
     $this->info($reports->write() . ' message(s) written');
 })->purpose('Send the collectors and treasurers the work of the day');
 
+Artisan::command('whatsapp:evening', function (App\Services\WhatsApp\EveningReports $reports) {
+    $this->info($reports->write() . ' message(s) written');
+})->purpose('Send the bosses the activity of the day');
+
 Artisan::command('whatsapp:statements', function (App\Services\WhatsApp\Notifier $notifier) {
     $this->info($notifier->statements() . ' statement(s) written');
 })->purpose('Send the members their balance');
@@ -28,4 +32,5 @@ Artisan::command('whatsapp:statements', function (App\Services\WhatsApp\Notifier
 Schedule::command('whatsapp:send')->everyMinute()->withoutOverlapping(10)->runInBackground();
 Schedule::command('whatsapp:morning')->dailyAt('07:00');
 Schedule::command('whatsapp:reminders')->dailyAt('08:00');
+Schedule::command('whatsapp:evening')->dailyAt('20:00');
 Schedule::command('whatsapp:statements')->monthlyOn(1, '09:00');

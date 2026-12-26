@@ -41,6 +41,8 @@
                         <option value="all">{{ __('all_roles') }}</option>
                         <option value="member" {{ request('role') == 'member' ? 'selected' : '' }}>{{ __('member') }}</option>
                         <option value="treasurer" {{ request('role') == 'treasurer' ? 'selected' : '' }}>{{ __('treasurer') }}</option>
+                        <option value="collector" {{ request('role') == 'collector' ? 'selected' : '' }}>{{ __('collector') }}</option>
+                        <option value="boss" {{ request('role') == 'boss' ? 'selected' : '' }}>{{ __('boss') }}</option>
                         <option value="admin" {{ request('role') == 'admin' ? 'selected' : '' }}>{{ __('admin') }}</option>
                     </select>
                 </div>
