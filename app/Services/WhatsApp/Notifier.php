@@ -45,6 +45,7 @@ class Notifier
         LoanApplication::updated(fn ($model) => $model->wasChanged(['status', 'incomplete']) ? $announce('loan', $model) : null);
         // A new member gets the role after the account: the pages that create one call welcome()
         User::updated(fn ($model) => $model->wasChanged('status') && $model->status === 'active' ? $announce('welcome', $model) : null);
+        User::updated(fn ($model) => $model->wasChanged('zone_id') ? $announce('movedToZone', $model) : null);
     }
 
     public static function money(float|string $amount): string
@@ -97,6 +98,9 @@ class Notifier
         if ($loan->incomplete && $loan->status === 'pending') {
             return; // the bot has just answered; the office completes it first
         }
+        if ($loan->status === 'disbursed') {
+            $this->zoneLoan($loan);
+        }
         // The money itself is announced by payment()
         if (in_array($loan->status, ['pending', 'approved', 'rejected'], true)) {
             $this->queue($loan->user, "loan:{$loan->id}:{$loan->status}", $this->text("wa_loan_{$loan->status}", [
@@ -125,7 +129,65 @@ class Notifier
                 'number' => $member->membership_number ?? '-',
                 'url' => route('login'),
             ]));
+            $this->zoneMember($member, false);
         }
+    }
+
+    public function movedToZone(User $member): void
+    {
+        $this->zoneMember($member, true);
+    }
+
+    /** Tells the collectors of the zone that they have one more member to visit. */
+    private function zoneMember(User $member, bool $moved): void
+    {
+        if ($member->status !== 'active' || ! $member->hasRole('member')) {
+            return; // told when the account opens
+        }
+
+        $loans = LoanApplication::allSaccos()->with('repayments')->where('user_id', $member->id)->collectable(LoanApplication::RUNNING)->get();
+        $left = $loans->sum(fn (LoanApplication $loan) => $loan->collectionSummary()['total']);
+
+        $this->collectors($member, function (User $collector, Zone $zone) use ($member, $moved, $left) {
+            $event = "zone-member:{$member->id}:{$zone->id}:{$collector->id}:";
+            // An account closed and opened again is not a new member of the zone
+            if (! $moved && WhatsAppMessage::where('event_key', 'like', "{$event}%")->exists()) {
+                return;
+            }
+            $this->queue($collector, $event . today()->toDateString(), $this->text('wa_zone_member', $this->memberValues($member, $zone))
+                . ($left > 0 ? "\n" . $this->text('wa_zone_member_loan', ['left' => self::money($left)]) : ''));
+        });
+    }
+
+    /** Tells the collectors of the zone of the borrower that a loan starts, with what to collect. */
+    private function zoneLoan(LoanApplication $loan): void
+    {
+        $repayments = $loan->repayments()->orderBy('installment_number')->get();
+        if (! $loan->user || $repayments->isEmpty()) {
+            return;
+        }
+
+        $this->collectors($loan->user, fn (User $collector, Zone $zone) => $this->queue($collector, "zone-loan:{$loan->id}:{$collector->id}", $this->text('wa_zone_loan', $this->memberValues($loan->user, $zone) + [
+            'loan' => $loan->application_number,
+            'amount' => self::money($loan->amount_approved ?? $loan->amount_applied),
+            'count' => $repayments->count(),
+            'installment' => self::money($repayments->first()->principal_balance),
+            'first' => $repayments->first()->due_date->format('d/m/Y'),
+            'last' => $repayments->last()->due_date->format('d/m/Y'),
+            'total' => self::money($repayments->sum('principal_balance')),
+        ])));
+    }
+
+    /** The active collectors of the member's zone, except the one who is doing it. */
+    private function collectors(User $member, \Closure $tell): void
+    {
+        $zone = $member->zone_id ? Zone::allSaccos()->find($member->zone_id) : null;
+        $zone?->collectors()->where('status', 'active')->where('users.id', '!=', auth()->id() ?? 0)->get()->each(fn (User $collector) => $tell($collector, $zone));
+    }
+
+    private function memberValues(User $member, Zone $zone): array
+    {
+        return ['zone' => $zone->name, 'name' => $member->name, 'number' => $member->membership_number ?? '-', 'phone' => $member->phone_number ?: '-', 'address' => $member->address ?: '-'];
     }
 
     /** The address, the login and a link to choose the PIN or password: the secret itself is never written. */

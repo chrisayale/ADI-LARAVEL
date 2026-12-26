@@ -179,4 +179,87 @@ class StaffAndBossTest extends TestCase
         }
         $this->actingAs($this->users['collector'])->get('/boss/dashboard')->assertForbidden();
     }
+
+    /** A second collector in zone A, and one in zone B. */
+    private function twoZones(): array
+    {
+        $this->users['collector']->forceFill(['phone_number' => '+243970000061'])->save();
+        $zone = Zone::forceCreate(['sacco_id' => $this->zone->sacco_id, 'name' => 'Zone B', 'code' => 'ZB']);
+        $other = User::forceCreate(['name' => 'Autre Collecteur', 'email' => 'autre@example.test', 'password' => bcrypt('x'), 'phone_number' => '+243970000062', 'status' => 'active',
+            'sacco_id' => $this->zone->sacco_id])->assignRole('collector');
+        $other->zones()->attach($zone->id);
+
+        return [$zone, $other];
+    }
+
+    public function test_collectors_hear_about_new_members_of_their_zone_only(): void
+    {
+        [$zone, $other] = $this->twoZones();
+        $collector = $this->users['collector'];
+        $this->actingAs($this->users['admin'])->post('/admin/users', $this->form('+243970000090', ['role' => 'member', 'zone_id' => $this->zone->id, 'name' => 'Neema Bahati']))->assertSessionHasNoErrors();
+        $member = User::where('phone_number', '+243970000090')->sole();
+
+        $this->assertCount(1, $this->bodies($collector));
+        foreach (['Nouveau membre dans votre zone', 'Zone A', 'Neema Bahati', $member->membership_number, '+243970000090', 'Goma'] as $text) {
+            $this->assertStringContainsString($text, $this->bodies($collector)[0]);
+        }
+        $this->assertDoesNotMatchRegularExpression('/wa_|:[a-z]+\b/', $this->bodies($collector)[0]);
+        $this->assertSame([], $this->bodies($other));
+
+        // Closed and opened again: nothing new. Moved: the other collector is told
+        $member->update(['status' => 'inactive']);
+        $this->travel(1)->days();
+        $member->fresh()->update(['status' => 'active']);
+        $member->fresh()->update(['address' => 'Bukavu']);
+        $this->assertCount(1, $this->bodies($collector));
+        $member->fresh()->update(['zone_id' => $zone->id]);
+        $this->assertCount(1, $this->bodies($collector));
+        $this->assertCount(1, $this->bodies($other));
+        $this->assertStringNotContainsString('Crédit en cours', $this->bodies($other)[0]);
+
+        // The member of the running loan moves too: what is left is written
+        $this->users['member']->fresh()->update(['zone_id' => $zone->id]);
+        $this->assertStringContainsString('reste à payer : *11 100 CDF*', $this->bodies($other)[1]);
+
+        // An account that waits is announced when it opens
+        $this->actingAs($this->users['admin'])->post('/admin/users', $this->form('+243970000091', ['role' => 'member', 'zone_id' => $zone->id, 'status' => 'pending']))->assertSessionHasNoErrors();
+        $this->assertCount(2, $this->bodies($other));
+        User::where('phone_number', '+243970000091')->sole()->update(['status' => 'active']);
+        $this->assertCount(3, $this->bodies($other));
+
+        // The collector who adds a member already knows
+        $this->actingAs($other)->post('/collector/members', ['name' => 'Jeanne', 'phone_number' => '+243970000092', 'zone_id' => $zone->id, 'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'])->assertSessionHas('success');
+        $this->assertCount(3, $this->bodies($other));
+    }
+
+    public function test_a_request_from_whatsapp_accepted_in_a_zone_is_announced_once(): void
+    {
+        $this->twoZones();
+        $user = User::forceCreate(['name' => 'Aline Furaha', 'email' => 'aline@example.test', 'password' => bcrypt('x'), 'phone_number' => '+243970000093', 'requested_from' => '+243970000093', 'status' => 'pending', 'sacco_id' => $this->zone->sacco_id]);
+        $this->actingAs($this->users['admin'])->put("/admin/users/{$user->id}", $this->form('+243970000093', ['name' => 'Aline Furaha', 'email' => 'aline@example.test', 'zone_id' => $this->zone->id]))->assertSessionHasNoErrors();
+        $this->assertCount(1, $this->bodies($this->users['collector']));
+        $this->assertStringContainsString('Aline Furaha', $this->bodies($this->users['collector'])[0]);
+    }
+
+    public function test_collectors_hear_about_a_new_loan_when_the_money_is_given(): void
+    {
+        [, $other] = $this->twoZones();
+        $collector = $this->users['collector'];
+        $loan = \App\Models\LoanApplication::forceCreate(['user_id' => $this->users['member']->id, 'sacco_id' => $this->zone->sacco_id, 'amount_applied' => 100000, 'status' => 'verified',
+            'amortization_method' => 'pato_ndogo', 'repayment_frequency' => 'daily', 'duration_value' => 30, 'interest_rate' => 10]);
+        $this->actingAs($this->users['admin'])->post("/admin/loans/{$loan->id}/approve", ['amount_approved' => 100000, 'interest_rate' => 10, 'duration_value' => 30, 'repayment_frequency' => 'daily',
+            'amortization_method' => 'pato_ndogo', 'adjusted_daily_amount' => 3700, 'apply_late_penalty' => 1, 'late_penalty_amount' => 2000])->assertSessionMissing('error')->assertSessionHasNoErrors();
+        $this->assertSame([], $this->bodies($collector), 'nothing to collect yet');
+
+        $this->post(route('admin.loans.disburse', $loan))->assertSessionHas('success');
+        $this->post(route('admin.loans.disburse', $loan));
+        $this->assertCount(1, $this->bodies($collector));
+        $body = $this->bodies($collector)[0];
+        foreach (['Nouveau crédit dans votre zone', 'Zone A', $loan->fresh()->application_number, 'Montant reçu : 100 000 CDF', '30 de *3 700 CDF*', 'Premier paiement : *' . today()->addDay()->format('d/m/Y') . '*',
+            'Dernier paiement : ' . today()->addDays(30)->format('d/m/Y'), '*111 000 CDF*'] as $text) {
+            $this->assertStringContainsString($text, $body);
+        }
+        $this->assertDoesNotMatchRegularExpression('/wa_|:[a-z]+\b/', $body);
+        $this->assertSame([], $this->bodies($other));
+    }
 }
