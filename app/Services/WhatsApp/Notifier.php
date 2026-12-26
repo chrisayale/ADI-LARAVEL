@@ -9,6 +9,8 @@ use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\WhatsAppMessage;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,6 +21,10 @@ class Notifier
 {
     // Always French, like the letters of the SACCO: nobody chooses a language on WhatsApp
     public const LOCALE = 'fr';
+
+    private const DAYS_BEFORE = [3, 1, 0];
+
+    private const LAST_LATE_DAY = 63;
 
     /** Announce what the application saves. Called once, when it starts. */
     public static function listen(): void
@@ -32,7 +38,10 @@ class Notifier
         PaymentTransaction::created(fn ($model) => $announce('payment', $model));
         SavingsTransaction::created(fn ($model) => $announce('savings', $model));
         SavingsTransaction::updated(fn ($model) => $model->wasChanged('status') ? $announce('savings', $model) : null);
+        LoanApplication::created(fn ($model) => $announce('loan', $model));
         LoanApplication::updated(fn ($model) => $model->wasChanged('status') ? $announce('loan', $model) : null);
+        // A new member gets the role after the account: the pages that create one call welcome()
+        User::updated(fn ($model) => $model->wasChanged('status') && $model->status === 'active' ? $announce('welcome', $model) : null);
     }
 
     public static function money(float|string $amount): string
@@ -70,10 +79,6 @@ class Notifier
 
     public function savings(SavingsTransaction $transaction): void
     {
-        if (! in_array($transaction->status, ['approved', 'rejected'], true)) {
-            return;
-        }
-
         $this->queue($transaction->user, "savings:{$transaction->id}:{$transaction->status}", $this->text("wa_{$transaction->transaction_type}_{$transaction->status}", [
             'amount' => self::money($transaction->amount),
             'balance' => self::money($transaction->user->total_savings),
@@ -83,7 +88,7 @@ class Notifier
     public function loan(LoanApplication $loan): void
     {
         // The money itself is announced by payment()
-        if (in_array($loan->status, ['approved', 'rejected'], true)) {
+        if (in_array($loan->status, ['pending', 'approved', 'rejected'], true)) {
             $this->queue($loan->user, "loan:{$loan->id}:{$loan->status}", $this->text("wa_loan_{$loan->status}", [
                 'number' => $loan->application_number,
                 'amount' => self::money($loan->amount_approved ?? $loan->amount_applied),
@@ -91,7 +96,22 @@ class Notifier
         }
     }
 
-    /** The day before an installment is due, and the day after when it is not paid. */
+    /** The account is open. Never the PIN or the password: they are given by hand. */
+    public function welcome(User $member): void
+    {
+        if ($member->hasRole('member')) {
+            $this->queue($member, "welcome:{$member->id}", $this->text('wa_welcome', [
+                'sacco' => $member->sacco?->name ?? 'ADI',
+                'number' => $member->membership_number ?? '-',
+                'url' => route('login'),
+            ]));
+        }
+    }
+
+    /**
+     * Every morning: installments that are close, and those that are late. One message per
+     * loan and per day at most, whatever it holds: too many messages get the number blocked.
+     */
     public function reminders(): int
     {
         if (! Gateway::enabled()) {
@@ -99,21 +119,87 @@ class Notifier
         }
 
         $count = 0;
-        foreach (['due' => today()->addDay(), 'late' => today()->subDay()] as $kind => $day) {
-            LoanRepayment::allSaccos()->with('loanApplication.user')
-                ->whereDate('due_date', $day)->whereIn('status', ['pending', 'partial'])
-                ->whereHas('loanApplication', fn ($loan) => $loan->where('status', 'disbursed'))
-                ->chunkById(200, function ($repayments) use ($kind, &$count) {
-                    foreach ($repayments as $repayment) {
-                        $count += (int) $this->queue($repayment->loanApplication->user, "{$kind}:{$repayment->id}:{$repayment->due_date->toDateString()}", $this->text("wa_{$kind}", [
-                            'amount' => self::money($repayment->principal_balance),
-                            'date' => $repayment->due_date->format('d/m/Y'),
-                        ]));
-                    }
-                });
-        }
+        LoanApplication::allSaccos()->with(['user.sacco', 'repayments'])->whereIn('status', LoanApplication::RUNNING)
+            ->chunkById(200, function ($loans) use (&$count) {
+                foreach ($loans as $loan) {
+                    $lines = array_filter([$this->late($loan), $this->due($loan)]);
+                    $count += (int) ($lines && $this->queue($loan->user, "reminder:{$loan->id}:" . today()->toDateString(), implode("\n\n", $lines)));
+                }
+            });
 
         return $count;
+    }
+
+    /** On the first day of the month: savings, loans and next installment of each member. */
+    public function statements(): int
+    {
+        if (! Gateway::enabled()) {
+            return 0;
+        }
+
+        $count = 0;
+        User::role('member')->with('sacco')->where('status', 'active')->where('whatsapp_notifications', true)->whereNotNull('phone_number')
+            ->chunkById(200, function ($members) use (&$count) {
+                $loans = LoanApplication::allSaccos()->with('repayments')->whereIn('user_id', $members->modelKeys())
+                    ->whereIn('status', LoanApplication::RUNNING)->orderBy('id')->get()->groupBy('user_id');
+
+                foreach ($members as $member) {
+                    $savings = (float) $member->total_savings;
+                    $own = $loans->get($member->id, collect());
+                    if ($savings == 0 && $own->isEmpty()) {
+                        continue; // nothing to tell
+                    }
+
+                    $lines = $own->map(function (LoanApplication $loan) {
+                        $next = $this->unpaid($loan)->first(fn (LoanRepayment $repayment) => $repayment->due_date->gte(today()));
+
+                        return $this->text('wa_statement_loan', ['number' => $loan->application_number, 'left' => self::money($loan->collectionSummary()['total'])])
+                            . ($next ? "\n" . $this->text('wa_statement_next', ['date' => $next->due_date->format('d/m/Y'), 'amount' => self::money($next->principal_balance)]) : '');
+                    })->prepend($this->text('wa_statement', ['date' => today()->format('d/m/Y'), 'savings' => self::money($savings)]));
+
+                    $count += (int) $this->queue($member, "statement:{$member->id}:" . today()->format('Y-m'), $lines->implode("\n\n"));
+                }
+            });
+
+        return $count;
+    }
+
+    private function unpaid(LoanApplication $loan): Collection
+    {
+        return $loan->repayments->whereIn('status', ['pending', 'partial'])->filter(fn (LoanRepayment $repayment) => $repayment->principal_balance > 0)->sortBy('due_date')->values();
+    }
+
+    /** Three days before, the day before and the day itself. */
+    private function due(LoanApplication $loan): ?string
+    {
+        $next = $this->unpaid($loan)->first(fn (LoanRepayment $repayment) => $repayment->due_date->gte(today()));
+        $days = $next ? $this->days(today(), $next->due_date) : null;
+
+        return in_array($days, self::DAYS_BEFORE, true)
+            ? $this->text("wa_due_{$days}", ['amount' => self::money($next->principal_balance), 'date' => $next->due_date->format('d/m/Y')])
+            : null;
+    }
+
+    /** One, three and seven days after the oldest unpaid date, then every week for two months. */
+    private function late(LoanApplication $loan): ?string
+    {
+        $late = $this->unpaid($loan)->filter(fn (LoanRepayment $repayment) => $repayment->due_date->lt(today()));
+        $days = $late->isEmpty() ? 0 : $this->days($late->first()->due_date, today());
+        if (! in_array($days, [1, 3], true) && ($days === 0 || $days % 7 !== 0 || $days > self::LAST_LATE_DAY)) {
+            return null;
+        }
+        $penalties = $loan->collectionSummary()['penalties'];
+
+        return $this->text('wa_late', [
+            'count' => $late->count(),
+            'date' => $late->first()->due_date->format('d/m/Y'),
+            'amount' => self::money($late->sum('principal_balance')),
+        ]) . ($penalties > 0 ? "\n" . $this->text('wa_late_penalties', ['amount' => self::money($penalties)]) : '') . "\n" . $this->text('wa_late_advice');
+    }
+
+    private function days(\DateTimeInterface $from, \DateTimeInterface $to): int
+    {
+        return (int) round(Carbon::parse($from)->startOfDay()->diffInDays(Carbon::parse($to)->startOfDay()));
     }
 
     private function text(string $key, array $values = []): string

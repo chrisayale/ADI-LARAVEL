@@ -296,6 +296,7 @@ class CollectorMemberController extends Controller
             $member->assignRole('member');
 
             DB::commit();
+            rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->welcome($member));
 
             return redirect()->route('collector.members.index')
                 ->with('success', "Membre créé avec succès. Numéro d'adhésion : {$membershipNumber}");

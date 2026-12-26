@@ -196,6 +196,7 @@ class UserController extends Controller
 
     // Assign the selected role
     $user->assignRole($request->role);
+    rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->welcome($user));
 
     // Prepare success message with generated ID
     $identifier = $request->role === 'member' ? $user->membership_number : $user->employee_id;

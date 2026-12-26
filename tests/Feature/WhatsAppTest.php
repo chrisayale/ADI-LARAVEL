@@ -8,6 +8,7 @@ use App\Models\Sacco;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\WhatsAppMessage;
+use App\Services\WhatsApp\Notifier;
 use App\Services\WhatsApp\Outbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -97,7 +98,8 @@ class WhatsAppTest extends TestCase
         $member = $this->users['member'];
         $this->saving($member, 5000);
         $pending = $this->saving($member, 2000, 'withdrawal', 'pending');
-        $this->assertSame(1, WhatsAppMessage::count());
+        $this->assertSame(2, WhatsAppMessage::count());
+        $this->assertStringContainsString('retrait de *2 000 CDF* attend la validation', WhatsAppMessage::latest('id')->first()->body);
 
         $pending->forceFill(['status' => 'approved'])->save();
         $pending->forceFill(['notes' => 'x'])->save();
@@ -107,7 +109,7 @@ class WhatsAppTest extends TestCase
         $loan->update(['status' => 'rejected']);
         MemberNotification::create(['user_id' => $member->id, 'sacco_id' => $member->sacco_id, 'title' => 'Réunion', 'message' => 'Samedi à 9 h', 'type' => 'meeting', 'data' => []]);
 
-        $this->assertSame(4, WhatsAppMessage::count());
+        $this->assertSame(5, WhatsAppMessage::count());
         $this->assertStringContainsString('Samedi à 9 h', WhatsAppMessage::latest('id')->first()->body);
     }
 
@@ -164,14 +166,96 @@ class WhatsAppTest extends TestCase
         $this->artisan('whatsapp:reminders')->assertSuccessful();
         $this->assertStringContainsString('à payer demain', WhatsAppMessage::sole()->body); // installment 1 is due tomorrow
 
-        $this->travel(2)->days(); // 1 is one day late, 2 is due today, 3 tomorrow
+        $this->travel(2)->days(); // 1 is one day late, 2 is due today: one message for both
         $this->artisan('whatsapp:reminders');
-        $this->assertSame(3, WhatsAppMessage::count());
+        $this->assertSame(2, WhatsAppMessage::count());
+        $body = WhatsAppMessage::latest('id')->first()->body;
+        foreach (['Retard de paiement', 'non payées : 1', '*3 700 CDF*', 'à payer aujourd\'hui'] as $text) {
+            $this->assertStringContainsString($text, $body);
+        }
 
         $this->loan->update(['status' => 'completed']);
         $this->travel(2)->days();
         $this->artisan('whatsapp:reminders');
-        $this->assertSame(3, WhatsAppMessage::where('event_key', 'not like', 'loan:%')->count());
+        $this->assertSame(2, WhatsAppMessage::count());
+    }
+
+    public function test_late_loans_are_followed_without_flooding_the_member(): void
+    {
+        $this->loan->repayments()->where('installment_number', '>', 1)->delete();
+        $this->loan->repayments()->update(['due_date' => today()->addDays(4)->toDateString()]);
+
+        $days = [];
+        for ($day = -4; $day <= 80; $day++) {
+            $before = WhatsAppMessage::count();
+            app(Notifier::class)->reminders();
+            if (WhatsAppMessage::count() > $before) {
+                $days[] = $day;
+            }
+            $this->travel(1)->days();
+        }
+        $this->assertSame([-3, -1, 0, 1, 3, 7, 14, 21, 28, 35, 42, 49, 56, 63], $days);
+    }
+
+    public function test_late_penalties_are_in_the_reminder(): void
+    {
+        $this->loan->forceFill(['apply_late_penalty' => true])->save();
+        $this->travel(2)->days();
+        $penalties = $this->loan->fresh('repayments')->collectionSummary()['penalties'];
+        $this->assertGreaterThan(0, $penalties);
+
+        app(Notifier::class)->reminders();
+        $this->assertStringContainsString('Pénalités de retard : *' . Notifier::money($penalties) . '*', WhatsAppMessage::sole()->body);
+    }
+
+    public function test_a_new_member_is_welcomed_once_without_the_pin(): void
+    {
+        $form = ['name' => 'Grace Mbuyi', 'phone_number' => '+243970000077', 'address' => 'Goma', 'national_id' => 'N-77', 'next_of_kin_name' => 'Paul', 'next_of_kin_phone' => '+243970000078',
+            'next_of_kin_relationship' => 'frère', 'role' => 'member', 'status' => 'active', 'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'];
+        $this->actingAs($this->users['admin'])->post('/admin/users', $form)->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $grace = User::where('national_id', 'N-77')->sole();
+        $message = WhatsAppMessage::sole();
+        $this->assertSame('+243970000077', $message->phone);
+        foreach (['Bonjour Grace', 'Bienvenue chez *SACCO A*', $grace->membership_number, '/login'] as $text) {
+            $this->assertStringContainsString($text, $message->body);
+        }
+        $this->assertStringNotContainsString('7391', $message->body);
+
+        $grace->update(['status' => 'inactive']);
+        $grace->update(['status' => 'active']);
+        $this->assertSame(1, WhatsAppMessage::count());
+
+        // The staff is not concerned, and a member created by a collector is
+        $this->post('/admin/users', ['role' => 'treasurer', 'phone_number' => '+243970000079', 'national_id' => 'N-79', 'name' => 'Tresor'] + $form)->assertSessionHas('success');
+        $this->assertSame(1, WhatsAppMessage::count());
+        $this->actingAs($this->users['collector'])->post('/collector/members', ['name' => 'Jeanne', 'phone_number' => '+243970000080', 'zone_id' => $this->users['collector']->zone_id,
+            'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'])->assertSessionHas('success');
+        $this->assertSame('+243970000080', WhatsAppMessage::latest('id')->first()->phone);
+    }
+
+    public function test_the_monthly_statement_is_sent_once_to_members_with_an_account_in_use(): void
+    {
+        $this->member('Sans Rien', '+243970000088');
+        $this->saving($this->users['member'], 5000);
+        WhatsAppMessage::query()->delete();
+
+        $this->artisan('whatsapp:statements')->assertSuccessful();
+        $this->artisan('whatsapp:statements')->assertSuccessful();
+        $body = WhatsAppMessage::sole()->body;
+        foreach (['Votre situation au', 'Épargne : *5 000 CDF*', 'Reste à payer : *11 100 CDF*', 'Prochaine échéance'] as $text) {
+            $this->assertStringContainsString($text, $body);
+        }
+
+        $this->travel(1)->months();
+        $this->artisan('whatsapp:statements');
+        $this->assertSame(2, WhatsAppMessage::count());
+    }
+
+    public function test_a_loan_request_is_acknowledged(): void
+    {
+        LoanApplication::forceCreate(['user_id' => $this->users['member']->id, 'sacco_id' => $this->users['member']->sacco_id, 'amount_applied' => 20000, 'status' => 'pending']);
+        $this->assertStringContainsString('*20 000 CDF* est bien reçue', WhatsAppMessage::sole()->body);
     }
 
     // ---------- chatbot
