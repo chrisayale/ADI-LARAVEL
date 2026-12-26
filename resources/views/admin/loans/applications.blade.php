@@ -71,10 +71,12 @@
                             </div></td>
                             <td data-label="{{ __('sd_status') }}"><span class="sd-state la-state" style="--dot: {{ match ($loan->status) {
                                 'pending' => '#e0a100', 'under_verification', 'verified' => '#2a78d6', 'rejected', 'defaulted' => '#b42318', default => '#3f9a0c',
-                            } }}">{{ translate_status($loan->status) }}</span></td>
+                            } }}">{{ $loan->status === 'pending' && $loan->incomplete ? __('lr_incomplete') : translate_status($loan->status) }}</span></td>
                             <td data-label="{{ __('treasurer') }}">{{ $loan->treasurer?->name ?? __('not_assigned') }}</td>
                             <td><div class="la-acts">
-                                @if ($loan->status === 'pending')
+                                @if ($loan->status === 'pending' && $loan->incomplete)
+                                    <a class="sd-btn" href="{{ route('admin.loans.complete', $loan) }}">{{ __('lr_complete') }}</a>
+                                @elseif ($loan->status === 'pending')
                                     <button type="button" class="sd-btn" data-assign="{{ route('admin.loans.assign-treasurer', $loan) }}" data-name="{{ $loan->user?->name }}">{{ __('la_assign') }}</button>
                                 @elseif ($loan->status === 'approved')
                                     <form method="POST" action="{{ route('admin.loans.disburse', $loan) }}" onsubmit="return confirm(@js(__('la_disburse_sure', ['amount' => $money($loan->amount_approved), 'name' => $loan->user?->name])))">

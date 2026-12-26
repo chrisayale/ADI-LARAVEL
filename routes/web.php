@@ -191,6 +191,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
         // Loan processing actions
         Route::post('/{loan}/assign-treasurer', [AdminLoanController::class, 'assignTreasurer'])->name('assign-treasurer');
+        Route::get('/{loan}/complete', [AdminLoanController::class, 'complete'])->name('complete');
         Route::post('/{loan}/verify', [AdminLoanController::class, 'verify'])->name('verify');
         Route::get('/{loan}/approve', function ($loan) {
             return redirect()->route('admin.loans.verified')

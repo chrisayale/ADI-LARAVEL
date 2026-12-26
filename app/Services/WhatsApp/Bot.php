@@ -30,7 +30,8 @@ class Bot
         'next' => ['3', 'echeance', 'prochaine echeance'],
         'history' => ['4', 'operations', 'paiements', 'historique'],
         'contact' => ['5', 'message', 'contact', 'agent'],
-        'accounts' => ['6', 'compte', 'changer de compte'],
+        'request' => ['6', 'demande', 'demande de credit', 'demander un credit', 'nouveau credit', 'demander credit'],
+        'accounts' => ['7', 'compte', 'changer de compte'],
         'stop' => ['stop', 'arret', 'arreter'],
         'resume' => ['reprendre'],
     ];
@@ -105,6 +106,11 @@ class Bot
                 : $this->remember($phone, $member, null, $this->forward($member, $text));
         }
 
+        // Numbers are answers here, except 0; a word of the menu leaves the request
+        if (in_array($chat['step'], ['loan_amount', 'loan_days', 'loan_confirm'], true) && ($action === null || ($action !== 'menu' && ctype_digit($word)))) {
+            return $this->request($phone, $member, $chat, $text, $word);
+        }
+
         return match ($action) {
             'menu' => $this->remember($phone, $member, null, $this->menu($member, $members)),
             'savings' => $this->remember($phone, $member, null, $this->savings($member)),
@@ -112,15 +118,86 @@ class Bot
             'next' => $this->remember($phone, $member, null, $this->next($member)),
             'history' => $this->remember($phone, $member, null, $this->history($member)),
             'contact' => $this->remember($phone, $member, 'message', $this->contact($member)),
+            'request' => $this->startRequest($phone, $member),
             default => $this->remember($phone, $member, null, ($text === '' ? $this->text('text_only') : $this->text('not_understood')) . "\n\n" . $this->menu($member, $members)),
         };
     }
 
-    private function remember(string $phone, ?User $member, ?string $step, string $answer): string
+    private function remember(string $phone, ?User $member, ?string $step, string $answer, array $data = []): string
     {
-        Cache::put("wa-bot:chat:{$phone}", ['user' => $member?->id, 'step' => $step], now()->addMinutes(self::MINUTES));
+        Cache::put("wa-bot:chat:{$phone}", ['user' => $member?->id, 'step' => $step] + $data, now()->addMinutes(self::MINUTES));
 
         return $answer;
+    }
+
+    private function startRequest(string $phone, User $member): string
+    {
+        if ($studied = LoanRequest::studied($member)) {
+            return $this->remember($phone, $member, null, $this->back($this->text('request_studied', ['number' => $studied->application_number])));
+        }
+
+        return $this->remember($phone, $member, 'loan_amount', $this->text('request_amount', $this->limits()));
+    }
+
+    private function limits(): array
+    {
+        return ['min' => Notifier::money(LoanRequest::MIN), 'max' => Notifier::money(LoanRequest::MAX), 'days' => LoanRequest::MAX_DAYS];
+    }
+
+    /** Amount, then number of days, then the promise to pay that much every day. */
+    private function request(string $phone, User $member, array $chat, string $text, string $word): string
+    {
+        $data = ['amount' => $chat['amount'] ?? null, 'days' => $chat['days'] ?? null];
+
+        if ($chat['step'] === 'loan_amount') {
+            $amount = LoanRequest::amount($text);
+
+            return $amount
+                ? $this->remember($phone, $member, 'loan_days', $this->text('request_days', ['amount' => Notifier::money($amount)] + $this->limits()), ['amount' => $amount])
+                : $this->remember($phone, $member, 'loan_amount', $this->text('request_bad_amount', $this->limits()));
+        }
+
+        if ($chat['step'] === 'loan_days') {
+            $days = LoanRequest::days($text);
+            if (! $days) {
+                return $this->remember($phone, $member, 'loan_days', $this->text('request_bad_days', $this->limits()), $data);
+            }
+
+            return $this->remember($phone, $member, 'loan_confirm', $this->offer($data['amount'], $days), ['amount' => $data['amount'], 'days' => $days]);
+        }
+
+        if (in_array($word, ['2', 'non'], true)) {
+            return $this->remember($phone, $member, 'loan_amount', $this->text('request_amount', $this->limits()));
+        }
+        if (! in_array($word, ['1', 'oui'], true)) {
+            return $this->remember($phone, $member, 'loan_confirm', $this->text('request_yes_or_no') . "\n\n" . $this->offer($data['amount'], $data['days']), $data);
+        }
+
+        $loan = LoanRequest::send($member, $data['amount'], $data['days']);
+        if (! $loan) {
+            return $this->startRequest($phone, $member);
+        }
+
+        return $this->remember($phone, $member, null, $this->back(trim($this->text('request_sent', [
+            'number' => $loan->application_number,
+            'sacco' => $member->sacco->name,
+            'contact' => implode("\n", array_filter($member->sacco->contact())),
+        ]))));
+    }
+
+    private function offer(int $amount, int $days): string
+    {
+        $figures = LoanRequest::figures($amount, $days);
+
+        return $this->text('request_offer', [
+            'amount' => Notifier::money($amount),
+            'days' => $days,
+            'interest' => Notifier::money($figures['interest']),
+            'daily' => Notifier::money($figures['daily']),
+            'paid' => Notifier::money($figures['paid']),
+            'surplus' => $figures['surplus'] > 0 ? "\n" . $this->text('request_surplus', ['surplus' => Notifier::money($figures['surplus'])]) : '',
+            'penalty' => Notifier::money(LoanRequest::PENALTY),
+        ]);
     }
 
     private function text(string $key, array $values = []): string
@@ -170,7 +247,7 @@ class Bot
         // Requests that are still being studied
         $waiting = LoanApplication::allSaccos()->where('user_id', $member->id)
             ->whereIn('status', ['pending', 'under_verification', 'verified', 'approved'])->orderBy('id')->get()
-            ->map(fn (LoanApplication $loan) => $this->text('loan_waiting', ['number' => $loan->application_number, 'status' => __($loan->status, [], Notifier::LOCALE)]));
+            ->map(fn (LoanApplication $loan) => $this->text('loan_waiting', ['number' => $loan->application_number, 'status' => __($loan->incomplete && $loan->status === 'pending' ? 'wa_bot_request_to_complete' : $loan->status, [], Notifier::LOCALE)]));
 
         return $this->back($loans->concat($waiting)->implode("\n\n") ?: $this->text('no_loan'));
     }

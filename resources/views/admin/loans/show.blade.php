@@ -13,7 +13,11 @@
             </a>
 
             @if($loan->status == 'pending')
-                @if(auth()->user()->hasRole('admin'))
+                @if(auth()->user()->hasRole('admin') && $loan->incomplete)
+                    <a href="{{ route('admin.loans.complete', $loan) }}" class="btn btn-primary" style="min-height: 44px;">
+                        <i class="fas fa-pen"></i> {{ __('lr_complete') }}
+                    </a>
+                @elseif(auth()->user()->hasRole('admin'))
                     <button type="button" class="btn btn-primary" onclick="openAssignTreasurerModal({{ $loan->id }})"
                             style="min-height: 44px;">
                         <i class="fas fa-user-tie"></i> {{ __('assign_treasurer') }}
@@ -77,7 +81,9 @@
             @endphp
             <div class="alert alert-{{ $color }} mb-0">
                 <strong>{{ __('status') }}:</strong> {{ translate_status($loan->status) }}
-                @if($loan->status == 'approved' && $loan->approved_at)
+                @if($loan->status == 'pending' && $loan->incomplete)
+                    - {{ __('lr_incomplete_text') }}
+                @elseif($loan->status == 'approved' && $loan->approved_at)
                     - {{ __('approved_on') }} {{ $loan->approved_at->translatedFormat('d M Y H:i') }}
                     @if($loan->approver)
                         {{ __('by') }} {{ $loan->approver->name }}

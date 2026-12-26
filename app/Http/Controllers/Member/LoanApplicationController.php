@@ -59,7 +59,12 @@ class LoanApplicationController extends Controller
             ]);
 
             // Create loan application
-            $loan = LoanApplication::create($data);
+            // A request sent on WhatsApp is completed, and keeps its number
+            if ($loan = LoanApplication::incompleteFor(auth()->id())) {
+                $loan->update($data + ['incomplete' => false]);
+            } else {
+                $loan = LoanApplication::create($data);
+            }
 
             // Add guarantors
             foreach ($request->guarantors as $guarantorData) {

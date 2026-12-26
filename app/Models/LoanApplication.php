@@ -57,6 +57,7 @@ class LoanApplication extends Model
         'rejection_reason',
         'rejected_by',
         'rejected_at',
+        'incomplete',
     ];
 
     protected $casts = [
@@ -82,7 +83,8 @@ class LoanApplication extends Model
         'first_payment_date' => 'date',
         'maturity_date' => 'date',
         'apply_late_penalty' => 'boolean',
-        'late_penalty_amount' => 'decimal:2'
+        'late_penalty_amount' => 'decimal:2',
+        'incomplete' => 'boolean',
     ];
 
     // Relationships
@@ -264,6 +266,33 @@ public function calculateRepayment($principal, $annualRate, $frequency, $duratio
         'amortization_method' => $amortizationMethod,
         'first_payment_date' => $firstPaymentDate,
         'maturity_date' => $maturityDate
+    ];
+}
+
+/** The request sent on WhatsApp that the office still has to complete with this member. */
+public static function incompleteFor(int $userId): ?self
+{
+    return self::allSaccos()->where('user_id', $userId)->where('status', 'pending')->where('incomplete', true)->latest('id')->first();
+}
+
+/**
+ * Terms of a Pato Ndogo request. Without a chosen amount, the payment is rounded up.
+ *
+ * @return array{interest_rate: float, adjusted_daily_amount: float, theoretical_daily_amount: float, total_surplus_amount: float, surplus_type: string}
+ */
+public static function patoNdogoTerms(float $amount, string $frequency, int $periods, ?float $adjusted = null): array
+{
+    $rate = round(self::patoNdogoRate($frequency, $periods) * 100, 2);
+    $exact = (new self)->calculateRepayment($amount, $rate / 100, $frequency, $periods, 'pato_ndogo')['periodic_payment'];
+    $adjusted = round($adjusted ?? self::roundedDailyAmount($exact), 2);
+    $surplus = max(0, round(($adjusted - $exact) * $periods, 2));
+
+    return [
+        'interest_rate' => $rate,
+        'adjusted_daily_amount' => $adjusted,
+        'theoretical_daily_amount' => round($exact, 2),
+        'total_surplus_amount' => $surplus,
+        'surplus_type' => $surplus > 0 ? 'surplus' : 'none',
     ];
 }
 

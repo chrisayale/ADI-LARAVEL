@@ -352,6 +352,28 @@ class LoanController extends Controller
     }
 
     /**
+     * The member who asked on WhatsApp is at the office: the usual form, already filled in
+     * with the request. Saving it completes the request instead of adding another one.
+     */
+    public function complete(LoanApplication $loan)
+    {
+        if (!$loan->incomplete || $loan->status !== 'pending') {
+            return redirect()->route('admin.loans.show', $loan)->with('error', __('loan_action_not_allowed'));
+        }
+
+        return redirect()->route('admin.loans.create')->withInput([
+            'user_id' => $loan->user_id,
+            'amount_applied' => (float) $loan->amount_applied,
+            'amortization_method' => $loan->amortization_method,
+            'repayment_frequency' => $loan->repayment_frequency,
+            'duration_value' => $loan->duration_value,
+            'interest_rate' => (float) $loan->interest_rate,
+            'apply_late_penalty' => $loan->apply_late_penalty ? '1' : '0',
+            'late_penalty_amount' => (float) $loan->late_penalty_amount,
+        ]);
+    }
+
+    /**
      * Find member by QR code / membership number for auto-selection
      */
     public function findMemberByQrCode(Request $request)
@@ -449,8 +471,12 @@ class LoanController extends Controller
                 'created_by' => auth()->id()
             ], $terms);
 
-            // Create loan application
-            $loan = LoanApplication::create($data);
+            // A request sent on WhatsApp is completed, and keeps its number
+            if ($loan = $member ? LoanApplication::incompleteFor($member->id) : null) {
+                $loan->update($data + ['incomplete' => false]);
+            } else {
+                $loan = LoanApplication::create($data);
+            }
 
             // Add external guarantors
             $guarantorIds = [];
@@ -560,20 +586,17 @@ class LoanController extends Controller
             return $terms;
         }
 
-        $exact = (new LoanApplication)->calculateRepayment($request->amount_applied, $terms['interest_rate'] / 100, $frequency, $duration, $method)['periodic_payment'];
-        $adjusted = round((float) ($request->adjusted_daily_amount ?? LoanApplication::roundedDailyAmount($exact)), 2);
+        $chosen = $request->adjusted_daily_amount;
+        $patoNdogo = LoanApplication::patoNdogoTerms((float) $request->amount_applied, $frequency, $duration, $chosen === null ? null : (float) $chosen);
+        $exact = $patoNdogo['theoretical_daily_amount'];
         // One cent of tolerance: the page displays a rounded amount
-        if ($adjusted < $exact - 0.01) {
+        if ($patoNdogo['adjusted_daily_amount'] < $exact - 0.01) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'adjusted_daily_amount' => __('lf_adjusted_low', ['amount' => number_format($exact, 2, ',', ' ')]),
             ]);
         }
-        $surplus = max(0, round(($adjusted - $exact) * $duration, 2));
 
-        return array_merge($terms, [
-            'adjusted_daily_amount' => $adjusted, 'theoretical_daily_amount' => round($exact, 2),
-            'total_surplus_amount' => $surplus, 'surplus_type' => $surplus > 0 ? 'surplus' : 'none',
-        ]);
+        return array_merge($terms, $patoNdogo);
     }
 
     /**
@@ -621,6 +644,9 @@ class LoanController extends Controller
         if (!in_array($loan->status, ['pending', 'under_verification'])) {
             return redirect()->back()->with('error', __('loan_action_not_allowed'));
         }
+        if ($loan->incomplete) {
+            return redirect()->back()->with('error', __('lr_complete_first'));
+        }
 
         $loan->update([
             'treasurer_id' => $request->treasurer_id,
@@ -660,6 +686,10 @@ class LoanController extends Controller
 
         if (!in_array($loan->status, ['pending', 'under_verification'])) {
             return redirect()->back()->with('error', __('loan_action_not_allowed'));
+        }
+
+        if ($loan->incomplete) {
+            return redirect()->back()->with('error', __('lr_complete_first'));
         }
 
         // Update guarantor statuses if they were verified
@@ -1174,6 +1204,7 @@ public function disburse(Request $request, LoanApplication $loan)
 
         $updated = LoanApplication::whereIn('id', $request->loan_ids)
             ->where('status', 'pending')
+            ->where('incomplete', false)
             ->update([
                 'treasurer_id' => $request->treasurer_id,
                 'status' => 'under_verification',

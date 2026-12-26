@@ -40,7 +40,7 @@ class Notifier
         SavingsTransaction::created(fn ($model) => $announce('savings', $model));
         SavingsTransaction::updated(fn ($model) => $model->wasChanged('status') ? $announce('savings', $model) : null);
         LoanApplication::created(fn ($model) => $announce('loan', $model));
-        LoanApplication::updated(fn ($model) => $model->wasChanged('status') ? $announce('loan', $model) : null);
+        LoanApplication::updated(fn ($model) => $model->wasChanged(['status', 'incomplete']) ? $announce('loan', $model) : null);
         // A new member gets the role after the account: the pages that create one call welcome()
         User::updated(fn ($model) => $model->wasChanged('status') && $model->status === 'active' ? $announce('welcome', $model) : null);
     }
@@ -92,6 +92,9 @@ class Notifier
 
     public function loan(LoanApplication $loan): void
     {
+        if ($loan->incomplete && $loan->status === 'pending') {
+            return; // the bot has just answered; the office completes it first
+        }
         // The money itself is announced by payment()
         if (in_array($loan->status, ['pending', 'approved', 'rejected'], true)) {
             $this->queue($loan->user, "loan:{$loan->id}:{$loan->status}", $this->text("wa_loan_{$loan->status}", [

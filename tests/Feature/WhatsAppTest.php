@@ -10,6 +10,7 @@ use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\WhatsAppMessage;
 use App\Models\Zone;
+use App\Services\WhatsApp\LoanRequest;
 use App\Services\WhatsApp\MorningReports;
 use App\Services\WhatsApp\Notifier;
 use App\Services\WhatsApp\Outbox;
@@ -502,7 +503,7 @@ class WhatsAppTest extends TestCase
         $this->assertStringContainsString('*2* Benoit', $this->write('7'));
         $this->assertStringContainsString('Bonjour Benoit', $this->write('2'));
         $this->assertStringContainsString('*250 CDF*', $this->write('1'));
-        $this->assertStringContainsString('*1* Amina', $this->write('6'));
+        $this->assertStringContainsString('*1* Amina', $this->write('7'));
         $this->write('1');
         $this->assertStringContainsString('*0 CDF*', $this->write('1'));
     }
@@ -533,6 +534,91 @@ class WhatsAppTest extends TestCase
             $last = $this->write('0');
         }
         $this->assertSame('', $last);
+    }
+
+    public function test_amounts_and_durations_are_read_as_people_write_them(): void
+    {
+        foreach (['100000' => 100000, '100 000' => 100000, '100.000 FC' => 100000, '1,500,000' => 1500000, '50k' => 50000, '50 mille' => 50000, '2 millions' => 2000000, "100\u{202F}000 cdf" => 100000,
+            '100' => null, '20000000' => null, '100 $' => null, '50000 usd' => null, '100000.50' => null, '-50000' => null, 'beaucoup' => null, '' => null] as $text => $amount) {
+            $this->assertSame($amount, LoanRequest::amount((string) $text), "amount: {$text}");
+        }
+        foreach (['30' => 30, '30 jours' => 30, '45j' => 45, '2 semaines' => 14, '3 mois' => 90, '0' => null, '366' => null, '13 mois' => null, 'longtemps' => null] as $text => $days) {
+            $this->assertSame($days, LoanRequest::days((string) $text), "days: {$text}");
+        }
+    }
+
+    public function test_a_member_asks_for_a_loan_and_the_office_completes_it(): void
+    {
+        $member = $this->users['member'];
+        $this->assertStringContainsString('*6* Demander un crédit', $this->write('menu'));
+        $this->assertStringContainsString('Quel montant', $this->write('6'));
+        $this->assertStringContainsString('pas compris ce montant', $this->write('5'));
+        $this->assertStringContainsString('combien de *jours*', $this->write('100 000'));
+        $offer = $this->write('30');
+        foreach (['100 000 CDF', '30 jours', ': 10 000 CDF', 'chaque jour : *3 700 CDF*', 'Total à payer : 111 000 CDF', '1 000 CDF d\'arrondi', 'Serez-vous capable de payer 3 700 CDF chaque jour'] as $text) {
+            $this->assertStringContainsString($text, $offer);
+        }
+        $this->assertStringContainsString('Répondez *1* pour oui', $this->write('peut-être'));
+        $this->assertSame(1, LoanApplication::count(), 'nothing is sent before the member agrees');
+
+        WhatsAppMessage::query()->delete();
+        $sent = $this->write('oui');
+        $loan = LoanApplication::latest('id')->first();
+        $this->assertStringContainsString($loan->application_number, $sent);
+        $this->assertStringContainsString('pas encore complète', $sent);
+        $this->assertStringNotContainsString('wa_bot', $offer . $sent);
+        $this->assertTrue($loan->incomplete);
+        $this->assertSame(['pending', 'daily', 'pato_ndogo', 30], [$loan->status, $loan->repayment_frequency, $loan->amortization_method, (int) $loan->duration_value]);
+        $this->assertEquals([100000, 10, 3700, $member->sacco_id], [$loan->amount_applied, $loan->interest_rate, $loan->adjusted_daily_amount, $loan->sacco_id]);
+        $this->assertSame(0, WhatsAppMessage::count(), 'the answer is enough');
+        $notice = MemberNotification::where('user_id', $this->users['admin']->id)->sole();
+        $this->assertStringContainsString('3 700 CDF par jour', $notice->message);
+
+        // Another amount before the visit replaces the request
+        foreach (['6', '200000', '60', '1'] as $text) {
+            $this->write($text);
+        }
+        $this->assertSame(2, LoanApplication::count());
+        $this->assertEquals(200000, $loan->fresh()->amount_applied);
+        $this->assertStringContainsString('passez au bureau', $this->write('2'));
+
+        // It cannot move forward as it is
+        $this->actingAs($this->users['admin']);
+        $this->post("/admin/loans/{$loan->id}/assign-treasurer", ['treasurer_id' => $this->users['treasurer']->id])->assertSessionHas('error');
+        $this->post("/admin/loans/{$loan->id}/verify", ['verification_notes' => 'x', 'guarantors_verified' => 1, 'collateral_verified' => 1])->assertSessionHas('error');
+        $this->assertSame('pending', $loan->fresh()->status);
+        foreach (['/admin/loans/pending', '/admin/loans/applications', "/admin/loans/{$loan->id}"] as $page) {
+            $this->get($page)->assertOk()->assertSee('Compléter')->assertSee("/admin/loans/{$loan->id}/complete")->assertDontSee('lr_');
+        }
+
+        $this->followingRedirects()->get("/admin/loans/{$loan->id}/complete")->assertOk()->assertSee('name="user_id" value="' . $member->id . '"', false)->assertSee('value="200000"', false)->assertSee('value="60"', false);
+        $form = ['user_id' => $member->id, 'amount_applied' => 200000, 'purpose' => 'Commerce', 'amortization_method' => 'pato_ndogo', 'repayment_frequency' => 'daily', 'duration_value' => 60];
+        $this->post('/admin/loans', $form)->assertSessionHasErrors('guarantors');
+        $this->assertTrue($loan->fresh()->incomplete);
+        $this->post('/admin/loans', $form + ['guarantors' => [['name' => 'Paul Garant', 'phone' => '0970000055', 'id_number' => 'G1']]])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $done = $loan->fresh();
+        $this->assertSame(2, LoanApplication::count());
+        $this->assertSame([false, 'Commerce', $loan->application_number, 1], [$done->incomplete, $done->purpose, $done->application_number, $done->guarantors()->count()]);
+        $this->assertStringContainsString('est bien reçue', WhatsAppMessage::where('user_id', $member->id)->latest('id')->first()->body);
+        $this->assertStringContainsString('désigné comme *garant*', $this->guarantorMessages()[0]);
+        $this->assertStringContainsString('déjà en cours d\'étude', $this->write('6'));
+
+        $this->actingAs($this->users['admin'])->post("/admin/loans/{$loan->id}/assign-treasurer", ['treasurer_id' => $this->users['treasurer']->id])->assertSessionHas('success');
+        $this->actingAs($this->users['admin'])->get("/admin/loans/{$loan->id}/complete")->assertRedirect("/admin/loans/{$loan->id}")->assertSessionHas('error');
+    }
+
+    public function test_a_loan_request_can_be_changed_or_left(): void
+    {
+        foreach (['6', '100000', '30'] as $text) {
+            $this->write($text);
+        }
+        $this->assertStringContainsString('Quel montant', $this->write('non'));
+        $this->assertStringContainsString('Mon épargne', $this->write('0'));
+        $this->write('6');
+        $this->assertStringContainsString('Votre épargne', $this->write('solde'));
+        $this->assertStringContainsString('Votre épargne', $this->write('1'));
+        $this->assertSame(1, LoanApplication::count());
     }
 
     // ---------- forgotten PIN
