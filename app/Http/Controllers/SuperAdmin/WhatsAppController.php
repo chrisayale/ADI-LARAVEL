@@ -26,7 +26,7 @@ class WhatsAppController extends Controller
             'bot' => Bot::enabled(),
             'counts' => WhatsAppMessage::where('created_at', '>=', now()->subDays(7))->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             // Without the text: it holds the amounts of the members
-            'messages' => WhatsAppMessage::with('user.sacco')->latest('id')->limit(15)->get(),
+            'messages' => WhatsAppMessage::with(['user.sacco', 'guarantor.loanApplication.user.sacco'])->latest('id')->limit(15)->get(),
         ]);
     }
 

@@ -30,6 +30,12 @@ class LoanGuarantor extends Model
         'verified_at' => 'datetime'
     ];
 
+    /** Always written the same way, to recognise the guarantor who writes on WhatsApp. */
+    public function setPhoneAttribute(?string $phone): void
+    {
+        $this->attributes['phone'] = \App\Services\WhatsApp\Gateway::number($phone) ?? $phone;
+    }
+
     public function loanApplication()
     {
         return $this->belongsTo(LoanApplication::class);

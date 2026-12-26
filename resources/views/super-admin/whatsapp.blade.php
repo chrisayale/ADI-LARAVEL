@@ -91,8 +91,8 @@
                     @foreach ($messages as $message)
                         <tr>
                             <td data-label="{{ __('wp_date') }}">{{ $message->created_at->format('d/m/Y H:i') }}</td>
-                            <td data-label="{{ __('wp_member') }}">{{ $message->user?->name }}</td>
-                            <td data-label="SACCO">{{ $message->user?->sacco?->name ?? '-' }}</td>
+                            <td data-label="{{ __('wp_member') }}">{{ $message->user?->name ?? $message->guarantor?->name }}@if ($message->guarantor) ({{ __('guarantor') }}) @endif</td>
+                            <td data-label="SACCO">{{ ($message->user ?? $message->guarantor?->loanApplication?->user)?->sacco?->name ?? '-' }}</td>
                             <td data-label="{{ __('wp_phone') }}">{{ $message->phone }}</td>
                             <td data-label="{{ __('wp_result') }}"><span @class(['sd-state', 'off' => ! in_array($message->status, ['sent', 'pending'])])>{{ __("wp_msg_{$message->status}") }}</span></td>
                         </tr>

@@ -3,6 +3,7 @@
 namespace App\Services\WhatsApp;
 
 use App\Models\LoanApplication;
+use App\Models\LoanGuarantor;
 use App\Models\LoanRepayment;
 use App\Models\MemberNotification;
 use App\Models\PaymentTransaction;
@@ -75,6 +76,10 @@ class Notifier
             'receipt' => $payment->receipt_number,
             'left' => $left > 0 ? $this->text('wa_left', ['amount' => self::money($left)]) : $this->text('wa_fully_paid'),
         ]));
+        $this->guarantors($loan, "payment:{$payment->id}", 'wa_g_payment', [
+            'amount' => self::money($payment->amount),
+            'left' => $left > 0 ? $this->text('wa_left', ['amount' => self::money($left)]) : $this->text('wa_g_fully_paid'),
+        ]);
     }
 
     public function savings(SavingsTransaction $transaction): void
@@ -93,6 +98,9 @@ class Notifier
                 'number' => $loan->application_number,
                 'amount' => self::money($loan->amount_approved ?? $loan->amount_applied),
             ]));
+        }
+        if (in_array($loan->status, ['pending', 'approved', 'rejected', 'disbursed'], true)) {
+            $this->guarantors($loan, "loan:{$loan->id}:{$loan->status}", "wa_g_{$loan->status}", ['amount' => self::money($loan->amount_approved ?? $loan->amount_applied)]);
         }
     }
 
@@ -122,8 +130,12 @@ class Notifier
         LoanApplication::allSaccos()->with(['user.sacco', 'repayments'])->whereIn('status', LoanApplication::RUNNING)
             ->chunkById(200, function ($loans) use (&$count) {
                 foreach ($loans as $loan) {
-                    $lines = array_filter([$this->late($loan), $this->due($loan)]);
-                    $count += (int) ($lines && $this->queue($loan->user, "reminder:{$loan->id}:" . today()->toDateString(), implode("\n\n", $lines)));
+                    $late = $this->late($loan);
+                    $event = "reminder:{$loan->id}:" . today()->toDateString();
+                    $lines = array_filter([$late ? "{$late}\n" . $this->text('wa_late_advice') : null, $this->due($loan)]);
+                    $count += (int) ($lines && $this->queue($loan->user, $event, implode("\n\n", $lines)));
+                    // Guarantors only hear about the delays, not about every coming date
+                    $count += $late ? $this->guarantors($loan, $event, 'wa_g_late', ['late' => $late]) : 0;
                 }
             });
 
@@ -194,7 +206,7 @@ class Notifier
             'count' => $late->count(),
             'date' => $late->first()->due_date->format('d/m/Y'),
             'amount' => self::money($late->sum('principal_balance')),
-        ]) . ($penalties > 0 ? "\n" . $this->text('wa_late_penalties', ['amount' => self::money($penalties)]) : '') . "\n" . $this->text('wa_late_advice');
+        ]) . ($penalties > 0 ? "\n" . $this->text('wa_late_penalties', ['amount' => self::money($penalties)]) : '');
     }
 
     private function days(\DateTimeInterface $from, \DateTimeInterface $to): int
@@ -214,13 +226,51 @@ class Notifier
             return false;
         }
 
-        $sacco = $user->sacco?->name ?? 'ADI';
-        $hello = $this->text('wa_hello', ['name' => strtok($user->name, ' ')]);
+        return $this->write(['user_id' => $user->id], $phone, $user->name, $user->sacco?->name, $event, $text, Bot::enabled() ? 'wa_footer' : 'wa_footer_no_bot');
+    }
+
+    /**
+     * Tells the guarantors of a loan. Their numbers are typed by someone else: until the SACCO has
+     * checked them, they only learn that they were named, and whether the request was refused.
+     *
+     * @return int messages written
+     */
+    private function guarantors(LoanApplication $loan, string $event, string $key, array $values): int
+    {
+        if (! Gateway::enabled()) {
+            return 0;
+        }
+
+        $checked = ! in_array($loan->status, ['pending', 'rejected'], true);
+        $borrower = $loan->user;
+        $sacco = $borrower?->sacco;
+        $text = $this->text($key, $values + [
+            'borrower' => $borrower?->name ?? '-',
+            'number' => $loan->application_number,
+            'sacco' => $sacco?->name ?? 'ADI',
+            'contact' => implode("\n", array_filter($sacco?->contact() ?? [])),
+        ]);
+
+        return LoanGuarantor::allSaccos()->where('loan_application_id', $loan->id)
+            ->when($checked, fn ($query) => $query->where('status', 'approved'), fn ($query) => $query->where('status', '!=', 'rejected'))
+            ->orderBy('id')->get()
+            ->filter(fn (LoanGuarantor $guarantor) => Gateway::number($guarantor->phone) && Gateway::number($guarantor->phone) !== Gateway::number($borrower?->phone_number))
+            ->unique(fn (LoanGuarantor $guarantor) => Gateway::number($guarantor->phone))
+            ->reject(fn (LoanGuarantor $guarantor) => DB::table('whatsapp_stops')->where('phone', Gateway::number($guarantor->phone))->exists())
+            ->filter(fn (LoanGuarantor $guarantor) => $this->write(['loan_guarantor_id' => $guarantor->id], Gateway::number($guarantor->phone), $guarantor->name,
+                $sacco?->name, "{$event}:guarantor:{$guarantor->id}", trim($text), 'wa_footer_no_bot'))
+            ->count();
+    }
+
+    private function write(array $recipient, string $phone, string $name, ?string $sacco, string $event, string $text, string $footer): bool
+    {
+        $sacco ??= 'ADI';
+        $hello = $this->text('wa_hello', ['name' => strtok($name, ' ')]);
 
         return (bool) WhatsAppMessage::insertOrIgnore([
-            'user_id' => $user->id,
+            ...$recipient,
             'phone' => $phone,
-            'body' => mb_strimwidth("{$hello}\n\n{$text}", 0, 3500, '…') . "\n\n_{$sacco}_\n" . $this->text(Bot::enabled() ? 'wa_footer' : 'wa_footer_no_bot'),
+            'body' => mb_strimwidth("{$hello}\n\n{$text}", 0, 3500, '…') . "\n\n_{$sacco}_\n" . $this->text($footer),
             'event_key' => $event,
             'status' => 'pending',
             'available_at' => now(),

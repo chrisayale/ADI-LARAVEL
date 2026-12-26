@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LoanApplication;
+use App\Models\LoanGuarantor;
 use App\Models\MemberNotification;
 use App\Models\Sacco;
 use App\Models\SavingsTransaction;
@@ -11,6 +12,7 @@ use App\Models\WhatsAppMessage;
 use App\Services\WhatsApp\Notifier;
 use App\Services\WhatsApp\Outbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\CreatesLoanWithUsers;
@@ -250,6 +252,93 @@ class WhatsAppTest extends TestCase
         $this->travel(1)->months();
         $this->artisan('whatsapp:statements');
         $this->assertSame(2, WhatsAppMessage::count());
+    }
+
+    private function guarantor(LoanApplication $loan, string $name, string $phone, string $status = 'approved'): LoanGuarantor
+    {
+        return $loan->guarantors()->create(['sacco_id' => $loan->sacco_id, 'name' => $name, 'phone' => $phone, 'id_number' => uniqid(), 'status' => $status]);
+    }
+
+    private function guarantorMessages(): array
+    {
+        return WhatsAppMessage::whereNotNull('loan_guarantor_id')->orderBy('id')->pluck('body')->all();
+    }
+
+    public function test_guarantors_follow_the_loan_from_the_request_to_the_delays(): void
+    {
+        $member = $this->users['member'];
+        $loan = DB::transaction(function () use ($member) {
+            $loan = LoanApplication::forceCreate(['user_id' => $member->id, 'sacco_id' => $member->sacco_id, 'amount_applied' => 20000, 'status' => 'pending']);
+            $this->guarantor($loan, 'Paul Garant', '0970 000 055', 'pending');
+            $this->guarantor($loan, 'Paul Bis', '+243970000055', 'pending');       // same phone: told once
+            $this->guarantor($loan, 'Amina', '0970000001', 'pending');             // the borrower
+            $this->guarantor($loan, 'Mauvais', '12', 'pending');
+
+            return $loan;
+        });
+        $this->assertCount(1, $this->guarantorMessages());
+        foreach (['Bonjour Paul', 'garant', 'Amina Kabuya', '20 000 CDF', 'pas d\'accord', 'STOP'] as $text) {
+            $this->assertStringContainsString($text, $this->guarantorMessages()[0]);
+        }
+
+        // Not checked by the SACCO: nothing more about the loan of someone else
+        $loan->update(['status' => 'approved']);
+        $this->assertCount(1, $this->guarantorMessages());
+
+        $loan->guarantors()->update(['status' => 'approved']);
+        $loan->update(['status' => 'disbursed']);
+        $this->assertStringContainsString('a été remis à *Amina Kabuya*', $this->guarantorMessages()[1]);
+
+        $boss = User::forceCreate(['name' => 'Boss', 'email' => 'boss@example.test', 'password' => bcrypt('x'), 'status' => 'active'])->assignRole('super_admin');
+        $this->actingAs($boss)->get('/super-admin/whatsapp')->assertOk()->assertSee('Paul Garant')->assertSee('(Garant)');
+    }
+
+    public function test_guarantors_hear_about_payments_and_delays_only(): void
+    {
+        $this->guarantor($this->loan, 'Paul Garant', '+243970000055');
+        $this->guarantor($this->loan, 'Refus', '+243970000056', 'rejected');
+
+        app(Notifier::class)->reminders(); // due tomorrow: for the borrower only
+        $this->assertSame([], $this->guarantorMessages());
+
+        $this->pay('treasurer', '/treasurer/repayments/process', 3700, [1])->assertSessionMissing('error');
+        $this->assertCount(1, $this->guarantorMessages());
+        foreach (['*Amina Kabuya* a remboursé *3 700 CDF*', 'Reste à payer : *7 400 CDF*'] as $text) {
+            $this->assertStringContainsString($text, $this->guarantorMessages()[0]);
+        }
+
+        $this->travel(3)->days(); // installment 2 is one day late
+        app(Notifier::class)->reminders();
+        app(Notifier::class)->reminders();
+        $this->assertCount(2, $this->guarantorMessages());
+        foreach (['est en retard', 'non payées : 1', '3 700 CDF'] as $text) {
+            $this->assertStringContainsString($text, $this->guarantorMessages()[1]);
+        }
+
+        $this->pay('treasurer', '/treasurer/repayments/process', 7400, [2, 3])->assertSessionMissing('error');
+        $this->assertStringContainsString('votre garantie est terminée', implode($this->guarantorMessages()));
+    }
+
+    public function test_a_guarantor_without_account_can_ask_and_stop(): void
+    {
+        $phone = '+243970000055';
+        $this->guarantor($this->loan, 'Paul Garant', $phone);
+        $this->guarantor($this->loan, 'Pas verifie', '+243970000057', 'pending');
+
+        $answer = $this->write('bonjour', $phone);
+        $this->assertStringContainsString('Amina Kabuya', $answer);
+        $this->assertStringContainsString('11 100 CDF', $answer);
+        $this->assertStringNotContainsString('Amina', $this->write('bonjour', '+243970000057'));
+
+        $this->assertStringContainsString('ne recevrez plus', $this->write('STOP', $phone));
+        $this->travel(2)->days();
+        app(Notifier::class)->reminders();
+        $this->assertSame([], $this->guarantorMessages());
+
+        $this->write('reprendre', $phone);
+        $this->travel(2)->days(); // three days late
+        app(Notifier::class)->reminders();
+        $this->assertCount(1, $this->guarantorMessages());
     }
 
     public function test_a_loan_request_is_acknowledged(): void

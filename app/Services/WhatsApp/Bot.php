@@ -4,12 +4,14 @@ namespace App\Services\WhatsApp;
 
 use App\Models\AppSetting;
 use App\Models\LoanApplication;
+use App\Models\LoanGuarantor;
 use App\Models\MemberNotification;
 use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -64,20 +66,25 @@ class Bot
         }
 
         $members = PhoneCodes::members($phone);
+        $isGuarantor = LoanGuarantor::allSaccos()->where('phone', $phone)->where('status', '!=', 'rejected')->exists();
+
+        if (in_array($action, ['stop', 'resume'], true) && ($isGuarantor || $members->isNotEmpty())) {
+            User::whereKey($members->modelKeys())->update(['whatsapp_notifications' => $action === 'resume']);
+            DB::table('whatsapp_stops')->where('phone', $phone)->delete();
+            if ($action === 'stop') {
+                DB::table('whatsapp_stops')->insertOrIgnore(['phone' => $phone, 'created_at' => now()]);
+            }
+
+            return $this->text($action);
+        }
         if ($members->isEmpty()) {
             // A greeting is explained again after ten minutes, anything else once a day: another robot gets no conversation
             [$key, $until] = $action === 'menu' ? ['greeting', now()->addMinutes(10)] : ['unknown', now()->addDay()];
 
-            return $enabled && Cache::add("wa-bot:{$key}:{$phone}", 1, $until) ? $this->text('unknown') : '';
+            return $enabled && Cache::add("wa-bot:{$key}:{$phone}", 1, $until) ? ($isGuarantor ? $this->guarantees($phone) : $this->text('unknown')) : '';
         }
 
         $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];
-
-        if ($action === 'stop' || $action === 'resume') {
-            User::whereKey($members->modelKeys())->update(['whatsapp_notifications' => $action === 'resume']);
-
-            return $this->text($action);
-        }
 
         $member = $members->count() === 1 ? $members->first() : $members->find($chat['user']);
 
@@ -164,6 +171,22 @@ class Bot
             ->map(fn (LoanApplication $loan) => $this->text('loan_waiting', ['number' => $loan->application_number, 'status' => __($loan->status, [], Notifier::LOCALE)]));
 
         return $this->back($loans->concat($waiting)->implode("\n\n") ?: $this->text('no_loan'));
+    }
+
+    /** For someone without an account: the running loans this number was checked as a guarantor of. */
+    private function guarantees(string $phone): string
+    {
+        $loans = LoanApplication::allSaccos()->whereIn('status', LoanApplication::RUNNING)
+            ->whereIn('id', LoanGuarantor::allSaccos()->where('phone', $phone)->where('status', 'approved')->select('loan_application_id'))
+            ->with(['user', 'repayments'])->orderBy('id')->limit(10)->get()
+            ->map(function (LoanApplication $loan) {
+                $late = $loan->repayments->whereIn('status', ['pending', 'partial'])->filter(fn ($repayment) => $repayment->due_date->lt(today()));
+
+                return $this->text('guarantee', ['number' => $loan->application_number, 'borrower' => $loan->user?->name ?? '-', 'left' => Notifier::money($loan->collectionSummary()['total'])])
+                    . ($late->isNotEmpty() ? "\n" . $this->text('late', ['count' => $late->count(), 'amount' => Notifier::money($late->sum('principal_balance'))]) : '');
+            });
+
+        return $loans->isEmpty() ? $this->text('no_guarantee') : $this->text('guarantees') . "\n\n" . $loans->implode("\n\n");
     }
 
     private function next(User $member): string

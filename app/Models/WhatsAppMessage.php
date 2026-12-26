@@ -16,4 +16,10 @@ class WhatsAppMessage extends Model
     {
         return $this->belongsTo(User::class)->withTrashed();
     }
+
+    /** Set instead of the user when the message is for the guarantor of a loan. */
+    public function guarantor()
+    {
+        return $this->belongsTo(LoanGuarantor::class, 'loan_guarantor_id');
+    }
 }
