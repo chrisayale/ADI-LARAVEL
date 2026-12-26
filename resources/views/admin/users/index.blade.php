@@ -7,9 +7,16 @@
     <!-- Page Heading -->
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
         <h1 class="h3 mb-0 text-gray-800">{{ __('manage_members') }}</h1>
-        <a href="{{ route('admin.users.create') }}" class="btn btn-primary" style="min-height: 44px;">
-            <i class="fas fa-plus"></i> {{ __('add_new_user') }}
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            @if ($missing = \App\Http\Controllers\Admin\MissingPhoneController::members()->count())
+                <a href="{{ route('admin.users.phones') }}" class="btn btn-warning" style="min-height: 44px;">
+                    <i class="fas fa-phone"></i> {{ __('mp_title') }} ({{ $missing }})
+                </a>
+            @endif
+            <a href="{{ route('admin.users.create') }}" class="btn btn-primary" style="min-height: 44px;">
+                <i class="fas fa-plus"></i> {{ __('add_new_user') }}
+            </a>
+        </div>
     </div>
 
     <!-- Filter and Search -->

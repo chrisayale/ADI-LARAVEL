@@ -139,6 +139,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
     // User Management
+    Route::get('/users/phones', [\App\Http\Controllers\Admin\MissingPhoneController::class, 'index'])->name('users.phones');
+    Route::post('/users/phones', [\App\Http\Controllers\Admin\MissingPhoneController::class, 'store'])->name('users.phones.store');
     Route::resource('users', AdminUserController::class);
     Route::post('/users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
     Route::get('/users/{user}/pvc-card', [AdminUserController::class, 'showPvcCard'])->name('users.pvc-card');
