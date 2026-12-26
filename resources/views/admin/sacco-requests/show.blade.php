@@ -33,7 +33,7 @@
                 @include('partials.details', ['facts' => [
                     __('official_mobile_money_number') => $phone($requestSacco->phone_number),
                     __('sv_contact_email') => $mail($requestSacco->email),
-                ]])
+                ] + ($requestSacco->member_count ? [__('rv_member_count') => $requestSacco->member_count] : [])])
                 @if ($requestSacco->description)<p class="dt-text">{!! nl2br(e($requestSacco->description)) !!}</p>@endif
             </section>
             <section class="sd-box">
@@ -59,7 +59,7 @@
             <section class="sd-box dt-side">
                 <h2>{{ __('rv_decision') }}</h2>
                 @if ($status === 'pending')
-                    <p>{{ __('rv_decision_text') }}</p>
+                    <p>{{ __($requestSacco->isIncomplete() ? 'rv_incomplete_text' : 'rv_decision_text') }}</p>
                     <a class="sd-btn" href="{{ route('admin.request-sacco.approve', $requestSacco) }}">{{ __('rv_approve') }}</a>
                     <a class="sd-btn light danger" href="{{ route('admin.request-sacco.reject', $requestSacco) }}">{{ __('rv_reject') }}</a>
                 @else
@@ -69,7 +69,7 @@
                         __('rv_reason') => $status === 'rejected' ? $requestSacco->rejection_reason : null,
                         __('sd_code') => $sacco?->code,
                     ])])
-                    <p>{{ __($requestSacco->requested_by ? 'rv_told' : 'rv_tell', ['phone' => $requestSacco->applicant_phone]) }}</p>
+                    <p>{{ __(match (true) { $requestSacco->requested_from !== null => 'rv_told_whatsapp', $requestSacco->requested_by !== null => 'rv_told', default => 'rv_tell' }, ['phone' => $requestSacco->applicant_phone]) }}</p>
                     @if ($sacco)
                         <a class="sd-btn" href="{{ route('super-admin.sacos.show', $sacco) }}">{{ __('rv_open_sacco') }}</a>
                         <a class="sd-btn light" href="{{ route('super-admin.sacos.official-account', $sacco) }}">{{ __('oa_title') }}</a>

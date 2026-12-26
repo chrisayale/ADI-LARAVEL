@@ -41,6 +41,16 @@
         </div>
     @endif
 
+    @if($user->isMembershipRequest())
+        <div class="alert alert-info" role="status">
+            <strong>{{ __('jr_title') }}</strong><br>
+            {{ __('jr_text') }}
+            @if($user->requested_from !== $user->phone_number)
+                <br>{{ __('wa_join_other_phone', ['phone' => $user->requested_from]) }}
+            @endif
+        </div>
+    @endif
+
     <!-- Edit Form -->
     <div class="card shadow mb-4">
         <div class="card-header py-3">
@@ -153,10 +163,20 @@
                 </div>
 
                 <!-- Member Specific Fields -->
-                @if($user->hasRole('member'))
+                @if($user->hasRole('member') || $user->isMembershipRequest())
                 <div id="member-fields">
                     <h5 class="border-bottom pb-2 mb-4 mt-4">{{ __('membership_information') }}</h5>
                     <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="gender" class="form-label">{{ __('gender') }}</label>
+                            <select class="form-select" id="gender" name="gender" style="min-height: 44px;">
+                                <option value="">{{ __('select_gender') }}</option>
+                                @foreach(['male', 'female', 'other'] as $gender)
+                                    <option value="{{ $gender }}" @selected(old('gender', $user->gender) === $gender)>{{ __($gender) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
                         <div class="col-12 col-md-6">
                             <label for="membership_number" class="form-label">{{ __('membership_number') }}</label>
                             <input type="text" class="form-control @error('membership_number') is-invalid @enderror"
@@ -349,8 +369,8 @@
                     <div class="col-12 col-md-6">
                         <label for="status" class="form-label">{{ __('account_status') }} <span class="text-danger">*</span></label>
                         <select class="form-select @error('status') is-invalid @enderror" id="status" name="status" required style="min-height: 44px;">
-                            <option value="active" {{ old('status', $user->status) == 'active' ? 'selected' : '' }}>{{ __('active') }}</option>
-                            <option value="pending" {{ old('status', $user->status) == 'pending' ? 'selected' : '' }}>{{ __('pending') }}</option>
+                            <option value="active" {{ old('status', $user->isMembershipRequest() ? 'active' : $user->status) == 'active' ? 'selected' : '' }}>{{ __('active') }}</option>
+                            <option value="pending" {{ old('status', $user->isMembershipRequest() ? 'active' : $user->status) == 'pending' ? 'selected' : '' }}>{{ __('pending') }}</option>
                             <option value="inactive" {{ old('status', $user->status) == 'inactive' ? 'selected' : '' }}>{{ __('inactive') }}</option>
                             <option value="suspended" {{ old('status', $user->status) == 'suspended' ? 'selected' : '' }}>{{ __('suspended') }}</option>
                         </select>

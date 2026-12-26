@@ -265,10 +265,13 @@ public function update(Request $request, User $user)
         'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'], // Added for all users
         'next_of_kin_relationship' => 'required|string|max:100', // Added for all users
         'auth_method' => 'required|in:password,pin',
+        'gender' => 'nullable|in:male,female,other',
     ];
 
+    $isRequest = $user->isMembershipRequest();
+
     // Add role-specific validation rules
-    if ($user->hasRole('member')) {
+    if ($isRequest || $user->hasRole('member')) {
         $rules['membership_number'] = 'nullable|string|unique:users,membership_number,' . $user->id;
         $rules['membership_date'] = 'nullable|date';
         $rules['zone_id'] = 'nullable|exists:zones,id';
@@ -335,8 +338,12 @@ public function update(Request $request, User $user)
         }
     }
 
+    if ($request->has('gender')) {
+        $updateData['gender'] = $request->gender;
+    }
+
     // Add role-specific fields
-    if ($user->hasRole('member')) {
+    if ($isRequest || $user->hasRole('member')) {
         $updateData['membership_number'] = $request->membership_number ?: $user->membership_number;
         $updateData['membership_date'] = $request->membership_date;
         $updateData['zone_id'] = $request->zone_id;
@@ -361,7 +368,17 @@ public function update(Request $request, User $user)
         $updateData['profile_photo'] = $path;
     }
 
-    $user->update($updateData);
+    if ($isRequest && $request->status !== 'pending') {
+        // Accepted: from now on a member, welcomed on WhatsApp when the account becomes active
+        $updateData['membership_number'] = $updateData['membership_number'] ?: User::nextMembershipNumber();
+        $updateData['membership_date'] = $request->membership_date ?? now();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $updateData) {
+            $user->assignRole('member');
+            $user->update($updateData);
+        });
+    } else {
+        $user->update($updateData);
+    }
 
     return redirect()->route('admin.users.index')
         ->with('success', __('msg_user_updated_successfully'));
@@ -388,7 +405,14 @@ public function update(Request $request, User $user)
             return back()->with('error', __('cannot_delete_user_who_recorded_money'));
         }
 
+        $isRequest = $user->isMembershipRequest();
         $user->delete();
+        if ($isRequest) {
+            rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->applicant($user->requested_from, $user->name, $user->sacco?->name, "join:{$user->id}", 'wa_join_refused', [
+                'sacco' => $user->sacco?->name ?? 'ADI',
+                'contact' => implode("\n", array_filter($user->sacco?->contact() ?? [])),
+            ]));
+        }
 
         return redirect()->route('admin.users.index')
             ->with('success', __('msg_user_deleted_successfully'));
@@ -396,6 +420,10 @@ public function update(Request $request, User $user)
 
     public function toggleStatus(User $user)
     {
+        if ($user->isMembershipRequest()) {
+            return redirect()->route('admin.users.edit', $user)->with('error', __('jr_complete_first'));
+        }
+
         $statusMap = [
             'active' => 'inactive',
             'inactive' => 'active',

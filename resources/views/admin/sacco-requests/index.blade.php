@@ -52,7 +52,7 @@
                             <td data-label="{{ __('applicant') }}"><div>{{ $item->applicant_name ?: __('rq_not_given') }}<span class="sub money">{{ $item->applicant_phone }}</span></div></td>
                             <td class="mm" data-label="{{ __('rq_mobile_money') }}"><span class="money">{{ $item->phone_number ?: __('rq_not_given') }}</span></td>
                             <td data-label="{{ __('rq_received') }}"><div class="money">{{ $item->created_at->format('d/m/Y') }}<span class="sub">{{ $item->created_at->locale(app()->getLocale())->diffForHumans() }}</span></div></td>
-                            <td data-label="{{ __('status') }}"><span @class(['sd-state', 'pending' => $item->status === 'pending', 'off' => $item->status === 'rejected'])>{{ __("rq_status_{$item->status}") }}</span></td>
+                            <td data-label="{{ __('status') }}"><span @class(['sd-state', 'pending' => $item->status === 'pending', 'off' => $item->status === 'rejected'])>{{ $item->isIncomplete() ? __('lr_incomplete') : __("rq_status_{$item->status}") }}</span></td>
                             <td class="act"><a @class(['sd-btn', 'light' => $item->status !== 'pending']) href="{{ route('admin.request-sacco.show', $item) }}" aria-label="{{ __($item->status === 'pending' ? 'sd_review' : 'rq_see') }} : {{ $item->name }}">{{ __($item->status === 'pending' ? 'sd_review' : 'rq_see') }}</a></td>
                         </tr>
                     @endforeach

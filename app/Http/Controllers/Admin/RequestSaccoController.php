@@ -117,10 +117,13 @@ class RequestSaccoController extends Controller
             abort(403, __('msg_only_a_super_admin_can_access_this_page'));
         }
 
-        $validator = Validator::make($request->all(), [
+        $incomplete = $requestSacco->isIncomplete();
+        $validator = Validator::make($request->all(), ($incomplete ? RequestSacco::RULES : []) + [
             'latitude' => 'nullable|required_with:longitude|numeric|between:-90,90',
             'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
         ], [
+            'required' => __('sr_required'),
+            'email' => __('sr_bad_email'),
             'required_with' => __('rv_gps_both'),
             'numeric' => __('rv_gps_bad'),
             'between' => __('rv_gps_bad'),
@@ -131,10 +134,14 @@ class RequestSaccoController extends Controller
         }
 
         // All or nothing, and only once: the request stays locked until it is approved
-        $result = DB::transaction(function () use ($request, $requestSacco, $codeGenerator) {
+        $result = DB::transaction(function () use ($request, $requestSacco, $codeGenerator, $incomplete) {
             $requestSacco = RequestSacco::whereKey($requestSacco->id)->lockForUpdate()->firstOrFail();
             if ($requestSacco->status !== 'pending') {
                 return null;
+            }
+
+            if ($incomplete) {
+                $requestSacco->update($request->only(array_keys(array_diff_key(RequestSacco::RULES, ['description' => 1]))));
             }
 
             $code = $codeGenerator->generate();
@@ -178,6 +185,9 @@ class RequestSaccoController extends Controller
         }
         [$requestSacco, $sacco, $officialEmail, $password] = $result;
         $code = $sacco->code;
+
+        // The password is never sent: it is handed over by the super admin
+        $this->tellOnWhatsApp($requestSacco, 'wa_sacco_approved', ['sacco' => $sacco->name, 'code' => $code]);
 
         // Notify the requester (if they have a user account)
         if ($requestSacco->requested_by) {
@@ -260,6 +270,8 @@ class RequestSaccoController extends Controller
             return $this->alreadyReviewed($requestSacco);
         }
 
+        $this->tellOnWhatsApp($requestSacco, 'wa_sacco_rejected', ['sacco' => $requestSacco->name, 'reason' => $request->rejection_reason]);
+
         // Notify the requester (if they have a user account)
         if ($requestSacco->requested_by) {
             MemberNotification::create([
@@ -279,6 +291,14 @@ class RequestSaccoController extends Controller
 
         return Redirect::route('admin.request-sacco.show', $requestSacco)
             ->with('success', "La demande de SACCO {$requestSacco->name} a été rejetée.");
+    }
+
+    /** Only for a request that came from WhatsApp: the number is known to be theirs. */
+    private function tellOnWhatsApp(RequestSacco $requestSacco, string $key, array $values): void
+    {
+        if ($requestSacco->requested_from) {
+            rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->applicant($requestSacco->requested_from, $requestSacco->applicant_name, null, "sacco-request:{$requestSacco->id}", $key, $values));
+        }
     }
 
     private function alreadyReviewed(RequestSacco $requestSacco)

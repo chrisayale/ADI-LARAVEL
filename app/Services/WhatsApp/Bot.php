@@ -9,6 +9,7 @@ use App\Models\MemberNotification;
 use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
+use App\Models\WhatsAppMessage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,7 @@ class Bot
         'contact' => ['5', 'message', 'contact', 'agent'],
         'request' => ['6', 'demande', 'demande de credit', 'demander un credit', 'nouveau credit', 'demander credit'],
         'accounts' => ['7', 'compte', 'changer de compte'],
+        'newcomer' => ['8'],
         'stop' => ['stop', 'arret', 'arreter'],
         'resume' => ['reprendre'],
     ];
@@ -71,7 +73,7 @@ class Bot
 
         $staff = User::withPhone($phone)->role(['admin', 'treasurer', 'collector'])->where('status', 'active')->pluck('id')->all();
 
-        if (in_array($action, ['stop', 'resume'], true) && ($isGuarantor || $staff || $members->isNotEmpty())) {
+        if (in_array($action, ['stop', 'resume'], true) && ($isGuarantor || $staff || $members->isNotEmpty() || WhatsAppMessage::where('phone', $phone)->exists())) {
             User::whereKey([...$members->modelKeys(), ...$staff])->update(['whatsapp_notifications' => $action === 'resume']);
             DB::table('whatsapp_stops')->where('phone', $phone)->delete();
             if ($action === 'stop') {
@@ -80,14 +82,26 @@ class Bot
 
             return $this->text($action);
         }
+
+        $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];
+        if (! $enabled) {
+            return ''; // STOP from someone we never wrote to
+        }
+        if ($new = (new Newcomer)->answer($phone, $chat, $text, $word, $members->isNotEmpty())) {
+            return $this->keep($phone, $chat['user'], $new[1], $new[0], $new[2]);
+        }
+
         if ($members->isEmpty()) {
             // A greeting is explained again after ten minutes, anything else once a day: another robot gets no conversation
             [$key, $until] = $action === 'menu' ? ['greeting', now()->addMinutes(10)] : ['unknown', now()->addDay()];
+            if (! Cache::add("wa-bot:{$key}:{$phone}", 1, $until)) {
+                return '';
+            }
 
-            return $enabled && Cache::add("wa-bot:{$key}:{$phone}", 1, $until) ? ($isGuarantor ? $this->guarantees($phone) : $this->text($staff ? 'staff' : 'unknown')) : '';
+            return $this->keep($phone, null, 'new_menu', $isGuarantor || $staff
+                ? ($isGuarantor ? $this->guarantees($phone) : $this->text('staff')) . "\n\n" . $this->text('new_menu')
+                : $this->text('unknown'));
         }
-
-        $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];
 
         $member = $members->count() === 1 ? $members->first() : $members->find($chat['user']);
 
@@ -119,13 +133,19 @@ class Bot
             'history' => $this->remember($phone, $member, null, $this->history($member)),
             'contact' => $this->remember($phone, $member, 'message', $this->contact($member)),
             'request' => $this->startRequest($phone, $member),
+            'newcomer' => $this->remember($phone, $member, 'new_menu', $this->back($this->text('new_menu'))),
             default => $this->remember($phone, $member, null, ($text === '' ? $this->text('text_only') : $this->text('not_understood')) . "\n\n" . $this->menu($member, $members)),
         };
     }
 
     private function remember(string $phone, ?User $member, ?string $step, string $answer, array $data = []): string
     {
-        Cache::put("wa-bot:chat:{$phone}", ['user' => $member?->id, 'step' => $step] + $data, now()->addMinutes(self::MINUTES));
+        return $this->keep($phone, $member?->id, $step, $answer, $data);
+    }
+
+    private function keep(string $phone, ?int $user, ?string $step, string $answer, array $data = []): string
+    {
+        Cache::put("wa-bot:chat:{$phone}", ['user' => $user, 'step' => $step] + $data, now()->addMinutes(self::MINUTES));
 
         return $answer;
     }
@@ -212,7 +232,7 @@ class Bot
     private function menu(User $member, Collection $members): string
     {
         return $this->text('menu', ['name' => strtok($member->name, ' '), 'sacco' => $member->sacco->name])
-            . ($members->count() > 1 ? "\n" . $this->text('menu_accounts') : '') . "\n\n" . $this->text('menu_stop');
+            . ($members->count() > 1 ? "\n" . $this->text('menu_accounts') : '') . "\n" . $this->text('menu_newcomer') . "\n\n" . $this->text('menu_stop');
     }
 
     private function accounts(Collection $members): string

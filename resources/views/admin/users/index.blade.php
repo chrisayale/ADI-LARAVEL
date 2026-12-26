@@ -31,6 +31,7 @@
                         <option value="all">{{ __('all_status') }}</option>
                         <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>{{ __('active') }}</option>
                         <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>{{ __('inactive') }}</option>
+                        <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>{{ __('pending') }}</option>
                         <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>{{ __('suspended') }}</option>
                     </select>
                 </div>
@@ -104,7 +105,7 @@
                             <td data-label="{{ __('joined_date') }}">{{ $user->membership_date ? $user->membership_date->translatedFormat('d M Y') : $user->created_at->translatedFormat('d M Y') }}</td>
                             <td data-label="{{ __('status') }}">
     <span class="badge bg-{{ $user->status === 'active' ? 'success' : ($user->status === 'inactive' ? 'warning' : 'danger') }} px-3 py-2">
-        {{ translate_status($user->status) }}
+        {{ $user->isMembershipRequest() ? __('lr_incomplete') : translate_status($user->status) }}
     </span>
 </td>
                             <td data-label="{{ __('role') }}">

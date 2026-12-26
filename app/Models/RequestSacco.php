@@ -4,12 +4,29 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class RequestSacco extends Model
 {
     use SoftDeletes;
 
     protected $table = 'request_sacos';
+
+    /** What a complete request holds. */
+    public const RULES = [
+        'name' => 'required|string|max:255',
+        'phone_number' => 'required|string|max:20',
+        'email' => 'nullable|email|max:255',
+        'province' => 'required|string|max:100',
+        'territory' => 'required|string|max:100',
+        'city_village' => 'required|string|max:100',
+        'address' => 'nullable|string|max:255',
+        'applicant_name' => 'required|string|max:255',
+        'applicant_role' => 'required|string|max:100',
+        'applicant_email' => 'nullable|email|max:255',
+        'applicant_phone' => 'required|string|max:20',
+        'description' => 'nullable|string|max:5000',
+    ];
 
     protected $fillable = [
         'name',
@@ -34,6 +51,8 @@ class RequestSacco extends Model
         'description',
         'latitude',
         'longitude',
+        'requested_from',
+        'member_count',
     ];
 
     protected $casts = [
@@ -41,6 +60,48 @@ class RequestSacco extends Model
         'requested_at' => 'datetime',
         'reviewed_at' => 'datetime',
     ];
+
+    /** Stores a new request with its code, and tells the super admins. */
+    public static function submit(array $data): self
+    {
+        do {
+            $code = strtoupper(Str::random(8));
+        } while (self::withTrashed()->where('code', $code)->exists());
+
+        $request = self::create($data + ['status' => 'pending', 'code' => $code]);
+
+        $message = $request->requested_from
+            ? "Une demande de SACCO est arrivée par WhatsApp : {$request->name}, {$request->member_count} membres, {$request->city_village}. Demandeur : {$request->applicant_phone}. Elle est incomplète : appelez cette personne, puis complétez la demande en l'approuvant."
+            : "Une nouvelle demande de SACCO a été soumise : {$request->name} par {$request->applicant_name} ({$request->applicant_phone}).";
+        // Notifications belong to a SACCO: the default one, as this one does not exist yet
+        $saccoId = Sacco::default()->id;
+        foreach (User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get() as $superAdmin) {
+            MemberNotification::create([
+                'user_id' => $superAdmin->id,
+                'sender_id' => $request->requested_by,
+                'title' => 'Nouvelle demande de création de SACCO',
+                'message' => $message,
+                'type' => 'system',
+                'data' => [
+                    'request_sacco_id' => $request->id,
+                    'request_sacco_name' => $request->name,
+                    'applicant_name' => $request->applicant_name,
+                    'applicant_phone' => $request->applicant_phone,
+                ],
+                'read_at' => null,
+                'sacco_id' => $saccoId,
+            ]);
+        }
+
+        return $request;
+    }
+
+    /** Sent from WhatsApp, with things still to ask before it can be approved. */
+    public function isIncomplete(): bool
+    {
+        return $this->requested_from !== null && $this->status === 'pending'
+            && collect(self::RULES)->contains(fn ($rule, $field) => str_starts_with($rule, 'required') && blank($this->$field));
+    }
 
     public function requester()
     {

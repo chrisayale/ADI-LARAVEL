@@ -224,6 +224,21 @@ public function guaranteedLoans()
         return $phone ? $query->whereIn('phone_number', $numbers) : $query->whereRaw('1 = 0');
     }
 
+    /** Asked on WhatsApp to join the SACCO: it gets the member role when the office accepts it. */
+    public function isMembershipRequest(): bool
+    {
+        return $this->requested_from !== null && $this->status === 'pending' && $this->roles->isEmpty();
+    }
+
+    /** An address for an account created without one. */
+    public static function freeEmail(string $name): string
+    {
+        $slug = \Illuminate\Support\Str::slug($name, '.') ?: 'user';
+        for ($number = 0, $email = "{$slug}@adi-digital.cd"; self::withTrashed()->where('email', $email)->exists(); $email = $slug . ++$number . '@adi-digital.cd');
+
+        return $email;
+    }
+
     /**
      * Next free membership number of the year. Deleted members keep theirs.
      */

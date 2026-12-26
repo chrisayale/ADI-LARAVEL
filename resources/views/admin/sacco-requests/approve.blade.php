@@ -21,7 +21,7 @@
     <form class="fm" method="POST" action="{{ route('admin.request-sacco.storeApproval', $requestSacco) }}">
         @csrf
         <div>
-            @include('admin.sacco-requests.summary')
+            @include($requestSacco->isIncomplete() ? 'admin.sacco-requests.complete' : 'admin.sacco-requests.summary')
             <section class="sd-box">
                 <h2>{{ __('rv_gps_title') }}</h2>
                 <p class="fm-intro">{{ __('rv_gps_intro') }}</p>

@@ -266,10 +266,17 @@ class Notifier
             ->count();
     }
 
+    /** Tells the decision to someone who asked something on WhatsApp and has no account. */
+    public function applicant(string $phone, ?string $name, ?string $sacco, string $event, string $key, array $values): bool
+    {
+        return Gateway::enabled() && ! DB::table('whatsapp_stops')->where('phone', $phone)->exists()
+            && $this->write([], $phone, (string) $name, $sacco, $event, trim($this->text($key, $values)), 'wa_footer_no_bot');
+    }
+
     private function write(array $recipient, string $phone, string $name, ?string $sacco, string $event, string $text, string $footer): bool
     {
         $sacco ??= 'ADI';
-        $hello = $this->text('wa_hello', ['name' => strtok($name, ' ')]);
+        $hello = $name === '' ? $this->text('wa_hello_nobody') : $this->text('wa_hello', ['name' => strtok($name, ' ')]);
 
         return (bool) WhatsAppMessage::insertOrIgnore([
             ...$recipient,

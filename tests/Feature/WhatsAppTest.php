@@ -490,7 +490,7 @@ class WhatsAppTest extends TestCase
         $other->forceFill(['status' => 'inactive'])->save();
         foreach (['+243970000002' => 'n\'est lié à aucun compte', '+243970000003' => 'agent du SACCO', '+243970000009' => 'n\'est lié à aucun compte'] as $number => $answer) {
             $this->assertStringContainsString($answer, $this->write('1', $number));
-            $this->assertSame('', $this->write('1', $number));
+            $this->assertSame('', $this->write('solde', $number));
         }
     }
 
@@ -776,7 +776,7 @@ class WhatsAppTest extends TestCase
         $this->post("{$page}/bot", ['enabled' => 0])->assertRedirect($page)->assertSessionHas('success');
         $this->get($page)->assertSee('Activer le chatbot')->assertDontSee('wp_bot');
 
-        foreach (['menu', '1', 'n\'importe quoi'] as $text) {
+        foreach (['menu', '1', 'devenir membre', 'n\'importe quoi'] as $text) {
             $this->assertSame('', $this->write($text));
         }
         $this->assertSame('', $this->write('stop', '+243970000099'));
