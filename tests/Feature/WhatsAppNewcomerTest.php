@@ -63,7 +63,7 @@ class WhatsAppNewcomerTest extends TestCase
 
     public function test_a_sacco_is_requested_then_completed_and_approved(): void
     {
-        $this->assertStringContainsString('*2* Créer un SACCO', $this->write('bonjour'));
+        $this->assertStringContainsString('2️⃣ Créer un SACCO', $this->write('bonjour'));
         $this->assertStringContainsString('nom de votre SACCO', $this->write('2'));
         $this->assertStringContainsString('entre 3 et 100', $this->write('12'));
         $this->assertStringContainsString('Combien de membres', $this->write('Umoja  Kivu'));
@@ -123,8 +123,8 @@ class WhatsAppNewcomerTest extends TestCase
         $this->assertStringContainsString('pas trouvé ce SACCO', $this->write('99'));
         $this->assertStringContainsString($this->sacco->name, $this->write($this->choice($this->sacco)));
         $this->assertStringContainsString('au moins deux noms', $this->write('Neema'));
-        $this->assertStringContainsString('*2* Femme', $this->write('Neema M\'Bahati'));
-        $this->assertStringContainsString('*1* Ce numéro WhatsApp', $this->write('2'));
+        $this->assertStringContainsString('2️⃣ Femme', $this->write('Neema M\'Bahati'));
+        $this->assertStringContainsString('1️⃣ Ce numéro WhatsApp', $this->write('2'));
         $this->assertStringContainsString('pas encore ouvert', $this->write('1'));
 
         $user = User::where('requested_from', self::PHONE)->sole();
@@ -183,7 +183,7 @@ class WhatsAppNewcomerTest extends TestCase
     {
         $member = '+243970000001';
         $other = Sacco::forceCreate(['name' => 'Zawadi', 'code' => 'ZAWADI', 'status' => 'active']);
-        $this->assertStringContainsString('*8* Rejoindre', $this->write('menu', $member));
+        $this->assertStringContainsString('8️⃣ Rejoindre', $this->write('menu', $member));
         $this->assertStringContainsString('déjà un compte', $this->say(['8', '1', $this->choice($this->sacco), 'Amina Kabuya', '2', '1'], $member));
         $this->assertStringContainsString('Mon épargne', $this->write('0', $member));
         $this->assertStringContainsString('envoyée à *Zawadi*', $this->say(['8', '1', 'zawa', 'Amina Kabuya', '2', '1'], $member));
@@ -197,17 +197,17 @@ class WhatsAppNewcomerTest extends TestCase
             Sacco::forceCreate(['name' => sprintf('AAA Groupe %02d', $i), 'code' => "G{$i}", 'status' => 'active', 'city_quartier' => $i === 25 ? 'Uvira' : 'Goma']);
         }
         $list = $this->write('devenir membre');
-        $this->assertStringContainsString('*20* AAA Groupe 20', $list);
+        $this->assertStringContainsString('2️⃣0️⃣ AAA Groupe 20', $list);
         $this->assertStringNotContainsString('Groupe 21', $list);
         $this->assertStringContainsString('autres : écrivez', $list);
-        $this->assertStringContainsString('*1* AAA Groupe 20', $this->write('groupe 2'));
+        $this->assertStringContainsString('1️⃣ AAA Groupe 20', $this->write('groupe 2'));
         $this->assertStringContainsString('choisi *AAA Groupe 21*', $this->write('2'));
         $this->assertStringContainsString('choisi *AAA Groupe 25*', $this->say(['0', '1', 'uvira']));
     }
 
     public function test_cancelling_wrong_answers_and_the_daily_limit(): void
     {
-        $this->assertStringContainsString('*1* Devenir membre', $this->say(['bonjour', '2', '0']));
+        $this->assertStringContainsString('1️⃣ Devenir membre', $this->say(['bonjour', '2', '0']));
         $this->assertStringContainsString('annulée', $this->say(['2', 'Umoja', 'x', 'y', 'z']));
         $this->assertSame(0, RequestSacco::count());
 

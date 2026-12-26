@@ -92,9 +92,8 @@ class Bot
         }
 
         if ($members->isEmpty()) {
-            // A greeting is explained again after ten minutes, anything else once a day: another robot gets no conversation
-            [$key, $until] = $action === 'menu' ? ['greeting', now()->addMinutes(10)] : ['unknown', now()->addDay()];
-            if (! Cache::add("wa-bot:{$key}:{$phone}", 1, $until)) {
+            // Whatever is written gets the menu, but not without end: the other side may be a robot
+            if (! RateLimiter::attempt("wa-bot:unknown:{$phone}", 10, fn () => true, 600) || ! RateLimiter::attempt("wa-bot:unknown-day:{$phone}", 40, fn () => true, 86400)) {
                 return '';
             }
 
@@ -136,6 +135,12 @@ class Bot
             'newcomer' => $this->remember($phone, $member, 'new_menu', $this->back($this->text('new_menu'))),
             default => $this->remember($phone, $member, null, ($text === '' ? $this->text('text_only') : $this->text('not_understood')) . "\n\n" . $this->menu($member, $members)),
         };
+    }
+
+    /** 12 becomes 1️⃣2️⃣ */
+    public static function number(int $number): string
+    {
+        return preg_replace('/\d/', "\$0\u{FE0F}\u{20E3}", (string) $number);
     }
 
     private function remember(string $phone, ?User $member, ?string $step, string $answer, array $data = []): string
@@ -237,7 +242,7 @@ class Bot
 
     private function accounts(Collection $members): string
     {
-        return $this->text('accounts') . "\n" . $members->map(fn (User $member, int $i) => '*' . ($i + 1) . "* {$member->name} ({$member->sacco->name})")->implode("\n");
+        return $this->text('accounts') . "\n" . $members->map(fn (User $member, int $i) => self::number($i + 1) . " {$member->name} ({$member->sacco->name})")->implode("\n");
     }
 
     private function savings(User $member): string

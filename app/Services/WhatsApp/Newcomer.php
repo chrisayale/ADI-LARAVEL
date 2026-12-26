@@ -161,7 +161,7 @@ class Newcomer
         $lines = $shown->map(function (Sacco $sacco, int $i) {
             $place = $sacco->city_quartier ?: $sacco->territory;
 
-            return '*' . ($i + 1) . "* {$sacco->name}" . ($place ? " ({$place})" : '');
+            return Bot::number($i + 1) . " {$sacco->name}" . ($place ? " ({$place})" : '');
         });
 
         return $this->ask('new_join_sacco', 'new_join_sacco', ['listed' => $shown->modelKeys()], [

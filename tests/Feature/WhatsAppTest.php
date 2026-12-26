@@ -485,12 +485,14 @@ class WhatsAppTest extends TestCase
         $this->assertStringContainsString('*777 CDF*', $this->write('1', '+243970000002'));
         $this->assertStringContainsString('aucun crédit', $this->write('2', '+243970000002'));
 
-        // Unknown, inactive and staff numbers open nothing, and get one answer a day
+        // Unknown, inactive and staff numbers open nothing, whatever they write
         $this->users['treasurer']->forceFill(['phone_number' => '+243970000003'])->save();
         $other->forceFill(['status' => 'inactive'])->save();
-        foreach (['+243970000002' => 'n\'est lié à aucun compte', '+243970000003' => 'agent du SACCO', '+243970000009' => 'n\'est lié à aucun compte'] as $number => $answer) {
+        foreach (['+243970000002' => 'n\'appartient à aucun SACCO', '+243970000003' => 'agent du SACCO', '+243970000009' => 'n\'appartient à aucun SACCO'] as $number => $answer) {
             $this->assertStringContainsString($answer, $this->write('1', $number));
-            $this->assertSame('', $this->write('solde', $number));
+            $again = $this->write('solde', $number);
+            $this->assertStringContainsString($answer, $again);
+            $this->assertStringNotContainsString('777', $again);
         }
     }
 
@@ -499,11 +501,11 @@ class WhatsAppTest extends TestCase
         $child = $this->member('Benoit Kabuya', '243970000001');
         $this->saving($child, 250);
 
-        $this->assertStringContainsString('*2* Benoit Kabuya (SACCO A)', $this->write('1'));
-        $this->assertStringContainsString('*2* Benoit', $this->write('7'));
+        $this->assertStringContainsString('2️⃣ Benoit Kabuya (SACCO A)', $this->write('1'));
+        $this->assertStringContainsString('2️⃣ Benoit', $this->write('7'));
         $this->assertStringContainsString('Bonjour Benoit', $this->write('2'));
         $this->assertStringContainsString('*250 CDF*', $this->write('1'));
-        $this->assertStringContainsString('*1* Amina', $this->write('7'));
+        $this->assertStringContainsString('1️⃣ Amina', $this->write('7'));
         $this->write('1');
         $this->assertStringContainsString('*0 CDF*', $this->write('1'));
     }
@@ -550,7 +552,7 @@ class WhatsAppTest extends TestCase
     public function test_a_member_asks_for_a_loan_and_the_office_completes_it(): void
     {
         $member = $this->users['member'];
-        $this->assertStringContainsString('*6* Demander un crédit', $this->write('menu'));
+        $this->assertStringContainsString('6️⃣ Demander un crédit', $this->write('menu'));
         $this->assertStringContainsString('Quel montant', $this->write('6'));
         $this->assertStringContainsString('pas compris ce montant', $this->write('5'));
         $this->assertStringContainsString('combien de *jours*', $this->write('100 000'));
@@ -559,7 +561,7 @@ class WhatsAppTest extends TestCase
             $this->assertStringContainsString($text, $offer);
         }
         $this->assertStringNotContainsString('arrondi', $offer);
-        $this->assertStringContainsString('Répondez *1* pour oui', $this->write('peut-être'));
+        $this->assertStringContainsString('Répondez 1️⃣ pour oui', $this->write('peut-être'));
         $this->assertSame(1, LoanApplication::count(), 'nothing is sent before the member agrees');
 
         WhatsAppMessage::query()->delete();
@@ -633,6 +635,14 @@ class WhatsAppTest extends TestCase
             $this->assertEquals($daily, (float) $loan->repayments()->orderBy('installment_number')->first()->effective_amount_due);
             $loan->fresh()->update(['status' => 'disbursed']); // so that the member may ask again
         }
+    }
+
+    public function test_an_emoji_number_is_understood_as_an_answer(): void
+    {
+        $this->assertStringContainsString('Votre épargne', $this->write('1️⃣'));
+        $this->assertStringContainsString('6️⃣ Demander un crédit', $this->write('0️⃣'));
+        $this->assertStringContainsString('Devenir membre', $this->write('1️⃣', '+243970000098'));
+        $this->assertStringContainsString('nom de votre SACCO', $this->write('2️⃣', '+243970000098'));
     }
 
     public function test_a_loan_request_can_be_changed_or_left(): void
@@ -747,19 +757,23 @@ class WhatsAppTest extends TestCase
 
     // ---------- super admin
 
-    public function test_an_unknown_number_that_greets_is_answered_every_ten_minutes(): void
+    public function test_an_unknown_number_always_gets_a_clear_answer_and_the_menu(): void
     {
         $unknown = '+243970000098';
-        $answer = __('wa_bot_unknown', [], 'fr');
+        foreach (['Bonjour', 'bonjour', 'je veux un crédit', 'solde', '9', ''] as $text) {
+            $answer = $this->write($text, $unknown);
+            foreach (['n\'appartient à aucun SACCO', 'Menu principal', '1️⃣ Devenir membre', '2️⃣ Créer un SACCO'] as $part) {
+                $this->assertStringContainsString($part, $answer, "message: {$text}");
+            }
+        }
 
-        $this->assertSame($answer, $this->write('je suis un robot', $unknown));
-        $this->assertSame('', $this->write('je suis un robot', $unknown));
-        $this->assertSame($answer, $this->write('Bonjour', $unknown));
-        $this->assertSame('', $this->write('bonjour', $unknown));
-
+        // Two robots would talk forever: silence after ten menus, then again later
+        for ($i = 0; $i < 5; $i++) {
+            $last = $this->write('je suis un robot', $unknown);
+        }
+        $this->assertSame('', $last);
         $this->travel(11)->minutes();
-        $this->assertSame($answer, $this->write('bonjour', $unknown));
-        $this->assertSame('', $this->write('je suis un robot', $unknown));
+        $this->assertStringContainsString('Menu principal', $this->write('bonjour', $unknown));
     }
 
     public function test_the_super_admin_turns_the_bot_off_and_on(): void
