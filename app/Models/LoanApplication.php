@@ -285,7 +285,8 @@ public static function patoNdogoTerms(float $amount, string $frequency, int $per
     $rate = round(self::patoNdogoRate($frequency, $periods) * 100, 2);
     $exact = (new self)->calculateRepayment($amount, $rate / 100, $frequency, $periods, 'pato_ndogo')['periodic_payment'];
     $adjusted = round($adjusted ?? self::roundedDailyAmount($exact), 2);
-    $surplus = max(0, round(($adjusted - $exact) * $periods, 2));
+    // The exact amount written with two decimals is not a rounding
+    $surplus = round($adjusted - $exact, 2) > 0 ? round(($adjusted - $exact) * $periods, 2) : 0.0;
 
     return [
         'interest_rate' => $rate,

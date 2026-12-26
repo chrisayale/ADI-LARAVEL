@@ -1142,8 +1142,10 @@
                 const adjustedRow = document.getElementById('adjustedAmountRow2');
                 if (amortizationMethod === 'pato_ndogo') {
                     adjustedRow.style.display = 'flex';
-                    // Pre-fill with the amount rounded up to the next 100
-                    document.getElementById('adjusted_daily_amount2').value = Math.ceil(Number(periodicPayment.toFixed(2)) / 100) * 100;
+                    // The amount chosen with the request, while its terms are the same; otherwise rounded up to the next 100
+                    const chosen = @js(['adjusted' => (float) $loan->adjusted_daily_amount, 'amount' => (float) $loan->amount_applied, 'duration' => (int) $loan->duration_value, 'frequency' => $loan->repayment_frequency]);
+                    const sameTerms = chosen.adjusted > 0 && chosen.amount === amount && chosen.duration === duration && chosen.frequency === frequency;
+                    document.getElementById('adjusted_daily_amount2').value = sameTerms ? chosen.adjusted : Math.ceil(Number(periodicPayment.toFixed(2)) / 100) * 100;
                     // Trigger surplus calculation
                     calculateSurplus2();
                 } else {

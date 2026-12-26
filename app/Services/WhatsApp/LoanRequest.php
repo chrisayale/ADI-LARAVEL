@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A loan asked on WhatsApp: an amount, a number of days, and the promise to pay every day.
+ * The amount to pay is the exact one: rounding it is decided by hand at the office.
  * It stays incomplete until the member comes to the office with the guarantors and documents.
  */
 class LoanRequest
@@ -60,16 +61,15 @@ class LoanRequest
         return trim(preg_replace('/[\s\x{00A0}\x{202F}]+/u', ' ', mb_strtolower($text)));
     }
 
-    /** @return array{daily: float, interest: float, paid: float, surplus: float} */
+    /** @return array{daily: float, interest: float, total: float} */
     public static function figures(int $amount, int $days): array
     {
         $terms = LoanApplication::patoNdogoTerms($amount, 'daily', $days);
 
         return [
-            'daily' => $terms['adjusted_daily_amount'],
-            'interest' => round($amount * $terms['interest_rate'] / 100, 2),
-            'paid' => round($terms['adjusted_daily_amount'] * $days, 2),
-            'surplus' => $terms['total_surplus_amount'],
+            'daily' => $terms['theoretical_daily_amount'],
+            'interest' => round($amount * LoanApplication::patoNdogoRate('daily', $days), 2),
+            'total' => round($amount * (1 + LoanApplication::patoNdogoRate('daily', $days)), 2),
         ];
     }
 
@@ -89,7 +89,11 @@ class LoanRequest
                 return null;
             }
 
-            $data = LoanApplication::patoNdogoTerms($amount, 'daily', $days) + [
+            $data = [
+                'adjusted_daily_amount' => null,
+                'total_surplus_amount' => 0,
+                'surplus_type' => 'none',
+            ] + LoanApplication::patoNdogoTerms($amount, 'daily', $days) + [
                 'amount_applied' => $amount,
                 'amortization_method' => 'pato_ndogo',
                 'repayment_frequency' => 'daily',
@@ -135,7 +139,7 @@ class LoanRequest
                     'number' => $loan->application_number,
                     'amount' => Notifier::money($loan->amount_applied),
                     'days' => $loan->duration_value,
-                    'daily' => Notifier::money($loan->adjusted_daily_amount),
+                    'daily' => Notifier::money($loan->theoretical_daily_amount),
                 ], Notifier::LOCALE),
                 'type' => 'loan_update',
                 'data' => [],

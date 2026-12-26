@@ -370,6 +370,9 @@ class LoanController extends Controller
             'interest_rate' => (float) $loan->interest_rate,
             'apply_late_penalty' => $loan->apply_late_penalty ? '1' : '0',
             'late_penalty_amount' => (float) $loan->late_penalty_amount,
+            // The exact amount the member agreed to; the office rounds it by hand when needed
+            'adjusted_daily_amount' => (float) $loan->theoretical_daily_amount,
+            'keep_exact' => '1',
         ]);
     }
 

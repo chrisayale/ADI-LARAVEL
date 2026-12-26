@@ -555,9 +555,10 @@ class WhatsAppTest extends TestCase
         $this->assertStringContainsString('pas compris ce montant', $this->write('5'));
         $this->assertStringContainsString('combien de *jours*', $this->write('100 000'));
         $offer = $this->write('30');
-        foreach (['100 000 CDF', '30 jours', ': 10 000 CDF', 'chaque jour : *3 700 CDF*', 'Total à payer : 111 000 CDF', '1 000 CDF d\'arrondi', 'Serez-vous capable de payer 3 700 CDF chaque jour'] as $text) {
+        foreach (['100 000 CDF', '30 jours', ': 10 000 CDF', 'chaque jour : *3 666,67 CDF*', 'Total à payer : 110 000 CDF', 'Serez-vous capable de payer 3 666,67 CDF chaque jour'] as $text) {
             $this->assertStringContainsString($text, $offer);
         }
+        $this->assertStringNotContainsString('arrondi', $offer);
         $this->assertStringContainsString('Répondez *1* pour oui', $this->write('peut-être'));
         $this->assertSame(1, LoanApplication::count(), 'nothing is sent before the member agrees');
 
@@ -569,10 +570,10 @@ class WhatsAppTest extends TestCase
         $this->assertStringNotContainsString('wa_bot', $offer . $sent);
         $this->assertTrue($loan->incomplete);
         $this->assertSame(['pending', 'daily', 'pato_ndogo', 30], [$loan->status, $loan->repayment_frequency, $loan->amortization_method, (int) $loan->duration_value]);
-        $this->assertEquals([100000, 10, 3700, $member->sacco_id], [$loan->amount_applied, $loan->interest_rate, $loan->adjusted_daily_amount, $loan->sacco_id]);
+        $this->assertEquals([100000, 10, null, 3666.67, 0, $member->sacco_id], [$loan->amount_applied, $loan->interest_rate, $loan->adjusted_daily_amount, $loan->theoretical_daily_amount, $loan->total_surplus_amount, $loan->sacco_id]);
         $this->assertSame(0, WhatsAppMessage::count(), 'the answer is enough');
         $notice = MemberNotification::where('user_id', $this->users['admin']->id)->sole();
-        $this->assertStringContainsString('3 700 CDF par jour', $notice->message);
+        $this->assertStringContainsString('3 666,67 CDF par jour', $notice->message);
 
         // Another amount before the visit replaces the request
         foreach (['6', '200000', '60', '1'] as $text) {
@@ -591,7 +592,8 @@ class WhatsAppTest extends TestCase
             $this->get($page)->assertOk()->assertSee('Compléter')->assertSee("/admin/loans/{$loan->id}/complete")->assertDontSee('lr_');
         }
 
-        $this->followingRedirects()->get("/admin/loans/{$loan->id}/complete")->assertOk()->assertSee('name="user_id" value="' . $member->id . '"', false)->assertSee('value="200000"', false)->assertSee('value="60"', false);
+        $this->followingRedirects()->get("/admin/loans/{$loan->id}/complete")->assertOk()->assertSee('name="user_id" value="' . $member->id . '"', false)->assertSee('value="200000"', false)->assertSee('value="60"', false)
+            ->assertSee('name="adjusted_daily_amount" value="4000"', false)->assertSee('name="keep_exact"', false);
         $form = ['user_id' => $member->id, 'amount_applied' => 200000, 'purpose' => 'Commerce', 'amortization_method' => 'pato_ndogo', 'repayment_frequency' => 'daily', 'duration_value' => 60];
         $this->post('/admin/loans', $form)->assertSessionHasErrors('guarantors');
         $this->assertTrue($loan->fresh()->incomplete);
@@ -605,7 +607,32 @@ class WhatsAppTest extends TestCase
         $this->assertStringContainsString('déjà en cours d\'étude', $this->write('6'));
 
         $this->actingAs($this->users['admin'])->post("/admin/loans/{$loan->id}/assign-treasurer", ['treasurer_id' => $this->users['treasurer']->id])->assertSessionHas('success');
+        $this->assertStringContainsString('adjusted', $this->actingAs($this->users['admin'])->get("/admin/loans/{$loan->id}")->assertOk()->getContent());
         $this->actingAs($this->users['admin'])->get("/admin/loans/{$loan->id}/complete")->assertRedirect("/admin/loans/{$loan->id}")->assertSessionHas('error');
+    }
+
+    public function test_the_office_keeps_the_exact_amount_or_rounds_it_by_hand(): void
+    {
+        $member = $this->users['member'];
+        foreach ([[3666.67, 0.0, 'none'], [3700, 1000.0, 'surplus']] as [$daily, $surplus, $type]) {
+            foreach (['6', '100000', '30', '1'] as $text) {
+                $this->write($text);
+            }
+            $loan = LoanApplication::incompleteFor($member->id);
+            $this->actingAs($this->users['admin'])->followingRedirects()->get("/admin/loans/{$loan->id}/complete")->assertSee('name="adjusted_daily_amount" value="3666.67"', false);
+            $this->post('/admin/loans', ['user_id' => $member->id, 'amount_applied' => 100000, 'purpose' => 'Commerce', 'amortization_method' => 'pato_ndogo', 'repayment_frequency' => 'daily', 'duration_value' => 30,
+                'adjusted_daily_amount' => $daily, 'keep_exact' => 1, 'guarantors' => [['name' => 'Paul', 'phone' => '0970000055', 'id_number' => 'G1']]])->assertSessionHasNoErrors();
+            $loan->refresh();
+            $this->assertEquals([$daily, $surplus, $type, false], [(float) $loan->adjusted_daily_amount, (float) $loan->total_surplus_amount, $loan->surplus_type, $loan->incomplete]);
+
+            // The amount chosen at the office is the one approved and scheduled
+            $loan->forceFill(['status' => 'verified'])->save();
+            $this->post("/admin/loans/{$loan->id}/approve", ['amount_approved' => 100000, 'interest_rate' => 10, 'duration_value' => 30, 'repayment_frequency' => 'daily', 'amortization_method' => 'pato_ndogo',
+                'adjusted_daily_amount' => $daily, 'apply_late_penalty' => 1, 'late_penalty_amount' => 2000])->assertSessionMissing('error')->assertSessionHasNoErrors();
+            $this->assertSame('approved', $loan->fresh()->status);
+            $this->assertEquals($daily, (float) $loan->repayments()->orderBy('installment_number')->first()->effective_amount_due);
+            $loan->fresh()->update(['status' => 'disbursed']); // so that the member may ask again
+        }
     }
 
     public function test_a_loan_request_can_be_changed_or_left(): void

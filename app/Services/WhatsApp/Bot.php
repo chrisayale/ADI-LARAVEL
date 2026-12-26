@@ -194,8 +194,7 @@ class Bot
             'days' => $days,
             'interest' => Notifier::money($figures['interest']),
             'daily' => Notifier::money($figures['daily']),
-            'paid' => Notifier::money($figures['paid']),
-            'surplus' => $figures['surplus'] > 0 ? "\n" . $this->text('request_surplus', ['surplus' => Notifier::money($figures['surplus'])]) : '',
+            'total' => Notifier::money($figures['total']),
             'penalty' => Notifier::money(LoanRequest::PENALTY),
         ]);
     }

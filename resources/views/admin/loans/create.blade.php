@@ -151,6 +151,7 @@
                     </label>
                     <label class="lf-wide" id="adjusted_row">{{ __('lf_adjusted') }}
                         <input type="number" id="adjusted_daily_amount" name="adjusted_daily_amount" value="{{ old('adjusted_daily_amount') }}" step="0.01" {!! $bad('adjusted_daily_amount') !!}>
+                        @if (old('keep_exact')) <input type="hidden" name="keep_exact" value="1"> @endif
                         <span class="lf-hint" id="adjusted_hint" aria-live="polite"></span>
                     </label>
                 </div>
@@ -386,6 +387,7 @@
     // ---- Terms: the same rules as LoanApplication::calculateRepayment
     const method = $('amortization_method'), frequency = $('repayment_frequency'), duration = $('duration_value'), rate = $('interest_rate'), amount = $('amount_applied'), adjusted = $('adjusted_daily_amount');
     let ownAdjusted = adjusted.value !== '';
+    const keepExact = @js((bool) old('keep_exact')); // request from WhatsApp: rounded by hand only
 
     function calculate() {
         const principal = parseFloat(amount.value) || 0, count = parseInt(duration.value) || 0, every = frequency.value;
@@ -420,7 +422,7 @@
 
         let gap = 0;
         if (pato) {
-            if (!ownAdjusted) adjusted.value = Math.ceil(Number(exact.toFixed(2)) / 100) * 100; // LoanApplication::roundedDailyAmount
+            if (!ownAdjusted) adjusted.value = keepExact ? exact.toFixed(2) : Math.ceil(Number(exact.toFixed(2)) / 100) * 100; // LoanApplication::roundedDailyAmount
             const kept = parseFloat(adjusted.value) || 0, low = kept < exact - 0.01;
             const shown = exact.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             adjusted.setCustomValidity(low ? fill(text.low, { amount: shown }) : '');
