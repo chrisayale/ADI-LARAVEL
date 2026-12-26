@@ -319,4 +319,31 @@ class StaffAndBossTest extends TestCase
         $this->assertStringContainsString('Mon épargne', $this->write('Bonjour', '+243970000001'));
         $this->assertStringContainsString('Dépôts', $this->write('rapport', '+243970000001'));
     }
+
+    public function test_the_number_of_a_deleted_or_foreign_agent_is_never_given_again(): void
+    {
+        $number = 100;
+        $hire = function (string $page, array $more) use (&$number) {
+            $phone = '+243970000' . ++$number;
+            $this->actingAs($this->users['admin'])->post($page, $this->form($phone, $more))->assertSessionHasNoErrors()->assertSessionHas('success');
+
+            return User::where('phone_number', $phone)->sole();
+        };
+        $collector = fn () => $hire('/admin/collectors', ['zones' => [$this->zone->id]]);
+        $staff = fn (string $role) => $hire('/admin/users', ['role' => $role]);
+        $year = date('Y');
+
+        // As happened: three collectors, and the last two are deleted
+        $collector();
+        $collector()->delete();
+        $collector()->delete();
+        $this->assertSame("COL-{$year}-0004", $collector()->employee_id);
+
+        // A collector of another SACCO, then bosses and treasurers who share the same series
+        User::forceCreate(['name' => 'Loin', 'email' => 'loin@example.test', 'password' => 'x', 'status' => 'active', 'employee_id' => "COL-{$year}-0009",
+            'sacco_id' => Sacco::forceCreate(['name' => 'SACCO Z', 'code' => 'TZ0001', 'status' => 'active'])->id])->assignRole('collector');
+        $this->assertSame("COL-{$year}-0010", $collector()->employee_id);
+        $ids = [$staff('treasurer')->employee_id, $staff('boss')->employee_id, $staff('treasurer')->employee_id, $staff('collector')->employee_id];
+        $this->assertCount(4, array_unique($ids));
+    }
 }

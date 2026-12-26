@@ -244,13 +244,24 @@ public function guaranteedLoans()
      */
     public static function nextMembershipNumber(): string
     {
-        $prefix = 'MEM-' . date('Y') . '-';
-        $last = self::withTrashed()->where('membership_number', 'like', $prefix . '%')->pluck('membership_number')
+        return self::nextNumber('membership_number', 'MEM', 5);
+    }
+
+    /** COL for a collector, EMP for the others. Deleted accounts keep theirs, whatever their role and SACCO. */
+    public static function nextEmployeeId(string $kind): string
+    {
+        return self::nextNumber('employee_id', $kind, 4);
+    }
+
+    private static function nextNumber(string $column, string $kind, int $digits): string
+    {
+        $prefix = $kind . '-' . date('Y') . '-';
+        $last = self::withTrashed()->where($column, 'like', $prefix . '%')->pluck($column)
             ->map(fn ($number) => substr($number, strlen($prefix)))
             ->filter(fn ($number) => ctype_digit($number) && strlen($number) <= 9)
             ->max(fn ($number) => (int) $number) ?? 0;
 
-        return $prefix . str_pad($last + 1, 5, '0', STR_PAD_LEFT);
+        return $prefix . str_pad($last + 1, $digits, '0', STR_PAD_LEFT);
     }
 
     /**

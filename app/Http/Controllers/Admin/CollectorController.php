@@ -160,7 +160,7 @@ class CollectorController extends Controller
         if ($request->filled('employee_id')) {
             $userData['employee_id'] = $request->employee_id;
         } else {
-            $userData['employee_id'] = $this->generateEmployeeId();
+            $userData['employee_id'] = User::nextEmployeeId('COL');
         }
         $userData['employment_date'] = $request->employment_date ?? now();
         $userData['position'] = $request->position ?? 'Collecteur';
@@ -415,21 +415,5 @@ class CollectorController extends Controller
 
         return redirect()->route('admin.collectors.index')
             ->with('success', 'Zones affectées au collecteur avec succès.');
-    }
-
-    private function generateEmployeeId()
-    {
-        $lastEmployee = User::role('collector')
-            ->where('employee_id', 'LIKE', 'COL-' . date('Y') . '-%')
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if ($lastEmployee && preg_match('/COL-\d+-(\d+)/', $lastEmployee->employee_id, $matches)) {
-            $nextNumber = intval($matches[1]) + 1;
-        } else {
-            $nextNumber = 1;
-        }
-
-        return 'COL-' . date('Y') . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

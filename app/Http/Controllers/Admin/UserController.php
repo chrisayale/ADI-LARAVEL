@@ -161,7 +161,7 @@ class UserController extends Controller
     } elseif ($request->role === 'treasurer') {
         // Auto-generate employee ID if not provided
         if (empty($request->employee_id)) {
-            $userData['employee_id'] = $this->generateEmployeeId();
+            $userData['employee_id'] = User::nextEmployeeId('EMP');
         } else {
             $userData['employee_id'] = $request->employee_id;
         }
@@ -172,7 +172,7 @@ class UserController extends Controller
     } elseif ($request->role === 'collector') {
         // Auto-generate employee ID if not provided
         if (empty($request->employee_id)) {
-            $userData['employee_id'] = $this->generateEmployeeId();
+            $userData['employee_id'] = User::nextEmployeeId('EMP');
         } else {
             $userData['employee_id'] = $request->employee_id;
         }
@@ -439,25 +439,6 @@ public function update(Request $request, User $user)
     }
 
     // In UserController.php, add these methods:
-
-/**
- * Generate next employee ID
- */
-private function generateEmployeeId()
-{
-    $lastEmployee = User::role('treasurer')
-        ->where('employee_id', 'LIKE', 'EMP-' . date('Y') . '-%')
-        ->orderBy('id', 'desc')
-        ->first();
-
-    if ($lastEmployee && preg_match('/EMP-\d+-(\d+)/', $lastEmployee->employee_id, $matches)) {
-        $nextNumber = intval($matches[1]) + 1;
-    } else {
-        $nextNumber = 1;
-    }
-
-    return 'EMP-' . date('Y') . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
-}
 
 /**
  * Display PVC Membership ID Card for a member
