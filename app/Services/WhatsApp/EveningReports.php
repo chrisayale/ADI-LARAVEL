@@ -29,7 +29,15 @@ class EveningReports
         });
     }
 
-    /** @return string[] */
+    /** The same figures at this moment, for a boss who writes RAPPORT. */
+    public function now(User $boss): string
+    {
+        $title = $this->text('wa_report_now', ['sacco' => $boss->sacco->name, 'date' => now()->format('d/m/Y'), 'time' => now()->format('H:i')]);
+
+        return mb_strimwidth(implode("\n\n", [$title, ...array_slice($this->blocks($boss->sacco), 1)]), 0, 8000, '…');
+    }
+
+    /** @return string[] the title first */
     private function blocks(Sacco $sacco): array
     {
         $day = $this->activity->of($sacco, today());

@@ -262,4 +262,61 @@ class StaffAndBossTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/wa_|:[a-z]+\b/', $body);
         $this->assertSame([], $this->bodies($other));
     }
+
+    private function write(string $text, string $phone): string
+    {
+        auth()->logout();
+
+        return $this->withToken('a-long-secret-shared-by-the-two-programs')->postJson('/internal/whatsapp', ['id' => uniqid('', true), 'from' => $phone, 'text' => $text])->assertOk()->json('reply');
+    }
+
+    public function test_the_boss_writes_rapport_and_gets_the_figures_of_the_moment(): void
+    {
+        $boss = $this->boss();
+        $this->boss(Sacco::forceCreate(['name' => 'SACCO Z', 'code' => 'TZ0001', 'status' => 'active']), '+243970000081');
+        $this->saving(5000);
+        $report = $this->write('Rapport', '+243970000080');
+        foreach (['Rapport du ' . today()->format('d/m/Y') . ' à ', 'SACCO A', 'Dépôts : 5 000 CDF (1)', 'Zone A : encaissé 5 000 CDF', 'Épargne totale'] as $text) {
+            $this->assertStringContainsString($text, $report);
+        }
+        $this->assertDoesNotMatchRegularExpression('/wa_|:[a-z_]+\b/', $report);
+        $this->assertStringNotContainsString('Rapport du soir', $report);
+
+        // As often as asked, with the new figures, and each boss sees one SACCO
+        $this->saving(1000);
+        $this->assertStringContainsString('Dépôts : 6 000 CDF (2)', $this->write(' RAPPORT ! ', '+243970000080'));
+        $other = $this->write('rapport', '+243970000081');
+        $this->assertStringContainsString('SACCO Z', $other);
+        $this->assertStringNotContainsString('6 000', $other);
+
+        // The report of the evening still goes out
+        $this->artisan('whatsapp:evening');
+        $this->assertCount(1, $this->bodies($boss));
+
+        // Any other message keeps its answer, which tells the word
+        foreach (['Bonjour', 'ok', 'mon rapport svp'] as $text) {
+            $answer = $this->write($text, '+243970000080');
+            $this->assertStringNotContainsString('Dépôts', $answer);
+            $this->assertStringContainsString('Écrivez *RAPPORT*', $answer);
+        }
+    }
+
+    public function test_only_an_active_boss_gets_the_report(): void
+    {
+        $this->users['collector']->forceFill(['phone_number' => '+243970000061'])->save();
+        $this->users['member']->forceFill(['phone_number' => '+243970000001'])->save();
+        $boss = $this->boss();
+        $boss->update(['status' => 'suspended']);
+        foreach (['+243970000061', '+243970000001', '+243970000080', '+243970000055'] as $phone) {
+            $answer = $this->write('rapport', $phone);
+            $this->assertNotSame('', $answer);
+            $this->assertStringNotContainsString('Dépôts', $answer);
+            $this->assertStringNotContainsString('RAPPORT', $answer);
+        }
+
+        // A boss who is also a member keeps the menu of members
+        $boss->update(['status' => 'active', 'phone_number' => '+243970000001']);
+        $this->assertStringContainsString('Mon épargne', $this->write('Bonjour', '+243970000001'));
+        $this->assertStringContainsString('Dépôts', $this->write('rapport', '+243970000001'));
+    }
 }

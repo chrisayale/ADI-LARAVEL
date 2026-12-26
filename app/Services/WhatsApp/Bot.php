@@ -91,6 +91,11 @@ class Bot
         if (! $enabled) {
             return ''; // STOP from someone we never wrote to
         }
+        $bosses = User::withPhone($phone)->role('boss')->where('status', 'active')->whereHas('sacco', fn ($sacco) => $sacco->where('status', 'active'))->with('sacco')->orderBy('id')->get();
+        if ($word === 'rapport' && $bosses->isNotEmpty()) {
+            // Whatever the conversation was about, it goes on afterwards
+            return $bosses->map(fn (User $boss) => app(EveningReports::class)->now($boss))->implode("\n\n");
+        }
         if ($new = (new Newcomer)->answer($phone, $chat, $text, $word, $members->isNotEmpty())) {
             return $this->keep($phone, $chat['user'], $new[1], $new[0], $new[2]);
         }
@@ -102,7 +107,7 @@ class Bot
             }
 
             return $this->keep($phone, null, 'new_menu', $isGuarantor || $staff
-                ? ($isGuarantor ? $this->guarantees($phone) : $this->text('staff')) . "\n\n" . $this->text('new_menu')
+                ? ($isGuarantor ? $this->guarantees($phone) : $this->text('staff') . ($bosses->isNotEmpty() ? "\n\n" . $this->text('boss') : '')) . "\n\n" . $this->text('new_menu')
                 : $this->text('unknown'));
         }
 
