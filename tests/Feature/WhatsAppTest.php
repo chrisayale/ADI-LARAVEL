@@ -9,6 +9,8 @@ use App\Models\Sacco;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\WhatsAppMessage;
+use App\Models\Zone;
+use App\Services\WhatsApp\MorningReports;
 use App\Services\WhatsApp\Notifier;
 use App\Services\WhatsApp\Outbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -341,6 +343,94 @@ class WhatsAppTest extends TestCase
         $this->assertCount(1, $this->guarantorMessages());
     }
 
+    private function reportsOf(string $role): string
+    {
+        return WhatsAppMessage::where('user_id', $this->users[$role]->id)->where('event_key', 'like', 'morning:%')->orderBy('id')->pluck('body')->implode("\n");
+    }
+
+    /** The loan has a penalty of 500 a day, and two installments late in two days. */
+    private function staffWithPhones(): void
+    {
+        $this->users['collector']->forceFill(['phone_number' => '+243970000061'])->save();
+        $this->users['treasurer']->forceFill(['phone_number' => '+243970000062'])->save();
+        $this->loan->forceFill(['apply_late_penalty' => true, 'late_penalty_amount' => 500, 'repayment_frequency' => 'daily'])->save();
+        $this->saving($this->users['member'], 5000);
+    }
+
+    public function test_collectors_and_treasurers_get_the_work_of_the_day(): void
+    {
+        $this->staffWithPhones();
+        $sacco = $this->users['member']->sacco;
+        $other = Zone::forceCreate(['sacco_id' => $sacco->id, 'name' => 'Zone B', 'code' => 'ZB']);
+        $stranger = $this->member('Voisin Ailleurs', '+243970000063');
+        $stranger->forceFill(['zone_id' => $other->id])->save();
+        $loan = $this->createLoan();
+        $loan->forceFill(['user_id' => $stranger->id])->save();
+        $this->member('Autre Sacco', '+243970000064', Sacco::forceCreate(['name' => 'SACCO Z', 'code' => 'TZ0001', 'status' => 'active']));
+
+        $this->travel(3)->days(); // installments of 1 and 2 days ago are late, the third is due today
+        $this->artisan('whatsapp:morning')->assertSuccessful();
+        $this->artisan('whatsapp:morning')->assertSuccessful();
+
+        $collector = $this->reportsOf('collector');
+        $penalties = $this->loan->fresh('repayments')->collectionSummary()['penalties'];
+        $this->assertEquals(1000, $penalties);
+        foreach (['Zone A', 'Membres à voir : *1*', 'Amina Kabuya', '0970000001', 'Échéances dues : 11 100 CDF', 'Retard : 2 jour(s)', 'Amende totale : 1 000 CDF',
+            '*À recouvrer : 12 100 CDF*', 'Épargne disponible : 5 000 CDF'] as $text) {
+            $this->assertStringContainsString($text, $collector);
+        }
+        $this->assertStringNotContainsString('Voisin', $collector);
+        $this->assertStringNotContainsString('Zone B', $collector);
+        $this->assertSame(1, substr_count($collector, 'Recouvrement du'));
+
+        $treasurer = $this->reportsOf('treasurer');
+        foreach (['toutes les zones', 'Zone A', 'Zone B', 'Test collector', 'Amina Kabuya', 'Voisin Ailleurs', 'Reste du crédit : 12 100 CDF', 'À recouvrer : *23 200 CDF*'] as $text) {
+            $this->assertStringContainsString($text, $treasurer);
+        }
+        $this->assertStringNotContainsString('Autre Sacco', $treasurer);
+        $this->assertStringNotContainsString('wa_', $collector . $treasurer);
+    }
+
+    public function test_a_collector_with_nothing_to_collect_or_without_zone_is_told_so(): void
+    {
+        $this->staffWithPhones();
+        app(MorningReports::class)->write(); // the first installment is due tomorrow
+        $this->assertStringContainsString('Aucun montant à recouvrer', $this->reportsOf('collector'));
+
+        $this->users['collector']->zones()->detach();
+        $this->travel(3)->days();
+        app(MorningReports::class)->write();
+        $this->assertStringContainsString('Aucune zone ne vous est confiée', $this->reportsOf('collector'));
+        $this->assertStringNotContainsString('Amina', $this->reportsOf('collector'));
+    }
+
+    public function test_a_long_report_is_sent_in_several_messages_without_losing_anyone(): void
+    {
+        $this->staffWithPhones();
+        foreach (range(1, 60) as $i) {
+            $this->member(sprintf('Membre-%03d', $i), '+2439711' . sprintf('%05d', $i))->forceFill(['zone_id' => $this->users['collector']->zone_id])->save();
+        }
+        app(MorningReports::class)->write();
+
+        $parts = WhatsAppMessage::where('event_key', 'like', 'morning:treasurer:%')->pluck('body');
+        $this->assertGreaterThan(1, $parts->count());
+        $this->assertStringContainsString("(1/{$parts->count()})", $parts->first());
+        foreach (range(1, 60) as $i) {
+            $this->assertStringContainsString(sprintf('*Membre-%03d*', $i), $parts->implode("\n"));
+        }
+        $this->assertStringNotContainsString('…', $parts->implode("\n"));
+    }
+
+    public function test_the_staff_can_stop_the_reports(): void
+    {
+        $this->staffWithPhones();
+        $this->assertStringContainsString('agent du SACCO', $this->write('bonjour', '+243970000061'));
+        $this->assertStringContainsString('ne recevrez plus', $this->write('stop', '+243970000061'));
+        app(MorningReports::class)->write();
+        $this->assertSame('', $this->reportsOf('collector'));
+        $this->assertNotSame('', $this->reportsOf('treasurer'));
+    }
+
     public function test_a_loan_request_is_acknowledged(): void
     {
         LoanApplication::forceCreate(['user_id' => $this->users['member']->id, 'sacco_id' => $this->users['member']->sacco_id, 'amount_applied' => 20000, 'status' => 'pending']);
@@ -397,8 +487,8 @@ class WhatsAppTest extends TestCase
         // Unknown, inactive and staff numbers open nothing, and get one answer a day
         $this->users['treasurer']->forceFill(['phone_number' => '+243970000003'])->save();
         $other->forceFill(['status' => 'inactive'])->save();
-        foreach (['+243970000002', '+243970000003', '+243970000009'] as $number) {
-            $this->assertStringContainsString("n'est lié à aucun compte", $this->write('1', $number));
+        foreach (['+243970000002' => 'n\'est lié à aucun compte', '+243970000003' => 'agent du SACCO', '+243970000009' => 'n\'est lié à aucun compte'] as $number => $answer) {
+            $this->assertStringContainsString($answer, $this->write('1', $number));
             $this->assertSame('', $this->write('1', $number));
         }
     }

@@ -68,8 +68,10 @@ class Bot
         $members = PhoneCodes::members($phone);
         $isGuarantor = LoanGuarantor::allSaccos()->where('phone', $phone)->where('status', '!=', 'rejected')->exists();
 
-        if (in_array($action, ['stop', 'resume'], true) && ($isGuarantor || $members->isNotEmpty())) {
-            User::whereKey($members->modelKeys())->update(['whatsapp_notifications' => $action === 'resume']);
+        $staff = User::withPhone($phone)->role(['admin', 'treasurer', 'collector'])->where('status', 'active')->pluck('id')->all();
+
+        if (in_array($action, ['stop', 'resume'], true) && ($isGuarantor || $staff || $members->isNotEmpty())) {
+            User::whereKey([...$members->modelKeys(), ...$staff])->update(['whatsapp_notifications' => $action === 'resume']);
             DB::table('whatsapp_stops')->where('phone', $phone)->delete();
             if ($action === 'stop') {
                 DB::table('whatsapp_stops')->insertOrIgnore(['phone' => $phone, 'created_at' => now()]);
@@ -81,7 +83,7 @@ class Bot
             // A greeting is explained again after ten minutes, anything else once a day: another robot gets no conversation
             [$key, $until] = $action === 'menu' ? ['greeting', now()->addMinutes(10)] : ['unknown', now()->addDay()];
 
-            return $enabled && Cache::add("wa-bot:{$key}:{$phone}", 1, $until) ? ($isGuarantor ? $this->guarantees($phone) : $this->text('unknown')) : '';
+            return $enabled && Cache::add("wa-bot:{$key}:{$phone}", 1, $until) ? ($isGuarantor ? $this->guarantees($phone) : $this->text($staff ? 'staff' : 'unknown')) : '';
         }
 
         $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];

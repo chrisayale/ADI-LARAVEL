@@ -17,10 +17,15 @@ Artisan::command('whatsapp:reminders', function (App\Services\WhatsApp\Notifier 
     $this->info($notifier->reminders() . ' reminder(s) written');
 })->purpose('Remind the members of their installments');
 
+Artisan::command('whatsapp:morning', function (App\Services\WhatsApp\MorningReports $reports) {
+    $this->info($reports->write() . ' message(s) written');
+})->purpose('Send the collectors and treasurers the work of the day');
+
 Artisan::command('whatsapp:statements', function (App\Services\WhatsApp\Notifier $notifier) {
     $this->info($notifier->statements() . ' statement(s) written');
 })->purpose('Send the members their balance');
 
 Schedule::command('whatsapp:send')->everyMinute()->withoutOverlapping(10)->runInBackground();
+Schedule::command('whatsapp:morning')->dailyAt('07:00');
 Schedule::command('whatsapp:reminders')->dailyAt('08:00');
 Schedule::command('whatsapp:statements')->monthlyOn(1, '09:00');

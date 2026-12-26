@@ -219,14 +219,15 @@ class Notifier
         return __($key, $values, self::LOCALE);
     }
 
-    private function queue(?User $user, string $event, string $text): bool
+    /** Writes a message for someone with an account, once per event. */
+    public function queue(?User $user, string $event, string $text): bool
     {
         $phone = Gateway::number($user?->phone_number);
         if (! Gateway::enabled() || ! $phone || $user->trashed() || $user->status !== 'active' || ! $user->fresh()?->whatsapp_notifications) {
             return false;
         }
 
-        return $this->write(['user_id' => $user->id], $phone, $user->name, $user->sacco?->name, $event, $text, Bot::enabled() ? 'wa_footer' : 'wa_footer_no_bot');
+        return $this->write(['user_id' => $user->id], $phone, $user->name, $user->sacco?->name, $event, $text, Bot::enabled() && $user->hasRole('member') ? 'wa_footer' : 'wa_footer_no_bot');
     }
 
     /**
