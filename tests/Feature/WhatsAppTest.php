@@ -371,6 +371,21 @@ class WhatsAppTest extends TestCase
 
     // ---------- super admin
 
+    public function test_an_unknown_number_that_greets_is_answered_every_ten_minutes(): void
+    {
+        $unknown = '+243970000098';
+        $answer = __('wa_bot_unknown', [], 'fr');
+
+        $this->assertSame($answer, $this->write('je suis un robot', $unknown));
+        $this->assertSame('', $this->write('je suis un robot', $unknown));
+        $this->assertSame($answer, $this->write('Bonjour', $unknown));
+        $this->assertSame('', $this->write('bonjour', $unknown));
+
+        $this->travel(11)->minutes();
+        $this->assertSame($answer, $this->write('bonjour', $unknown));
+        $this->assertSame('', $this->write('je suis un robot', $unknown));
+    }
+
     public function test_the_super_admin_turns_the_bot_off_and_on(): void
     {
         $member = $this->users['member'];

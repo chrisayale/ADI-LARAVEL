@@ -65,7 +65,10 @@ class Bot
 
         $members = PhoneCodes::members($phone);
         if ($members->isEmpty()) {
-            return $enabled && Cache::add("wa-bot:unknown:{$phone}", 1, now()->addDay()) ? $this->text('unknown') : '';
+            // A greeting is explained again after ten minutes, anything else once a day: another robot gets no conversation
+            [$key, $until] = $action === 'menu' ? ['greeting', now()->addMinutes(10)] : ['unknown', now()->addDay()];
+
+            return $enabled && Cache::add("wa-bot:{$key}:{$phone}", 1, $until) ? $this->text('unknown') : '';
         }
 
         $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];
