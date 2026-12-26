@@ -138,7 +138,7 @@ Les fichiers restent 14 jours dans `deploy/backups`. Copiez-les aussi hors du se
 
 ```bash
 cd /opt/adi/deploy
-RELEASE=<version> docker compose up -d --no-build --wait
+RELEASE=<version> WHATSAPP_RELEASE=$(git rev-parse --short HEAD:whatsapp) docker compose up -d --no-build --wait
 ```
 
 Cela ne touche pas aux données. Pour restaurer aussi la base, **ce qui efface tout ce qui
@@ -148,7 +148,7 @@ a été saisi depuis la sauvegarde** :
 docker compose stop web app
 docker compose exec -T db sh -c \
   'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --exit-on-error' < backups/db-<date>.dump
-RELEASE=<version> docker compose up -d --no-build --wait
+RELEASE=<version> WHATSAPP_RELEASE=$(git rev-parse --short HEAD:whatsapp) docker compose up -d --no-build --wait
 ```
 
 ## 7. En cas de problème
@@ -169,6 +169,7 @@ rappels d'échéance à 8 h. Le secret qu'ils partagent, `WHATSAPP_TOKEN`, est c
 2. Super admin > WhatsApp > « Relier un numéro », puis scannez le code avec ce téléphone.
 3. Envoyez un message d'essai depuis la même page.
 
+Un déploiement ne redémarre ce conteneur que si le dossier `whatsapp/` a changé : la connexion reste ouverte.
 La liaison est gardée dans le volume `adi_whatsapp`. Elle n'est pas sauvegardée : en cas de perte,
 scannez de nouveau le code. Journaux : `cd deploy && docker compose logs --tail 80 whatsapp scheduler`.
 Si WhatsApp change son service et que plus rien ne passe, mettez whatsmeow à jour :

@@ -16,8 +16,13 @@ if ! grep -qE '^WHATSAPP_TOKEN=.+' .env; then
 fi
 
 RELEASE=$(git rev-parse --short HEAD)
-export RELEASE
-docker compose build
+# Named after its own code: the WhatsApp program only restarts when that code changes
+WHATSAPP_RELEASE=$(git rev-parse --short HEAD:whatsapp)
+export RELEASE WHATSAPP_RELEASE
+docker compose build app web
+if ! docker image inspect "adi-whatsapp:$WHATSAPP_RELEASE" > /dev/null 2>&1; then
+    docker compose build whatsapp
+fi
 
 # Back up before anything changes, unless this is the first deployment.
 if [ -n "$(docker compose ps -q --status running app)" ]; then

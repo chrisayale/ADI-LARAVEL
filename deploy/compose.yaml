@@ -59,7 +59,7 @@ services:
 
   # The only program linked to WhatsApp. No public port.
   whatsapp:
-    image: adi-whatsapp:${RELEASE:-latest}
+    image: adi-whatsapp:${WHATSAPP_RELEASE:-latest}
     build:
       context: ../whatsapp
     environment:
