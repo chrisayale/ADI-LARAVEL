@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -72,7 +75,7 @@ func TestSend(t *testing.T) {
 			t.Errorf("%s: %d", body, code)
 		}
 	}
-	for err, code := range map[error]int{errOffline: 503, errNoWhatsApp: 404, io.ErrUnexpectedEOF: 502} {
+	for err, code := range map[error]int{errOffline: 503, errNoWhatsApp: 404, errRefused: 423, io.ErrUnexpectedEOF: 502} {
 		f.err = err
 		if got := call(h, "POST", "/send", token, `{"to":"+243970000001","text":"x","id":"1"}`).Code; got != code {
 			t.Errorf("%v: %d", err, got)
@@ -158,5 +161,44 @@ func TestANewLineIsUnlinked(t *testing.T) {
 	}
 	if a, b := messageID("m1"), messageID("m1"); a != b || a == messageID("m2") {
 		t.Error("message ids must be stable and distinct")
+	}
+}
+
+func TestOnlyError463IsARefusal(t *testing.T) {
+	if err := refusal(fmt.Errorf("%w %d", whatsmeow.ErrServerReturnedError, 463)); !errors.Is(err, errRefused) {
+		t.Errorf("%v", err)
+	}
+	for _, err := range []error{nil, io.EOF, fmt.Errorf("%w %d", whatsmeow.ErrServerReturnedError, 479)} {
+		if got := refusal(err); got != err {
+			t.Errorf("%v became %v", err, got)
+		}
+	}
+}
+
+func TestTheReasonOfACutSurvivesARestart(t *testing.T) {
+	path := filepath.ToSlash(filepath.Join(t.TempDir(), "wa.db"))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	first, err := newLine(ctx, path, &site{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.handle(first.client, &events.LoggedOut{Reason: events.ConnectFailureLoggedOut})
+	limit := &events.NotifyAccountReachoutTimelock{IsActive: true}
+	limit.TimeEnforcementEnds.Time = time.Now().Add(time.Hour)
+	first.handle(first.client, limit)
+	first.close()
+	_ = first.container.Close()
+
+	second, err := newLine(ctx, path, &site{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { second.close(); _ = second.container.Close() })
+	data, _ := json.Marshal(second.Status())
+	for _, part := range []string{`"state":"unlinked"`, `logged out from another device`, `"since":"`, `"limited":"`} {
+		if !strings.Contains(string(data), part) {
+			t.Errorf("%s is missing in %s", part, data)
+		}
 	}
 }

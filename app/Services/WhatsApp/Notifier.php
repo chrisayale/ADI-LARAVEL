@@ -45,6 +45,7 @@ class Notifier
         LoanApplication::updated(fn ($model) => $model->wasChanged(['status', 'incomplete']) ? $announce('loan', $model) : null);
         // A new member gets the role after the account: the pages that create one call welcome()
         User::updated(fn ($model) => $model->wasChanged('status') && $model->status === 'active' ? $announce('welcome', $model) : null);
+        User::updated(fn ($model) => $model->wasChanged(['phone_number', 'password', 'pin_code']) ? $announce('renewWelcome', $model) : null);
         User::updated(fn ($model) => $model->wasChanged('zone_id') ? $announce('movedToZone', $model) : null);
     }
 
@@ -188,6 +189,14 @@ class Notifier
     private function memberValues(User $member, Zone $zone): array
     {
         return ['zone' => $zone->name, 'name' => $member->name, 'number' => $member->membership_number ?? '-', 'phone' => $member->phone_number ?: '-', 'address' => $member->address ?: '-'];
+    }
+
+    /** The access still waits for the first message of the person: a corrected number or a new code changes it. */
+    public function renewWelcome(User $user): void
+    {
+        if (WhatsAppMessage::where('event_key', "welcome:{$user->id}")->where('status', 'pending')->delete()) {
+            $this->welcome($user);
+        }
     }
 
     /** The address, the login and a link to choose the PIN or password: the secret itself is never written. */

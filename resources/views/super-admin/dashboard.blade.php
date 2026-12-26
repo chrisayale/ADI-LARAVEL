@@ -14,6 +14,15 @@
         <a class="sd-btn" href="{{ route('super-admin.sacos.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('sd_create') }}</a>
     </div>
 
+    @php $paused = \App\Services\WhatsApp\Gateway::pausedSince(); @endphp
+    @if ($paused)
+        <div class="sd-box" role="alert" style="border-color: #b42318">
+            <h2 style="color: #b42318">{{ __('wp_paused', ['date' => $paused->timezone(config('app.timezone'))->format('d/m/Y H:i')]) }}</h2>
+            <p style="margin: 8px 0 14px; max-width: 70ch">{{ __('wp_paused_text') }}</p>
+            <a class="sd-btn light" href="{{ route('super-admin.whatsapp.index') }}">WhatsApp</a>
+        </div>
+    @endif
+
     <dl class="sd-figures">
         <div><dt>{{ __('sd_pending') }}</dt><dd>{{ $pendingCount }}</dd></div>
         <div><dt>{{ __('sd_active', ['total' => $saccoCount]) }}</dt><dd>{{ $activeCount }}</dd></div>

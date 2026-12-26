@@ -31,11 +31,20 @@
 
     @error('phone') <p class="wp-error" role="alert">{{ $message }}</p> @enderror
 
+    @if ($paused)
+        <div class="sd-box" role="alert" style="border-color: #b42318">
+            <h2 style="color: #b42318">{{ __('wp_paused', ['date' => $paused->timezone(config('app.timezone'))->format('d/m/Y H:i')]) }}</h2>
+            <p style="margin: 8px 0 14px; max-width: 70ch">{{ __('wp_paused_text') }}</p>
+            <form method="POST" action="{{ route('super-admin.whatsapp.resume') }}" onsubmit="return confirm(@js(__('wp_resume_sure')))">@csrf<button type="submit" class="sd-btn light">{{ __('wp_resume') }}</button></form>
+        </div>
+    @endif
+
     <div class="sd-box" id="wp" data-state="{{ $status['state'] }}" data-url="{{ route('super-admin.whatsapp.status') }}">
         <div class="wp-line">
             <div role="status">
                 <span @class(['sd-state', 'off' => $status['state'] !== 'connected'])>{{ $status['label'] }}</span>
                 @if ($status['phone']) <strong>{{ $status['phone'] }}</strong> @endif
+                @foreach (array_filter([$status['cut'], $status['limited']]) as $line) <p style="margin: 8px 0 0; max-width: 60ch">{{ $line }}</p> @endforeach
             </div>
             @if ($status['state'] === 'unlinked')
                 <form method="POST" action="{{ route('super-admin.whatsapp.link') }}">@csrf<button type="submit" class="sd-btn"><i class="fas fa-qrcode" aria-hidden="true"></i>{{ __('wp_link') }}</button></form>
@@ -76,7 +85,8 @@
 
     <div class="sd-box">
         <h2>{{ __('wp_rules') }}</h2>
-        <ul class="wp-rules">@foreach ([1, 2, 3] as $rule) <li>{{ __("wp_rule_{$rule}") }}</li> @endforeach</ul>
+        <ul class="wp-rules">@foreach ([1, 2, 3, 4] as $rule) <li>{{ __("wp_rule_{$rule}") }}</li> @endforeach</ul>
+        @if ($invite) <p style="margin: 14px 0 0">{{ __('wp_invite') }} <a href="{{ $invite }}" target="_blank" rel="noopener">{{ $invite }}</a></p> @endif
     </div>
 
     <div class="sd-box">
@@ -94,7 +104,7 @@
                             <td data-label="{{ __('wp_member') }}">{{ $message->user?->name ?? $message->guarantor?->name }}@if ($message->guarantor) ({{ __('guarantor') }}) @endif</td>
                             <td data-label="SACCO">{{ ($message->user ?? $message->guarantor?->loanApplication?->user)?->sacco?->name ?? '-' }}</td>
                             <td data-label="{{ __('wp_phone') }}">{{ $message->phone }}</td>
-                            <td data-label="{{ __('wp_result') }}"><span @class(['sd-state', 'off' => ! in_array($message->status, ['sent', 'pending'])])>{{ __("wp_msg_{$message->status}") }}</span></td>
+                            <td data-label="{{ __('wp_result') }}"><span @class(['sd-state', 'off' => ! in_array($message->status, ['sent', 'pending'])])>{{ __($message->status === 'pending' && ! in_array($message->phone, $contacts, true) ? 'wp_msg_first' : "wp_msg_{$message->status}") }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>

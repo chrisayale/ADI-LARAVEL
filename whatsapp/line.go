@@ -4,9 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +32,14 @@ type Status struct {
 	QR    string `json:"qr,omitempty"`
 	Phone string `json:"phone,omitempty"`
 	Until string `json:"until,omitempty"` // end of a temporary ban
+	trouble
+}
+
+// trouble is kept in a file: a deployment must not hide why the number was cut.
+type trouble struct {
+	Reason  string `json:"reason,omitempty"`  // why the number was last unlinked
+	Since   string `json:"since,omitempty"`   // and when
+	Limited string `json:"limited,omitempty"` // no new conversation until then
 }
 
 // line is one WhatsApp number.
@@ -41,6 +54,8 @@ type line struct {
 	qr        string
 	linking   context.CancelFunc
 	bannedTil time.Time
+	trouble   trouble
+	notes     string // the file of the trouble
 
 	pace  sync.Mutex // one message at a time, with a pause: bursts get numbers blocked
 	known map[string]knownNumber
@@ -67,7 +82,11 @@ func newLine(ctx context.Context, path string, site *site) (*line, error) {
 		return nil, err
 	}
 
-	l := &line{ctx: ctx, container: container, site: site, inbox: make(chan *events.Message, 200), known: map[string]knownNumber{}}
+	l := &line{ctx: ctx, container: container, site: site, inbox: make(chan *events.Message, 200), known: map[string]knownNumber{},
+		notes: filepath.Join(filepath.Dir(path), "trouble.json")}
+	if saved, err := os.ReadFile(l.notes); err == nil {
+		_ = json.Unmarshal(saved, &l.trouble)
+	}
 	l.client = l.newClient(device)
 	go l.answer()
 	if device.ID != nil {
@@ -113,7 +132,16 @@ func (l *line) handle(client *whatsmeow.Client, event any) {
 		l.mu.Unlock()
 	case *events.LoggedOut:
 		log.Printf("unlinked by the phone: %s", e.Reason)
+		l.note(func(t *trouble) { t.Reason, t.Since = e.Reason.String(), time.Now().UTC().Format(time.RFC3339) })
 		l.reset(client)
+	case *events.NotifyAccountReachoutTimelock:
+		log.Printf("new conversations limited: %t, %s, until %s", e.IsActive, e.EnforcementType, e.TimeEnforcementEnds)
+		l.note(func(t *trouble) {
+			t.Limited = ""
+			if e.IsActive && !e.TimeEnforcementEnds.IsZero() {
+				t.Limited = e.TimeEnforcementEnds.UTC().Format(time.RFC3339)
+			}
+		})
 	case *events.TemporaryBan:
 		log.Printf("temporary ban: %s", e)
 		l.mu.Lock()
@@ -130,6 +158,19 @@ func (l *line) handle(client *whatsmeow.Client, event any) {
 		default:
 			log.Print("inbox full, message dropped")
 		}
+	}
+}
+
+func (l *line) note(change func(*trouble)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	change(&l.trouble)
+	data, err := json.Marshal(l.trouble)
+	if err == nil {
+		err = os.WriteFile(l.notes, data, 0o600)
+	}
+	if err != nil {
+		log.Printf("trouble not saved: %v", err)
 	}
 }
 
@@ -209,7 +250,7 @@ func (l *line) Status() Status {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	status := Status{State: "unlinked"}
+	status := Status{State: "unlinked", trouble: l.trouble}
 	switch {
 	case l.client.Store.ID == nil && l.qr != "":
 		status.State, status.QR = "qr", l.qr
@@ -360,6 +401,15 @@ func (l *line) deliver(ctx context.Context, client *whatsmeow.Client, to types.J
 	// The same id gives the same WhatsApp message: a retry is not shown twice
 	_, err := client.SendMessage(ctx, to, &waE2E.Message{Conversation: proto.String(text)}, whatsmeow.SendRequestExtra{ID: messageID(id)})
 	time.Sleep(time.Second + rand.N(1500*time.Millisecond))
+	return refusal(err)
+}
+
+// refusal recognizes error 463: WhatsApp refuses the conversations our number starts.
+// whatsmeow only gives the code in the text.
+func refusal(err error) error {
+	if errors.Is(err, whatsmeow.ErrServerReturnedError) && strings.HasSuffix(err.Error(), " 463") {
+		return fmt.Errorf("%w: %w", errRefused, err)
+	}
 	return err
 }
 

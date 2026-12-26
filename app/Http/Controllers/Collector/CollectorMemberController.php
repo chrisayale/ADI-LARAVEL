@@ -299,7 +299,8 @@ class CollectorMemberController extends Controller
             rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->welcome($member));
 
             return redirect()->route('collector.members.index')
-                ->with('success', "Membre créé avec succès. Numéro d'adhésion : {$membershipNumber}");
+                ->with('success', "Membre créé avec succès. Numéro d'adhésion : {$membershipNumber}")
+                ->with('wa_invite', $member->id);
 
         } catch (\Exception $e) {
             DB::rollBack();

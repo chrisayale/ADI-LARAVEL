@@ -44,6 +44,7 @@
                 </div>
                 <button type="submit" class="lg-send">{{ __('fp_send') }}</button>
             </form>
+            <p class="lg-help">{{ __('fp_first') }} @if ($adi = \App\Services\WhatsApp\Contacts::link()) <a href="{{ $adi }}" target="_blank" rel="noopener">{{ __('fp_first_link') }}</a> @endif</p>
             <p class="lg-help">{{ __('fp_staff') }}</p>
         @elseif ($step === 'code')
             <h1>{{ __('fp_code_title') }}</h1>

@@ -3,6 +3,7 @@
 @section("title", __("collector_details", ["name" => $collector->name]))
 
 @section("content")
+@include('partials.whatsapp-invite', ['user' => $collector])
 <div class="container-fluid px-4 py-4">
     <!-- Page Heading -->
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">

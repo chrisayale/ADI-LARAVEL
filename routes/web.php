@@ -351,6 +351,7 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('super-admin')->name('su
         Route::post('/link', 'link')->name('link');
         Route::post('/unlink', 'unlink')->name('unlink');
         Route::post('/bot', 'bot')->name('bot');
+        Route::post('/resume', 'resume')->name('resume');
         Route::post('/test', 'test')->name('test')->middleware('throttle:5,1');
     });
 

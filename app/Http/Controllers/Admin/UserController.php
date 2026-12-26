@@ -203,7 +203,8 @@ class UserController extends Controller
     $roleName = __($request->role);
 
     return redirect()->route('admin.users.index')
-        ->with('success', __('msg_role_created_number_number', ['role' => $roleName, 'number' => $identifier]));
+        ->with('success', __('msg_role_created_number_number', ['role' => $roleName, 'number' => $identifier]))
+        ->with('wa_invite', $user->id);
 }
 
     public function show(User $user)

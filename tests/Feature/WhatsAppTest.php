@@ -40,6 +40,11 @@ class WhatsAppTest extends TestCase
         $this->createSaccoWithLoan();
         $this->users['member']->forceFill(['name' => 'Amina Kabuya', 'phone_number' => '0970000001', 'pin_code' => Hash::make('1111')])->save();
 
+        // These people already wrote to ADI (see WhatsAppContactsTest)
+        foreach ([self::PHONE] as $phone) {
+            \App\Services\WhatsApp\Contacts::remember($phone);
+        }
+
         Http::preventStrayRequests();
         Http::fake(function ($request) {
             if (! $request->hasHeader('Authorization', 'Bearer ' . self::TOKEN)) {

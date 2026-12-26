@@ -178,7 +178,8 @@ class CollectorController extends Controller
         rescue(fn () => app(Notifier::class)->welcome($user));
 
         return redirect()->route('admin.collectors.index')
-            ->with('success', "Collecteur créé avec succès. ID: {$user->employee_id}");
+            ->with('success', "Collecteur créé avec succès. ID: {$user->employee_id}")
+            ->with('wa_invite', $user->id);
     }
 
     public function show(User $collector)

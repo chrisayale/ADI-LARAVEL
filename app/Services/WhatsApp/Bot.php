@@ -53,8 +53,12 @@ class Bot
     public function answer(string $from, string $text): string
     {
         $phone = Gateway::number($from);
+        if (! $phone) {
+            return '';
+        }
+        Contacts::remember($phone);
         // Another robot, or someone playing: silence, or the two would talk forever
-        if (! $phone || ! RateLimiter::attempt("wa-bot:{$phone}", 30, fn () => true, 600)) {
+        if (! RateLimiter::attempt("wa-bot:{$phone}", 30, fn () => true, 600)) {
             return '';
         }
 

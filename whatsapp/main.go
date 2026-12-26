@@ -27,6 +27,7 @@ type sender interface {
 var (
 	errOffline     = errors.New("offline")
 	errNoWhatsApp  = errors.New("not_on_whatsapp")
+	errRefused     = errors.New("refused") // WhatsApp limits our number
 	errAlreadyLink = errors.New("already_linked")
 
 	phonePattern = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
@@ -109,6 +110,9 @@ func done(w http.ResponseWriter, err error) {
 		reply(w, http.StatusOK, map[string]bool{"ok": true})
 	case errors.Is(err, errNoWhatsApp):
 		reply(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+	case errors.Is(err, errRefused):
+		log.Printf("message refused: %v", err)
+		reply(w, http.StatusLocked, map[string]string{"error": errRefused.Error()})
 	case errors.Is(err, errAlreadyLink):
 		reply(w, http.StatusConflict, map[string]string{"error": err.Error()})
 	case errors.Is(err, errOffline):
