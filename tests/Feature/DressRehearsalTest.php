@@ -207,7 +207,7 @@ class DressRehearsalTest extends TestCase
         ]);
 
         $this->actingAs($this->users['super_admin'])->get(route('notifications.show', $notification->id))
-            ->assertOk()->assertSee('Nom du SACCO')->assertSee('Faida')->assertDontSee('request_sacco_name');
+            ->assertOk()->assertSee('Nom de la FC')->assertSee('Faida')->assertDontSee('request_sacco_name');
     }
 
     public function test_the_loan_list_is_exported(): void

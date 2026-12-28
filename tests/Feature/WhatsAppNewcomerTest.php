@@ -63,8 +63,8 @@ class WhatsAppNewcomerTest extends TestCase
 
     public function test_a_sacco_is_requested_then_completed_and_approved(): void
     {
-        $this->assertStringContainsString('2️⃣ Créer un SACCO', $this->write('bonjour'));
-        $this->assertStringContainsString('nom de votre SACCO', $this->write('2'));
+        $this->assertStringContainsString('2️⃣ Créer une FC', $this->write('bonjour'));
+        $this->assertStringContainsString('nom de votre FC', $this->write('2'));
         $this->assertStringContainsString('entre 3 et 100', $this->write('12'));
         $this->assertStringContainsString('Combien de membres', $this->write('Umoja  Kivu'));
         $this->assertStringContainsString('en chiffres', $this->write('beaucoup'));
@@ -76,7 +76,7 @@ class WhatsAppNewcomerTest extends TestCase
         $this->assertStringContainsString($request->code, $sent);
         $this->assertSame(['Umoja Kivu', 1200, 'Bukavu', self::PHONE, self::PHONE, 'pending'], [$request->name, (int) $request->member_count, $request->city_village, $request->applicant_phone, $request->requested_from, $request->status]);
         $this->assertStringContainsString('Umoja Kivu, 1200 membres, Bukavu', MemberNotification::where('user_id', $this->boss->id)->sole()->message);
-        $this->assertStringContainsString('déjà en attente', $this->write('créer un sacco'));
+        $this->assertStringContainsString('déjà en attente', $this->write('créer une FC'));
 
         $url = "/admin/request-sacco/{$request->id}";
         $this->actingAs($this->boss)->get('/admin/request-sacco')->assertOk()->assertSee('Incomplète (WhatsApp)');
@@ -120,7 +120,7 @@ class WhatsAppNewcomerTest extends TestCase
         $list = $this->say(['bonjour', '1']);
         $this->assertStringContainsString($this->sacco->name, $list);
         $this->assertStringNotContainsString($closed->name, $list);
-        $this->assertStringContainsString('pas trouvé ce SACCO', $this->write('99'));
+        $this->assertStringContainsString('pas trouvé cette FC', $this->write('99'));
         $this->assertStringContainsString($this->sacco->name, $this->write($this->choice($this->sacco)));
         $this->assertStringContainsString('au moins deux noms', $this->write('Neema'));
         $this->assertStringContainsString('2️⃣ Femme', $this->write('Neema M\'Bahati'));

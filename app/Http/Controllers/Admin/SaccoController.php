@@ -101,7 +101,7 @@ class SaccoController extends Controller
         Sacco::create($input);
 
         return redirect()->route('admin.sacos.index')
-            ->with('success', 'SACCO créé avec succès.');
+            ->with('success', 'FC créée avec succès.');
     }
 
     /**
@@ -153,7 +153,7 @@ class SaccoController extends Controller
         $sacco->update($input);
 
         return redirect()->route('admin.sacos.index')
-            ->with('success', 'SACCO mis à jour avec succès.');
+            ->with('success', 'FC mise à jour avec succès.');
     }
 
     /**
@@ -169,7 +169,7 @@ class SaccoController extends Controller
         $sacco->delete();
 
         return redirect()->route('admin.sacos.index')
-            ->with('success', 'SACCO supprimé avec succès.');
+            ->with('success', 'FC supprimée avec succès.');
     }
 
     /**
@@ -181,7 +181,7 @@ class SaccoController extends Controller
         $officialUser = \App\Models\SaccoOfficialAccountService::find($sacco);
 
         if (!$officialUser) {
-            return back()->with('error', 'Compte officiel non trouvé pour ce SACCO.');
+            return back()->with('error', 'Compte officiel non trouvé pour cette FC.');
         }
 
         // Toggle the status
@@ -204,10 +204,10 @@ class SaccoController extends Controller
             $sacco->status = ($sacco->status === 'active') ? 'inactive' : 'active';
             $sacco->save();
 
-            $statusText = $sacco->status === 'active' ? 'activé' : 'inactif';
+            $statusText = $sacco->status === 'active' ? 'activée' : 'désactivée';
 
             return redirect()->route('admin.sacos.index')
-                ->with('success', "Le SACCO a été $statusText avec succès.");
+                ->with('success', "La FC a été $statusText avec succès.");
         } catch (\Throwable $e) {
             Log::error('Error toggling SACCO status: ' . $e->getMessage(), [
                 'sacco_id' => $sacco->id,

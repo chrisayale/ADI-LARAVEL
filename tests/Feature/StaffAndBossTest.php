@@ -361,7 +361,7 @@ class StaffAndBossTest extends TestCase
                 $answer = $this->write($text, $phone);
                 $this->assertStringContainsString("Votre compte *{$names[$role]}* est ouvert chez *SACCO A*", $answer);
                 $this->assertStringContainsString('/login', $answer);
-                $this->assertDoesNotMatchRegularExpression('/Devenir membre|Créer un SACCO|aucun SACCO|wa_|:(name|role|sacco|url)\b/', $answer);
+                $this->assertDoesNotMatchRegularExpression('/Devenir membre|Créer une FC|aucune FC|wa_|:(name|role|sacco|url)\b/', $answer);
             }
         }
 

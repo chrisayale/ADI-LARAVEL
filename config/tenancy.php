@@ -44,10 +44,10 @@ return [
         */
 
         'messages' => [
-            'sacco_not_found' => 'SACCO avec l\'ID :id introuvable.',
-            'sacco_inactive' => 'Le SACCO :id est inactif (status: :status).',
-            'no_sacco_assigned' => 'Aucun SACCO assigné à l\'utilisateur.',
-            'only_super_admin_can_set_context' => 'Seul un Super Admin peut changer le contexte SACCO.',
+            'sacco_not_found' => 'FC avec l\'ID :id introuvable.',
+            'sacco_inactive' => 'La FC :id est inactive (status: :status).',
+            'no_sacco_assigned' => 'Aucune FC assignée à l\'utilisateur.',
+            'only_super_admin_can_set_context' => 'Seul un Super Admin peut changer le contexte de la FC.',
             'internal_error' => 'Une erreur interne est survenue. Veuillez vous reconnecter.',
         ],
     ],

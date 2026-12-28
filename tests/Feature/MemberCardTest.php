@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Support\CardText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesLoanWithUsers;
 use Tests\TestCase;
 
-/** The membership card names the SACCO of the member. */
+/** The membership card is made in the name of the FC of the member. */
 class MemberCardTest extends TestCase
 {
     use CreatesLoanWithUsers, RefreshDatabase;
@@ -23,7 +24,35 @@ class MemberCardTest extends TestCase
         $member->sacco->update(['name' => "Épargne & Crédit d'Abc"]);
 
         $this->actingAs($this->users['admin'])->get(route('admin.users.pvc-card', $member))->assertOk()
+            ->assertSeeInOrder(['class="fc-seal"', 'ÉC', 'class="fc-title"', 'ÉPARGNE', 'CRÉDIT', 'class="fc-holder"', 'class="fc-qr"', $member->membership_number], false)
+            ->assertSee('cards/fc-front.svg')->assertDontSee('mc_')->assertDontSee('card-background.png');
+
+        // The first model stays available
+        $this->get(route('admin.users.pvc-card', ['user' => $member, 'model' => 'adi']))->assertOk()
             ->assertSeeInOrder(['class="member-name"', 'class="member-sacco"', "Épargne &amp; Crédit d&#039;Abc", 'class="member-code-value"'], false);
+    }
+
+    public function test_names_of_any_length_fit_on_the_card(): void
+    {
+        $short = CardText::fit('Kaz Finance', 47, 19.5, 9.4);
+        $this->assertSame(['KAZ', 'FINANCE'], $short['lines']);
+        $this->assertGreaterThan(9, $short['size']);
+
+        $name = "Mutuelle d'épargne et de crédit des mamans commerçantes de Virunga";
+        $long = CardText::fit($name, 47, 19.5, 9.4);
+        $this->assertSame(mb_strtoupper($name), implode(' ', $long['lines']), 'No word may be lost.');
+        $this->assertLessThanOrEqual(19.5, count($long['lines']) * $long['size'] * 1.04 + .05);
+        $this->assertGreaterThan(3, $long['size']);
+        $this->assertSame(['KF', 'MÉ', 'U'], array_map(CardText::initials(...), ['Kaz Finance', $name, 'Umoja']));
+    }
+
+    /** People read "FC" (finance communautaire): the former word must not come back in the texts. */
+    public function test_no_text_says_sacco_anymore(): void
+    {
+        foreach (['fr', 'en'] as $language) {
+            $texts = json_decode(file_get_contents(lang_path("{$language}.json")), true);
+            $this->assertSame([], array_filter($texts, fn ($text) => preg_match('/(?<!:)\bsaccos?\b/i', $text)), $language);
+        }
     }
 
     public function test_the_qr_code_carries_the_number_of_the_member(): void

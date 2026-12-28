@@ -103,7 +103,7 @@ class SavingsController extends Controller
 {
     // The member must belong to the current SACCO; never trust a sacco_id from the form.
     $saccoId = TenantContext::id();
-    abort_unless($saccoId, 403, 'Aucun SACCO associé à votre compte.');
+    abort_unless($saccoId, 403, 'Aucune FC associée à votre compte.');
 
     $validator = Validator::make($request->all(), [
         'user_id' => ['required', Rule::exists('users', 'id')->where('sacco_id', $saccoId)],

@@ -8,10 +8,10 @@
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800">Gestion du compte officiel</h1>
         <a href="{{ route('admin.sacos.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Retour à la liste des SACCOs
+            <i class="fas fa-arrow-left"></i> Retour à la liste des FC
         </a>
         <a href="{{ route('admin.sacos.show', $sacco->id) }}" class="btn btn-primary">
-            <i class="fas fa-eye"></i> Voir le SACCO
+            <i class="fas fa-eye"></i> Voir la FC
         </a>
     </div>
 
@@ -34,14 +34,14 @@
             <div class="card shadow mb-4">
                 <!-- Card Header - Accordion -->
                 <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                    <h6 class="m-0 font-weight-bold text-primary">Compte officiel du SACCO: {{ $sacco->name }}</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">Compte officiel de la FC: {{ $sacco->name }}</h6>
                 </div>
                 <!-- Card Body -->
                 <div class="card-body">
                     @if(!$officialUser)
                         <div class="alert alert-warning">
                             <i class="fas fa-exclamation-triangle me-2"></i>
-                            Aucun compte officiel trouvé pour ce SACCO. Un compte sera créé lors de la première mise à jour.
+                            Aucun compte officiel trouvé pour cette FC. Un compte sera créé lors de la première mise à jour.
                         </div>
                     @endif
 
@@ -133,7 +133,7 @@
                                         <span>{{ $officialUser ? $officialUser->id : 'N/A' }}</span>
                                     </div>
                                     <div class="mb-2">
-                                        <strong>SACCO associé:</strong>
+                                        <strong>FC associée:</strong>
                                         <span>{{ $sacco->name }} (ID: {{ $sacco->id }})</span>
                                     </div>
                                 </div>

@@ -328,7 +328,7 @@ class SaccoController extends Controller
 
             // Redirect back with success message
             return Redirect::back()
-                ->with('success', 'SACCO sélectionné.');
+                ->with('success', 'FC sélectionnée.');
         } catch (\Exception $e) {
             // Redirect back with error message
             return Redirect::back()
@@ -355,7 +355,7 @@ class SaccoController extends Controller
 
         // Redirect back with success message
         return Redirect::back()
-            ->with('success', 'Aucun SACCO sélectionné.');
+            ->with('success', 'Aucune FC sélectionnée.');
     }
 
     /**

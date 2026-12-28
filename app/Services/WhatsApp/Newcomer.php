@@ -17,9 +17,9 @@ use Illuminate\Support\Str;
  */
 class Newcomer
 {
-    private const JOIN = ['devenir membre', 'adhesion', 'adherer', 'rejoindre', 'rejoindre un sacco'];
+    private const JOIN = ['devenir membre', 'adhesion', 'adherer', 'rejoindre', 'rejoindre une fc', 'rejoindre un sacco'];
 
-    private const CREATE = ['creer un sacco', 'creer sacco', 'creation sacco', 'nouveau sacco'];
+    private const CREATE = ['creer une fc', 'creer fc', 'creation fc', 'nouvelle fc', 'creer un sacco', 'creer sacco', 'creation sacco', 'nouveau sacco'];
 
     private const LISTED = 20;
 

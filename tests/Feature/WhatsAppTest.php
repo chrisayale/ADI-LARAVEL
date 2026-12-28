@@ -496,7 +496,7 @@ class WhatsAppTest extends TestCase
         // Unknown, inactive and staff numbers open nothing, whatever they write
         $this->users['treasurer']->forceFill(['phone_number' => '+243970000003'])->save();
         $other->forceFill(['status' => 'inactive'])->save();
-        foreach (['+243970000002' => 'n\'appartient à aucun SACCO', '+243970000003' => 'Votre compte *', '+243970000009' => 'n\'appartient à aucun SACCO'] as $number => $answer) {
+        foreach (['+243970000002' => 'n\'appartient à aucune FC', '+243970000003' => 'Votre compte *', '+243970000009' => 'n\'appartient à aucune FC'] as $number => $answer) {
             $this->assertStringContainsString($answer, $this->write('1', $number));
             $again = $this->write('solde', $number);
             $this->assertStringContainsString($answer, $again);
@@ -524,7 +524,7 @@ class WhatsAppTest extends TestCase
         User::forceCreate(['name' => 'Admin B', 'email' => 'b@example.test', 'password' => bcrypt('x'), 'status' => 'active', 'sacco_id' => $sacco->id])->assignRole('admin');
 
         $this->assertStringContainsString('SACCO A', $this->write('5'));
-        $this->assertStringContainsString('transmis à votre SACCO', $this->write('Je passe demain <b>1</b>'));
+        $this->assertStringContainsString('transmis à votre FC', $this->write('Je passe demain <b>1</b>'));
         $note = MemberNotification::sole();
         $this->assertSame($this->users['admin']->id, $note->user_id);
         $this->assertSame('Message WhatsApp de Amina Kabuya', $note->title);
@@ -650,7 +650,7 @@ class WhatsAppTest extends TestCase
         $this->assertStringContainsString('Votre épargne', $this->write('1️⃣'));
         $this->assertStringContainsString('6️⃣ Demander un crédit', $this->write('0️⃣'));
         $this->assertStringContainsString('Devenir membre', $this->write('1️⃣', '+243970000098'));
-        $this->assertStringContainsString('nom de votre SACCO', $this->write('2️⃣', '+243970000098'));
+        $this->assertStringContainsString('nom de votre FC', $this->write('2️⃣', '+243970000098'));
     }
 
     public function test_a_loan_request_can_be_changed_or_left(): void
@@ -770,7 +770,7 @@ class WhatsAppTest extends TestCase
         $unknown = '+243970000098';
         foreach (['Bonjour', 'bonjour', 'je veux un crédit', 'solde', '9', ''] as $text) {
             $answer = $this->write($text, $unknown);
-            foreach (['n\'appartient à aucun SACCO', 'Menu principal', '1️⃣ Devenir membre', '2️⃣ Créer un SACCO'] as $part) {
+            foreach (['n\'appartient à aucune FC', 'Menu principal', '1️⃣ Devenir membre', '2️⃣ Créer une FC'] as $part) {
                 $this->assertStringContainsString($part, $answer, "message: {$text}");
             }
         }

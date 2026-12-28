@@ -316,7 +316,7 @@ class UserController extends Controller
 /**
  * Display PVC Membership ID Card for a member
  */
-public function showPvcCard(User $user)
+public function showPvcCard(Request $request, User $user)
 {
     // Only members can have PVC cards
     if (!$user->hasRole('member')) {
@@ -334,28 +334,14 @@ public function showPvcCard(User $user)
     $membershipDate = $user->membership_date ?? $user->created_at;
     $expiryDate = $membershipDate->copy()->addYear()->format('d/m/Y');
 
-    // Generate display name limited to 15 characters
-    $displayName = Str::limit($user->name, 15);
-
     // Generate QR Code SVG as base64 data URI (no GD required)
     $qrCodeSvg = $this->generateQrCodeSvg($user->membership_number);
 
-    // Load background image as base64 data URI for universal rendering
-    $bgPath = public_path('images/card-background.png');
-    // Fallback to root public folder if not in images subfolder
-    if (!file_exists($bgPath)) {
-        $bgPath = public_path('card-background.png');
-    }
-    $bgBase64 = file_exists($bgPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($bgPath)) : '';
+    // "fc" puts the name of the FC in large, "adi" is the first model
+    $model = $request->query('model') === 'adi' ? 'adi' : 'fc';
+    $memberSince = $membershipDate->format('d/m/Y');
 
-    // Load verso background image as base64 data URI
-    $bgVersoPath = public_path('images/card-background-verso.png');
-    if (!file_exists($bgVersoPath)) {
-        $bgVersoPath = public_path('card-background-verso.png');
-    }
-    $bgVersoBase64 = file_exists($bgVersoPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($bgVersoPath)) : '';
-
-    return view('admin.members.id-card', compact('user', 'expiryDate', 'qrCodeSvg', 'bgBase64', 'bgVersoBase64', 'displayName'));
+    return view('admin.members.id-card', compact('user', 'expiryDate', 'memberSince', 'qrCodeSvg', 'model'));
 }
 
 /**

@@ -22,10 +22,10 @@ class PublicPagesTest extends TestCase
     public function test_the_home_page_leads_to_the_sacco_request_in_both_languages(): void
     {
         $this->get('/')->assertSee('href="' . route('request-sacco.create') . '"', false)
-            ->assertSee('Créer mon SACCO')->assertSee('id="features"', false);
+            ->assertSee('Créer ma FC')->assertSee('id="features"', false);
 
         $this->get('/lang/en');
-        $this->get('/')->assertSee('Create my SACCO')->assertDontSee('hero_');
+        $this->get('/')->assertSee('Create my FC')->assertDontSee('hero_');
     }
 
     public function test_a_signed_in_user_gets_a_link_to_the_dashboard(): void

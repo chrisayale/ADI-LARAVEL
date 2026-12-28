@@ -194,8 +194,8 @@ class RequestSaccoController extends Controller
             MemberNotification::create([
                 'user_id' => $requestSacco->requested_by,
                 'sender_id' => Auth::id(),
-                'title' => 'Demande de SACCO approuvée',
-                'message' => "Votre demande de création du SACCO \"{$requestSacco->name}\" a été approuvée. Le SACCO a été créé avec le code {$code} et l'email officiel {$officialEmail}.",
+                'title' => 'Demande de FC approuvée',
+                'message' => "Votre demande de création de la FC \"{$requestSacco->name}\" a été approuvée. La FC a été créée avec le code {$code} et l'email officiel {$officialEmail}.",
                 'type' => 'system',
                 'data' => [
                     'request_sacco_id' => $requestSacco->id,
@@ -210,7 +210,7 @@ class RequestSaccoController extends Controller
         }
 
         return Redirect::route('admin.request-sacco.show', $requestSacco)
-            ->with('success', "La demande de SACCO {$requestSacco->name} a été approuvée. Code du SACCO : {$code}.")
+            ->with('success', "La demande de FC {$requestSacco->name} a été approuvée. Code de la FC : {$code}.")
             ->with('official_credentials', ['email' => $officialEmail, 'password' => $password]);
     }
 
@@ -277,8 +277,8 @@ class RequestSaccoController extends Controller
             MemberNotification::create([
                 'user_id' => $requestSacco->requested_by,
                 'sender_id' => Auth::id(),
-                'title' => 'Demande de SACCO rejetée',
-                'message' => "Votre demande de création du SACCO \"{$requestSacco->name}\" a été rejetée. Motif : {$request->rejection_reason}",
+                'title' => 'Demande de FC rejetée',
+                'message' => "Votre demande de création de la FC \"{$requestSacco->name}\" a été rejetée. Motif : {$request->rejection_reason}",
                 'type' => 'system',
                 'data' => [
                     'request_sacco_id' => $requestSacco->id,
@@ -290,7 +290,7 @@ class RequestSaccoController extends Controller
         }
 
         return Redirect::route('admin.request-sacco.show', $requestSacco)
-            ->with('success', "La demande de SACCO {$requestSacco->name} a été rejetée.");
+            ->with('success', "La demande de FC {$requestSacco->name} a été rejetée.");
     }
 
     /** Only for a request that came from WhatsApp: the number is known to be theirs. */

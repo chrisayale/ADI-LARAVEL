@@ -2,7 +2,7 @@
     "id": "/",
     "name": "ADI-digital",
     "short_name": "ADI-digital",
-    "description": "Épargne et crédit de votre SACCO : comptes, prêts, remboursements et reçus.",
+    "description": "Épargne et crédit de votre finance communautaire (FC) : comptes, prêts, remboursements et reçus.",
     "lang": "fr",
     "start_url": "/dashboard",
     "scope": "/",

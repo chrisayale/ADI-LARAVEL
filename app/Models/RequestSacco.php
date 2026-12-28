@@ -71,15 +71,15 @@ class RequestSacco extends Model
         $request = self::create($data + ['status' => 'pending', 'code' => $code]);
 
         $message = $request->requested_from
-            ? "Une demande de SACCO est arrivée par WhatsApp : {$request->name}, {$request->member_count} membres, {$request->city_village}. Demandeur : {$request->applicant_phone}. Elle est incomplète : appelez cette personne, puis complétez la demande en l'approuvant."
-            : "Une nouvelle demande de SACCO a été soumise : {$request->name} par {$request->applicant_name} ({$request->applicant_phone}).";
+            ? "Une demande de FC est arrivée par WhatsApp : {$request->name}, {$request->member_count} membres, {$request->city_village}. Demandeur : {$request->applicant_phone}. Elle est incomplète : appelez cette personne, puis complétez la demande en l'approuvant."
+            : "Une nouvelle demande de FC a été soumise : {$request->name} par {$request->applicant_name} ({$request->applicant_phone}).";
         // Notifications belong to a SACCO: the default one, as this one does not exist yet
         $saccoId = Sacco::default()->id;
         foreach (User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get() as $superAdmin) {
             MemberNotification::create([
                 'user_id' => $superAdmin->id,
                 'sender_id' => $request->requested_by,
-                'title' => 'Nouvelle demande de création de SACCO',
+                'title' => 'Nouvelle demande de création de FC',
                 'message' => $message,
                 'type' => 'system',
                 'data' => [

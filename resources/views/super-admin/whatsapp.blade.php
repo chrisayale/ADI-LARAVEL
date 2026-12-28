@@ -96,13 +96,13 @@
         @else
             <p class="wp-week"><span>{{ __('wp_week') }} :</span>@foreach ($counts as $name => $total) <span>{{ __("wp_msg_{$name}") }} <b>{{ $total }}</b></span> @endforeach</p>
             <table>
-                <thead><tr><th>{{ __('wp_date') }}</th><th>{{ __('wp_member') }}</th><th>SACCO</th><th>{{ __('wp_phone') }}</th><th>{{ __('wp_result') }}</th></tr></thead>
+                <thead><tr><th>{{ __('wp_date') }}</th><th>{{ __('wp_member') }}</th><th>FC</th><th>{{ __('wp_phone') }}</th><th>{{ __('wp_result') }}</th></tr></thead>
                 <tbody>
                     @foreach ($messages as $message)
                         <tr>
                             <td data-label="{{ __('wp_date') }}">{{ $message->created_at->format('d/m/Y H:i') }}</td>
                             <td data-label="{{ __('wp_member') }}">{{ $message->user?->name ?? $message->guarantor?->name }}@if ($message->guarantor) ({{ __('guarantor') }}) @endif</td>
-                            <td data-label="SACCO">{{ ($message->user ?? $message->guarantor?->loanApplication?->user)?->sacco?->name ?? '-' }}</td>
+                            <td data-label="FC">{{ ($message->user ?? $message->guarantor?->loanApplication?->user)?->sacco?->name ?? '-' }}</td>
                             <td data-label="{{ __('wp_phone') }}">{{ $message->phone }}</td>
                             <td data-label="{{ __('wp_result') }}"><span @class(['sd-state', 'off' => ! in_array($message->status, ['sent', 'pending'])])>{{ __($message->status === 'pending' && ! in_array($message->phone, $contacts, true) ? 'wp_msg_first' : "wp_msg_{$message->status}") }}</span></td>
                         </tr>
