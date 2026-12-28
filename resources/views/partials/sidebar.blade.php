@@ -490,16 +490,14 @@
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.members.*') ? 'active' : '' }}"
                        href="{{ route('collector.members.index') }}">
                         <i class="fas fa-users me-2" style="width: 20px; font-size: 14px;"></i>
-                        <span style="font-size: 13px;">{{ __('members_management') }}</span>
+                        <span style="font-size: 13px;">{{ __('cp_members') }}</span>
                         @php
                             $collector = auth()->user();
                             $zoneIds = $collector->zones()->pluck('zones.id')->toArray();
                             $memberCount = \App\Models\User::where('sacco_id', $collector->sacco_id ?? 1)
                                 ->where('status', 'active')
                                 ->whereHas('roles', function ($q) { $q->where('name', 'member'); })
-                                ->when(!empty($zoneIds), function ($q) use ($zoneIds) {
-                                    $q->whereIn('zone_id', $zoneIds);
-                                })
+                                ->whereIn('zone_id', $zoneIds)
                                 ->count();
                         @endphp
                         @if($memberCount > 0)
@@ -512,7 +510,7 @@
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.savings.create') ? 'active' : '' }}"
                        href="{{ route('collector.savings.create') }}">
                         <i class="fas fa-plus-circle me-2" style="width: 20px; font-size: 14px;"></i>
-                        <span style="font-size: 13px;">{{ __('make_deposit_withdrawal') }}</span>
+                        <span style="font-size: 13px;">{{ __('cp_saving') }}</span>
                     </a>
                 </li>
 
@@ -524,7 +522,7 @@
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.transactions.index') ? 'active' : '' }}"
                        href="{{ route('collector.transactions.index') }}">
                         <i class="fas fa-history me-2" style="width: 20px; font-size: 14px;"></i>
-                        <span style="font-size: 13px;">{{ __('my_transactions') }}</span>
+                        <span style="font-size: 13px;">{{ __('cp_records') }}</span>
                     </a>
                 </li>
 

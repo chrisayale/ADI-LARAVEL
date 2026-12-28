@@ -1,12 +1,41 @@
 {{-- Every installment of $loan, with today's penalties; $sums: LoanApplication::collectionSummary() --}}
+@once
+@push('styles')
+<style>
+    .ls-muted { color: var(--muted); }
+    .ls-bar { height: 10px; border-radius: 5px; background: linear-gradient(#3f9a0c, #3f9a0c) no-repeat left / var(--part) 100% #e6ece8; }
+    .ls-rows.long { max-height: 640px; overflow-y: auto; }
+    .ls-rows.long:focus-visible { outline: 3px solid #8ed60a; outline-offset: 3px; }
+    .ls-rows.long thead th { position: sticky; top: 0; background: #fff; box-shadow: inset 0 -1px var(--line); }
+    .ls-rows.long tfoot > tr > * { position: sticky; bottom: 0; background: #fff; }
+    .ls-rows .num { padding-right: 18px; }
+    .ls-rows tfoot td { white-space: nowrap; }
+    .ls-rows .num .la-sub { white-space: normal; }
+    .ls-rows .la-sub span { white-space: nowrap; }
+    .ls-n { white-space: nowrap; }
+    .ls-n span { display: none; }
+    .sd tfoot th, .sd tfoot td { border-top: 2px solid #17231c; color: #17231c; font-weight: 700; font-size: 1rem; }
+    .ls-late td { background: #fdf6f5; }
+    @media (max-width: 640px) {
+        .ls-rows .num { padding-right: 0; }
+        .ls-n { font-weight: 700; }
+        .ls-n span { display: inline; }
+        .ls-rows.long tfoot > tr > * { position: static; }
+        .sd tfoot .ls-total { display: block; border: 0; } .sd tfoot .ls-blank { display: none; }
+        .sd tfoot td { border: 0; }
+        .ls-late { padding-inline: 10px !important; background: #fdf6f5; }
+    }
+</style>
+@endpush
+@endonce
 @php
     $rows = $loan->repayments;
     $all = $sums['paid'] + $sums['remaining'];
     $part = $all > 0 ? (int) floor($sums['paid'] / $all * 100) : 0;
     $charged = $rows->sum('penalty_amount');
 @endphp
-<section class="sd-box" id="schedule">
-    <div class="sd-top"><h2>{{ __('ls_schedule') }}</h2><span class="ls-muted">{{ __('ls_paid_of', ['paid' => $rows->where('status', 'paid')->count(), 'total' => $rows->count()]) }}</span></div>
+<section class="sd-box" id="{{ $anchor ?? 'schedule' }}">
+    <div class="sd-top"><h2>{{ $title ?? __('ls_schedule') }}</h2><span class="ls-muted">{{ __('ls_paid_of', ['paid' => $rows->where('status', 'paid')->count(), 'total' => $rows->count()]) }}</span></div>
     <div class="ls-bar" style="--part: {{ $part }}%" role="img" aria-label="{{ __('ls_repaid_part', ['part' => $part]) }}"></div>
     <p class="ls-muted" style="margin: 6px 0 14px">{{ __('ls_repaid_part', ['part' => $part]) }}</p>
     <div @class(['ls-rows', 'long' => $rows->count() > 12]) @if ($rows->count() > 12) tabindex="0" role="region" aria-label="{{ __('ls_schedule') }}" @endif>
@@ -31,12 +60,14 @@
     </div>
 </section>
 
+@once
 @push('scripts')
 <script>
     // A long list opens on the first installment to pay, with the one before it
-    (function () {
-        const box = document.querySelector('.ls-rows.long'), row = box && box.querySelector('[data-unpaid]');
+    document.querySelectorAll('.ls-rows.long').forEach(function (box) {
+        const row = box.querySelector('[data-unpaid]');
         if (row && row.previousElementSibling) box.scrollTop = row.previousElementSibling.getBoundingClientRect().top - box.getBoundingClientRect().top - box.querySelector('thead').offsetHeight;
-    })();
+    });
 </script>
 @endpush
+@endonce

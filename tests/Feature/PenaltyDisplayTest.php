@@ -85,15 +85,17 @@ class PenaltyDisplayTest extends TestCase
     public function test_collector_pages_show_current_penalty_without_saving_it(): void
     {
         $collect = $this->viewWithoutWriting($this->collector, "/collector/payments/collect?search={$this->member->membership_number}");
-        $this->assertEquals(self::EXPECTED_PENALTY, $collect->viewData('globalSummary')['total_penalties']);
+        $this->assertEquals(self::EXPECTED_PENALTY, $collect->viewData('owed')['penalties']);
         $this->assertEquals(self::EXPECTED_PENALTY, $collect->viewData('loans')->first()->repayments->sum('penalty_amount'));
-        $this->assertEquals(self::EXPECTED_PENALTY, $collect->viewData('membersWithLoans')->first()->activeLoans[0]['penalty_amount']);
+
+        $list = $this->viewWithoutWriting($this->collector, '/collector/payments/collect');
+        $this->assertEquals(self::EXPECTED_PENALTY, $list->viewData('clients')->sole()->penalties);
 
         $index = $this->viewWithoutWriting($this->collector, '/collector/members');
-        $this->assertEquals(11000, $index->viewData('members')->first()->total_loan_balance);
+        $this->assertEquals(11000, $index->viewData('members')->first()->owed->total);
 
         $show = $this->viewWithoutWriting($this->collector, "/collector/members/{$this->member->id}");
-        $this->assertEquals(11000, $show->viewData('loans')->first()->remaining_balance);
+        $this->assertEquals(11000, $show->viewData('owed')['total']);
     }
 
     public function test_collector_lookups_do_not_save_the_penalty(): void
@@ -208,14 +210,14 @@ class PenaltyDisplayTest extends TestCase
                 ->assertJsonPath('overdue_count', $count);
 
             $pages = [
-                [$this->member, "/member/loans/{$this->loan->id}/schedule"],
-                [$this->treasurer, route('treasurer.repayments.collect', ['search' => $this->member->membership_number])],
-                [$this->treasurer, route('treasurer.repayments.loan-repayments', $this->loan)],
-                [$this->collector, "/collector/members/{$this->member->id}"],
+                [$this->member, "/member/loans/{$this->loan->id}/schedule", 'table-danger'],
+                [$this->treasurer, route('treasurer.repayments.collect', ['search' => $this->member->membership_number]), 'table-danger'],
+                [$this->treasurer, route('treasurer.repayments.loan-repayments', $this->loan), 'table-danger'],
+                [$this->collector, "/collector/members/{$this->member->id}", 'ls-late'],
             ];
-            foreach ($pages as [$user, $uri]) {
+            foreach ($pages as [$user, $uri, $class]) {
                 $html = $this->actingAs($user)->get($uri)->assertOk()->getContent();
-                $this->assertSame($overdue, str_contains($html, '<tr class="table-danger"'), "{$now} {$uri}");
+                $this->assertSame($overdue, str_contains($html, '<tr class="' . $class . '"'), "{$now} {$uri}");
             }
 
             // An installment due today is still upcoming on the member dashboard.

@@ -50,7 +50,7 @@ class OnePenaltyPerLoanTest extends TestCase
 
         // Every screen gives the same total
         $search = '?search=TST-member';
-        $this->actingAs($this->users['collector'])->get("/collector/payments/collect$search")->assertOk()->assertSee('20,000.00')->assertSee('31,100.00');
+        $this->actingAs($this->users['collector'])->get("/collector/payments/collect$search")->assertOk()->assertSee('20 000')->assertSee('31 100');
         $this->actingAs($this->users['admin'])->getJson("/admin/payments/loan-repayments?loan_id={$this->loan->id}")->assertJsonPath('total_penalties', 20000);
         $this->actingAs($this->users['treasurer'])->getJson(route('treasurer.repayments.get-loan-repayments', ['loan_id' => $this->loan->id]))->assertJsonPath('total_penalties', 20000);
     }

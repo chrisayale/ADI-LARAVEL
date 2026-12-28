@@ -75,7 +75,7 @@ class CollectorSavingsTest extends TestCase
         $this->pay('collector', '/collector/payments/process', 3700, [1]);
 
         $this->get('/collector/dashboard')->assertOk()->assertSee('54 321');
-        $this->get('/collector/transactions')->assertOk()->assertSee('54,321')->assertSee('3,700.00');
+        $this->get('/collector/transactions')->assertOk()->assertSee('54 321')->assertSee('3 700');
         $this->get('/collector/savings/create')->assertOk()->assertDontSee('toastr');
     }
 

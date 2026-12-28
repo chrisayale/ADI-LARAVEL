@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** The money of the members received by one person: repayments of loans and deposits of savings. */
 class CollectedMoney
@@ -18,22 +20,46 @@ class CollectedMoney
     public function since(?string $date = null): float
     {
         return (float) $this->repayments()->when($date, fn ($query) => $query->whereDate('payment_date', '>=', $date))->sum('amount')
-            + (float) $this->deposits()->when($date, fn ($query) => $query->whereDate('transaction_date', '>=', $date))->sum('amount');
+            + (float) $this->savings('deposit')->when($date, fn ($query) => $query->whereDate('transaction_date', '>=', $date))->sum('amount');
+    }
+
+    /** @return array{repaid: float, saved: float, withdrawn: float, net: float} between two dates, both included */
+    public function between(?string $from, ?string $to): array
+    {
+        $sum = fn ($query, string $date) => (float) $this->during($query, $date, $from, $to)->sum('amount');
+        $sums = [
+            'repaid' => $sum($this->repayments(), 'payment_date'),
+            'saved' => $sum($this->savings('deposit'), 'transaction_date'),
+            'withdrawn' => $sum($this->savings('withdrawal'), 'transaction_date'),
+        ];
+
+        return $sums + ['net' => $sums['repaid'] + $sums['saved'] - $sums['withdrawn']];
+    }
+
+    /** Every operation recorded, whatever its status: id, kind (repayment, deposit or withdrawal) and created_at. */
+    public function history(?string $from, ?string $to): Builder
+    {
+        $payments = $this->during(PaymentTransaction::where('payment_type', 'loan_repayment')->where('recorded_by', $this->person->id), 'payment_date', $from, $to)
+            ->select('id', DB::raw("'repayment' as kind"), 'created_at')->toBase();
+        $savings = $this->during(SavingsTransaction::where('recorded_by', $this->person->id), 'transaction_date', $from, $to)
+            ->select('id', 'transaction_type as kind', 'created_at')->toBase();
+
+        return DB::query()->fromSub($payments->unionAll($savings), 'operations');
     }
 
     /** @return Collection<int, array{label: string, repaid: float, saved: float}> the last six months */
     public function months(): Collection
     {
-        return MonthlyTotals::lastSix(['repaid' => [$this->repayments(), 'payment_date'], 'saved' => [$this->deposits(), 'transaction_date']]);
+        return MonthlyTotals::lastSix(['repaid' => [$this->repayments(), 'payment_date'], 'saved' => [$this->savings('deposit'), 'transaction_date']]);
     }
 
-    /** The last operations recorded, whatever their kind. */
-    public function latest(int $count = 10): Collection
+    /** The last operations recorded, whatever their kind; with the links of the collector for their own page. */
+    public function latest(int $count = 10, bool $own = false): Collection
     {
         $payments = PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->where('recorded_by', $this->person->id)->with('user')->latest()->limit($count)->get()
-            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->payment_date, 'member' => $row->user, 'kind' => 'pn_repayment', 'out' => false, 'amount' => $row->amount, 'status' => 'approved', 'link' => route('admin.payments.receipt', $row)]);
+            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->payment_date, 'member' => $row->user, 'kind' => 'pn_repayment', 'out' => false, 'amount' => $row->amount, 'status' => 'approved', 'link' => route($own ? 'collector.payments.receipt' : 'admin.payments.receipt', $row)]);
         $savings = SavingsTransaction::where('recorded_by', $this->person->id)->with('user')->latest()->limit($count)->get()
-            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->transaction_date, 'member' => $row->user, 'kind' => $row->transaction_type, 'out' => $row->transaction_type === 'withdrawal', 'amount' => $row->amount, 'status' => $row->status, 'link' => route('admin.savings.show', $row)]);
+            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->transaction_date, 'member' => $row->user, 'kind' => $row->transaction_type, 'out' => $row->transaction_type === 'withdrawal', 'amount' => $row->amount, 'status' => $row->status, 'link' => $own ? null : route('admin.savings.show', $row)]);
 
         return $payments->concat($savings)->sortByDesc('at')->take($count)->values();
     }
@@ -43,8 +69,13 @@ class CollectedMoney
         return PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->where('recorded_by', $this->person->id);
     }
 
-    private function deposits()
+    private function during($query, string $column, ?string $from, ?string $to)
     {
-        return SavingsTransaction::where('status', 'approved')->where('transaction_type', 'deposit')->where('recorded_by', $this->person->id);
+        return $query->when($from, fn ($query) => $query->whereDate($column, '>=', $from))->when($to, fn ($query) => $query->whereDate($column, '<=', $to));
+    }
+
+    private function savings(string $type)
+    {
+        return SavingsTransaction::where('status', 'approved')->where('transaction_type', $type)->where('recorded_by', $this->person->id);
     }
 }

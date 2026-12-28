@@ -1,264 +1,67 @@
 @extends('layouts.app')
 
-@section('title', __('my_transactions'))
+@section('title', __('cp_records') . ' - ADI-digital')
+
+@include('collector.partials.styles')
+
+@php $filtered = $from || $to || $kind !== 'all'; $search = ''; @endphp
+
+@push('styles')
+<style>
+    .cp-period { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+    @media (max-width: 640px) { .cp-period { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sd #list .cp-period > div:first-of-type { grid-column: auto; } .cp-period input { min-width: 0; width: 100%; padding-inline: 10px; } .cp-period .sd-btn { grid-column: 1 / -1; } }
+</style>
+@endpush
 
 @section('content')
-<div class="container-fluid mt-3">
-    <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">
-            <i class="fas fa-history"></i> {{ __('my_transactions') }}
-        </h1>
-        <div class="btn-group btn-group-sm">
-            <a href="{{ route('collector.dashboard') }}" class="btn btn-outline-primary">
-                <i class="fas fa-money-bill-wave"></i> {{ __('collect_payments') }}
-            </a>
-            <a href="{{ route('collector.savings.create') }}" class="btn btn-outline-success">
-                <i class="fas fa-piggy-bank"></i> {{ __('make_deposit_withdrawal') }}
-            </a>
+<div class="sd">
+    <div class="sd-head">
+        <div><h1>{{ __('cp_records') }}</h1><p>{{ __('cp_records_intro') }}</p></div>
+        <div class="sd-actions cp-buttons">
+            <a class="sd-btn" href="{{ route('collector.payments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>
+            <a class="sd-btn light" href="{{ route('collector.savings.create') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('pc_savings') }}</a>
         </div>
     </div>
 
-    <!-- Summary Cards -->
-    <div class="row mb-4">
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                {{ __('total_loan_collections') }}
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($totalCollected, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-money-bill-wave fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    @include('admin.loans.partials.figures', ['figures' => [
+        __('cp_kind_repayment') => [$sums['repaid'], 'CDF'],
+        __('cp_kind_deposit') => [$sums['saved'], 'CDF'],
+        __('cp_kind_withdrawal') => [$sums['withdrawn'], 'CDF'],
+        __('cp_net') => [$sums['net'], 'CDF'],
+    ]])
 
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                {{ __('total_deposits') }}
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($totalDeposits, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-arrow-down fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                {{ __('total_withdrawals') }}
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($totalWithdrawals, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-arrow-up fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Filters -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">{{ __('filters') }}</h6>
-        </div>
-        <div class="card-body">
-            <form method="GET" action="{{ route('collector.transactions.index') }}" class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label">{{ __('date_from') }}</label>
-                    <input type="date" class="form-control" name="date_from" value="{{ request('date_from') }}">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">{{ __('date_to') }}</label>
-                    <input type="date" class="form-control" name="date_to" value="{{ request('date_to') }}">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">{{ __('transaction_type') }}</label>
-                    <select class="form-control" name="type">
-                        <option value="">{{ __('all_types') }}</option>
-                        <option value="loan" {{ request('type') == 'loan' ? 'selected' : '' }}>{{ __('loan_repayments') }}</option>
-                        <option value="savings" {{ request('type') == 'savings' ? 'selected' : '' }}>{{ __('savings_transactions') }}</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100"><i class="fas fa-filter"></i> {{ __('filter') }}</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Loan Repayment Transactions -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-primary">Remboursements de prêts</h6>
-            <span class="badge badge-primary">{{ $loanTransactions->total() }} {{ __('records') }}</span>
-        </div>
-        <div class="card-body">
-            @if ($loanTransactions->isEmpty())
-                <div class="text-center py-4">
-                    <i class="fas fa-receipt fa-2x text-muted mb-2"></i>
-                    <p class="text-muted">{{ __('no_loan_transactions_found') }}</p>
-                </div>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover" id="loanTransactionsTable">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>{{ __('date') }}</th>
-                                <th>{{ __('member') }}</th>
-                                <th>{{ __('loan_ref') }}</th>
-                                <th>{{ __('installment') }}</th>
-                                <th>{{ __('amount') }}</th>
-                                <th>{{ __('payment_method') }}</th>
-                                <th>{{ __('reference') }}</th>
-                                <th>{{ __('status') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($loanTransactions as $transaction)
-                                <tr>
-                                    <td>{{ $transaction->created_at->format('d/m/Y H:i') }}</td>
-                                    <td>
-                                        <strong>{{ $transaction->user->name }}</strong><br>
-                                        <small class="text-muted">{{ $transaction->user->membership_number }}</small>
-                                    </td>
-                                    <td><code>{{ $transaction->loanRepayment->loanApplication->application_number }}</code></td>
-                                    <td>#{{ $transaction->loanRepayment->installment_number }}</td>
-                                    <td class="font-weight-bold text-success">{{ number_format($transaction->amount, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</td>
-                                    <td>
-                                        <span class="badge badge-{{ $transaction->payment_method === 'cash' ? 'success' : ($transaction->payment_method === 'mpesa' ? 'info' : 'secondary') }}">
-                                            {{ translate_status($transaction->payment_method) }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $transaction->reference_number ?? '-' }}</td>
-                                    <td>
-                                        <span class="badge badge-{{ $transaction->status === 'completed' ? 'success' : 'warning' }}">
-                                            {{ ucfirst($transaction->status) }}
-                                        </span>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                {{ $loanTransactions->links() }}
-            @endif
-        </div>
-    </div>
-
-    <!-- Savings Transactions -->
-    <div class="card shadow">
-        <div class="card-header py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-primary">{{ __('savings_transactions') }}</h6>
-            <span class="badge badge-success">{{ $savingsTransactions->total() }} {{ __('records') }}</span>
-        </div>
-        <div class="card-body">
-            @if ($savingsTransactions->isEmpty())
-                <div class="text-center py-4">
-                    <i class="fas fa-piggy-bank fa-2x text-muted mb-2"></i>
-                    <p class="text-muted">{{ __('no_savings_transactions_found') }}</p>
-                </div>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover" id="savingsTransactionsTable">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>{{ __('date') }}</th>
-                                <th>{{ __('member') }}</th>
-                                <th>{{ __('type') }}</th>
-                                <th>{{ __('amount') }}</th>
-                                <th>{{ __('balance_after') }}</th>
-                                <th>{{ __('notes') }}</th>
-                                <th>{{ __('reference') }}</th>
-                                <th>{{ __('status') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($savingsTransactions as $transaction)
-                                <tr>
-                                    <td>{{ $transaction->transaction_date->format('d/m/Y H:i') }}</td>
-                                    <td>
-                                        <strong>{{ $transaction->user->name }}</strong><br>
-                                        <small class="text-muted">{{ $transaction->user->membership_number }}</small>
-                                    </td>
-                                    <td>
-                                        <span class="badge badge-{{ $transaction->transaction_type === 'deposit' ? 'success' : 'warning' }}">
-                                            <i class="fas fa-{{ $transaction->transaction_type === 'deposit' ? 'arrow-down' : 'arrow-up' }}"></i>
-                                            {{ ucfirst($transaction->transaction_type) }}
-                                        </span>
-                                    </td>
-                                    <td class="font-weight-bold {{ $transaction->transaction_type === 'deposit' ? 'text-success' : 'text-warning' }}">
-                                        {{ number_format($transaction->amount, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}
-                                    </td>
-                                    <td>{{ number_format($transaction->balance_after, 2) }} {{ $sacco->primary_currency ?? 'CDF' }}</td>
-                                    <td>
-                                        {{ $transaction->notes ?? '-' }}
-                                    </td>
-                                    <td>{{ $transaction->transaction_number }}</td>
-                                    <td>
-                                        <span class="badge badge-{{ $transaction->status === 'approved' ? 'success' : 'warning' }}">
-                                            {{ ucfirst($transaction->status) }}
-                                        </span>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                {{ $savingsTransactions->links() }}
-            @endif
-        </div>
+    <div class="sd-box" id="list" style="scroll-margin-top: 110px">
+        <form class="la-filter cp-period" method="GET" action="{{ route('collector.transactions.index') }}#list">
+            @if ($kind !== 'all')<input type="hidden" name="type" value="{{ $kind }}">@endif
+            <div><label for="date_from">{{ __('sv_from') }}</label><input type="date" id="date_from" name="date_from" value="{{ $from }}"></div>
+            <div><label for="date_to">{{ __('sv_to') }}</label><input type="date" id="date_to" name="date_to" value="{{ $to }}"></div>
+            <button type="submit" class="sd-btn">{{ __('rt_show') }}</button>
+            @if ($from || $to)<a class="sd-btn light" href="{{ route('collector.transactions.index', $kind !== 'all' ? ['type' => $kind] : []) }}#list">{{ __('la_clear') }}</a>@endif
+        </form>
+        @include('admin.loans.partials.tabs', ['action' => 'collector.transactions.index', 'param' => 'type', 'current' => $kind, 'anchor' => '#list', 'tabsLabel' => __('sv_operation'),
+            'keep' => array_filter(['date_from' => $from, 'date_to' => $to]),
+            'tabs' => ['all' => [__('la_all'), $counts->sum()]] + collect(['repayment', 'deposit', 'withdrawal'])->mapWithKeys(fn ($name) => [$name => [__("cp_kind_{$name}"), $counts[$name] ?? 0]])->all()])
+        @if ($rows->isEmpty())
+            @include('admin.loans.partials.empty', ['action' => 'collector.transactions.index', 'icon' => 'fa-receipt', 'title' => __('cp_records_none'), 'text' => __('cp_records_none_text')])
+        @else
+            <table class="la-table">
+                <thead><tr><th>{{ __('ad_member') }}</th><th>{{ __('ph_when') }}</th><th>{{ __('sv_operation') }}</th><th class="num">{{ __('ph_paid') }}</th><th>{{ __('sd_status') }}</th><th><span class="visually-hidden">{{ __('actions') }}</span></th></tr></thead>
+                <tbody>
+                    @foreach ($rows as $row)
+                        @php $line = $row->record; $loan = $row->kind === 'repayment' ? $line->loanRepayment?->loanApplication : null; @endphp
+                        <tr>
+                            <td data-label="{{ __('ad_member') }}"><div><strong>{{ $line->user?->name ?? __('ad_deleted') }}</strong><span class="la-sub">{{ $line->user?->membership_number }}</span></div></td>
+                            <td data-label="{{ __('ph_when') }}"><div class="la-nw">{{ ($line->payment_date ?? $line->transaction_date)?->format('d/m/Y') }}<span class="la-sub">{{ $line->created_at?->format('H:i') }}</span></div></td>
+                            <td data-label="{{ __('sv_operation') }}"><div>{{ __($row->kind === 'repayment' ? 'pn_repayment' : $row->kind) }}<span class="la-sub">@if ($loan){{ __('cp_loan_of', ['number' => $loan->application_number ?? $loan->id, 'line' => $line->loanRepayment->installment_number]) }} · {{ __($line->payment_method) }}@else{{ $line->transaction_number }}@endif</span></div></td>
+                            <td data-label="{{ __('ph_paid') }}" class="num"><strong class="money">{{ $row->kind === 'withdrawal' ? '−' : '+' }} {{ format_amount($line->amount) }} CDF</strong></td>
+                            <td data-label="{{ __('sd_status') }}"><span @class(['sd-state', 'pending' => $line->status === 'pending', 'off' => in_array($line->status, ['rejected', 'reversed', 'failed'])])>{{ translate_status($line->status) }}</span></td>
+                            <td>@if ($row->kind === 'repayment')<div class="la-acts"><a class="sd-btn light" href="{{ route('collector.payments.receipt', $line) }}" aria-label="{{ __('receipt') }} {{ $line->receipt_number }}"><i class="fas fa-receipt" aria-hidden="true"></i>{{ __('receipt') }}</a></div>@endif</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @include('admin.loans.partials.pages', ['list' => $rows])
+        @endif
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    $(document).ready(function() {
-        if ($.fn.DataTable) {
-            $('#loanTransactionsTable').DataTable({
-                pageLength: 10,
-                order: [[0, 'desc']],
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json'
-                }
-            });
-
-            $('#savingsTransactionsTable').DataTable({
-                pageLength: 10,
-                order: [[0, 'desc']],
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json'
-                }
-            });
-        }
-    });
-</script>
-@endpush

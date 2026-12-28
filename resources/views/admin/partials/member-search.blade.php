@@ -14,7 +14,7 @@
     .ms-note strong { display: block; }
     .ms-who { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
     .ms-who h2 { overflow-wrap: anywhere; }
-    @media (max-width: 640px) { .ms-form { flex-wrap: wrap; } .ms-form > div { flex: 1 1 100%; } .ms-form .sd-btn { flex: 1; } .ms-who .sd-btn { width: 100%; } }
+    @media (max-width: 640px) { .ms-form { flex-wrap: wrap; } .ms-form > div { flex: 1 1 100%; } .ms-form .sd-btn { flex: 1 1 auto; padding-inline: 12px; } .ms-who .sd-btn { width: 100%; } }
 </style>
 @endpush
 

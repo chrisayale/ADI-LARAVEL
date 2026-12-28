@@ -9,12 +9,18 @@ use Illuminate\Support\Collection;
 /** Finds the member of a page from what is typed, the code of a card, or a choice in the list. */
 trait FindsMember
 {
+    /** The people who may be found; a collector sees fewer of them. */
+    private function membersToFind()
+    {
+        return User::inCurrentSacco();
+    }
+
     /** @return array{member: ?User, candidates: Collection, search: string} */
     private function findMember(Request $request, bool $onlyActive = false): array
     {
         // The code of a card may start with "#"
         $search = is_string($request->query('search')) ? ltrim(mb_substr(trim($request->query('search')), 0, 100), '# ') : '';
-        $members = fn () => User::inCurrentSacco()->with('zone')->whereHas('roles', fn ($roles) => $roles->where('name', 'member'))
+        $members = fn () => $this->membersToFind()->with('zone')->whereHas('roles', fn ($roles) => $roles->where('name', 'member'))
             ->when($onlyActive, fn ($query) => $query->where('status', 'active'));
 
         if (is_string($request->query('user_id')) && ctype_digit($request->query('user_id'))) {

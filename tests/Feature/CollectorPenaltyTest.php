@@ -50,7 +50,7 @@ class CollectorPenaltyTest extends TestCase
         $this->assertSummary(paid: 3000, remaining: 12000, penalties: 2000);
 
         // The screen shows the 3,000 already paid, not 3,000 minus the penalty
-        $this->screen()->assertSeeInOrder(['3,000.00', '12,000.00', '2,000.00', '14,000.00'])->assertDontSee('>1,000.00<', false);
+        $this->screen()->assertSeeInOrder(['3 000', '12 000', '2 000', '14 000'])->assertDontSee('>1 000<', false);
 
         $this->pay('collector', self::COLLECT, 4000, [1])->assertSessionMissing('error');
         $this->assertSame('paid', $this->installments()[0]->status);
@@ -86,8 +86,8 @@ class CollectorPenaltyTest extends TestCase
         $this->pay('admin', '/admin/payments/process', 15000, [1, 2, 3])->assertSessionMissing('error');
         $this->assertSame('completed', $this->loan->fresh()->status);
 
-        $this->screen()->assertSee('2,000.00')->assertSee('repayment-checkbox loan-' . $this->loan->id, false);
-        $this->get('/collector/payments/collect')->assertOk()->assertSee('TST-member')->assertSee('2,000.00');
+        $this->screen()->assertSee('2 000')->assertSee('repayment-checkbox loan-' . $this->loan->id, false);
+        $this->get('/collector/payments/collect')->assertOk()->assertSee('TST-member')->assertSee('2 000');
 
         $this->pay('collector', self::COLLECT, 2000, [1])->assertSessionMissing('error');
         $this->get('/collector/payments/collect')->assertOk()->assertDontSee('TST-member');
@@ -128,7 +128,7 @@ class CollectorPenaltyTest extends TestCase
         $this->pay('collector', self::COLLECT, 3000, [1]);
         $this->travel(1)->days();
 
-        $figures = ['3,000.00', '12,000.00', '2,000.00', '14,000.00'];
+        $figures = ['3 000', '12 000', '2 000', '14 000'];
         $this->get('/collector/payments/collect')->assertOk()->assertSeeInOrder($figures);
         $this->get('/collector/members/' . $this->users['member']->id)->assertOk()->assertSeeInOrder($figures);
     }

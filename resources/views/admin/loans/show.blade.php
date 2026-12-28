@@ -33,20 +33,7 @@
 @push('styles')
 <style>
     .ls-muted { color: var(--muted); }
-    .ls-bar { height: 10px; border-radius: 5px; background: linear-gradient(#3f9a0c, #3f9a0c) no-repeat left / var(--part) 100% #e6ece8; }
-    .ls-rows.long { max-height: 640px; overflow-y: auto; }
-    .ls-rows.long:focus-visible { outline: 3px solid #8ed60a; outline-offset: 3px; }
-    .ls-rows.long thead th { position: sticky; top: 0; background: #fff; box-shadow: inset 0 -1px var(--line); }
-    .ls-rows.long tfoot > tr > * { position: sticky; bottom: 0; background: #fff; }
-    .ls-rows .num { padding-right: 18px; }
-    .ls-rows tfoot td { white-space: nowrap; }
-    .ls-rows .num .la-sub { white-space: normal; }
-    .ls-rows .la-sub span { white-space: nowrap; }
-    .ls-n { white-space: nowrap; }
-    .ls-n span { display: none; }
     .sd-box > h2 + .la-table { margin-top: 10px; }
-    .sd tfoot th, .sd tfoot td { border-top: 2px solid #17231c; color: #17231c; font-weight: 700; font-size: 1rem; }
-    .ls-late td { background: #fdf6f5; }
     .ls-next { border-color: #a9c98a; background: #f7fbf0; }
     .ls-next p { margin: 8px 0 18px; }
     .ls-path { margin: 14px 0 0; padding: 0; list-style: none; }
@@ -62,13 +49,6 @@
     .ls-quote.off { background: #fdf1f0; }
     @media (max-width: 640px) {
         .ls-next .sd-actions .sd-btn { width: 100%; }
-        .ls-rows .num { padding-right: 0; }
-        .ls-n { font-weight: 700; }
-        .ls-n span { display: inline; }
-        .ls-rows.long tfoot > tr > * { position: static; }
-        .sd tfoot .ls-total { display: block; border: 0; } .sd tfoot .ls-blank { display: none; }
-        .sd tfoot td { border: 0; }
-        .ls-late { padding-inline: 10px !important; background: #fdf6f5; }
     }
 </style>
 @endpush

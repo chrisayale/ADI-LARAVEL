@@ -1,0 +1,1 @@
+@if ($person->phone_number)<a class="cp-tel" href="tel:{{ preg_replace('/[^\d+]/', '', $person->phone_number) }}" aria-label="{{ __('cp_call', ['name' => $person->name]) }}"><i class="fas fa-phone" aria-hidden="true"></i>{{ $person->phone_number }}</a>@else<span class="ul-none">{{ __('ul_no_phone') }}</span>@endif
