@@ -4,6 +4,7 @@
 
 @include('partials.dashboard-styles')
 @include('partials.form-styles')
+@include('partials.photo-styles')
 @include('partials.detail-styles')
 
 @php
@@ -26,13 +27,6 @@
 <style>
     .pf-hero { position: relative; overflow: hidden; margin-bottom: 24px; border-radius: 16px; background: var(--deep); color: #fff; }
     .pf-who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; padding: clamp(22px, 3vw, 34px); }
-    .pf-photo { position: relative; width: 116px; height: 116px; margin: 0; cursor: pointer; }
-    .pf-photo img, .pf-photo > span { width: 100%; height: 100%; border-radius: 50%; border: 4px solid #8ed60a; }
-    .pf-photo img { display: block; object-fit: cover; background: #fff; }
-    .pf-photo > span { display: grid; place-items: center; background: #0b5a2f; font: 700 2.3rem Montserrat, sans-serif; }
-    .pf-photo i { position: absolute; right: -4px; bottom: -4px; width: 44px; height: 44px; border: 4px solid var(--deep); border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--green); }
-    .pf-photo:hover i { background: #8ed60a; color: var(--deep); }
-    .pf-photo:focus-within { outline: 3px solid #fff; outline-offset: 4px; border-radius: 50%; }
     .pf-who h1 { margin: 0 0 8px; font-size: clamp(1.45rem, 3vw, 2.1rem); line-height: 1.2; overflow-wrap: anywhere; }
     .pf-who p { margin: 0; color: #d5e6db; overflow-wrap: anywhere; }
     .pf-role { display: inline-block; margin-right: 6px; padding: 3px 12px; border-radius: 8px; background: #8ed60a; color: var(--deep); font-weight: 700; }

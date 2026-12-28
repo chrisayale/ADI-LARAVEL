@@ -65,4 +65,32 @@ class ProfilePageTest extends TestCase
         $member->fresh()->update(['phone_number' => '+243970000001', 'address' => 'Goma', 'national_id' => 'X1', 'next_of_kin_name' => 'A', 'next_of_kin_phone' => '+243970000002']);
         $this->actingAs($member->fresh())->get(route('profile.show'))->assertSee(__('pf_complete_text'))->assertDontSee('#phone_number', false);
     }
+
+    public function test_every_role_can_open_and_save_the_form(): void
+    {
+        foreach ($this->users as $role => $user) {
+            $html = $this->actingAs($user)->get(route('profile.edit'))->assertOk()->getContent();
+            $this->assertDoesNotMatchRegularExpression('/>\s*(pf_|pe_|sr_|tip_)[a-z_]+\s*</', $html, $role);
+            $this->assertSame($role === 'member', str_contains($html, 'name="membership_date"'), $role);
+            $this->assertSame($role === 'treasurer', str_contains($html, 'name="position"'), $role);
+            $this->assertStringNotContainsString('name="membership_number"', $html);
+
+            // Exactly what the form sends
+            preg_match_all('/<(?:input|textarea)[^>]* name="([a-z_]+)"/', $html, $found);
+            $sent = array_fill_keys(array_diff($found[1], ['_token', '_method', 'profile_photo']), null);
+            $sent = ['name' => "Nouveau {$role}", 'email' => $user->email, 'phone_number' => '0970 000 001', 'next_of_kin_name' => 'Amina'] + $sent;
+            $this->put(route('profile.update'), $sent)->assertSessionHasNoErrors()->assertRedirect(route('profile.show'));
+
+            $saved = $user->fresh();
+            $this->assertSame(["Nouveau {$role}", '+243970000001', 'Amina'], [$saved->name, $saved->phone_number, $saved->next_of_kin_name]);
+            $this->assertSame([$user->membership_number, $user->password], [$saved->membership_number, $saved->password]);
+        }
+    }
+
+    public function test_the_form_shows_each_error_next_to_its_field_and_never_the_passwords(): void
+    {
+        $this->actingAs($this->users['member'])->from(route('profile.edit'))->followingRedirects()
+            ->put(route('profile.update'), ['name' => 'Jeanne', 'email' => 'member@example.test', 'address' => 'Goma centre', 'current_password' => 'mauvais-secret', 'new_password' => 'nouveau-secret', 'new_password_confirmation' => 'nouveau-secret'])
+            ->assertOk()->assertSee('id="current_password-error"', false)->assertSee('Goma centre')->assertDontSee('mauvais-secret')->assertDontSee('nouveau-secret');
+    }
 }
