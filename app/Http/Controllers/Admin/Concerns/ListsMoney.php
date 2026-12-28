@@ -126,4 +126,18 @@ trait ListsMoney
             'recent' => $transactions()->with('recorder')->orderByDesc('transaction_date')->orderByDesc('id')->limit(6)->get(),
         ] : []);
     }
+
+    /** One operation, the balance around it, and the others of the same member. */
+    private function savingRecord(SavingsTransaction $saving): array
+    {
+        $saving->load(['user.zone', 'recorder']);
+        $change = ($saving->transaction_type === 'deposit' ? 1 : -1) * $saving->amount;
+        // Until it is approved, the balance is the one of today
+        $before = $saving->status === 'approved' ? $saving->balance_after - $change : (float) $saving->user?->total_savings;
+
+        return [
+            'saving' => $saving, 'before' => $before, 'after' => $before + $change,
+            'recent' => SavingsTransaction::where('user_id', $saving->user_id)->whereKeyNot($saving->id)->with('recorder')->orderByDesc('transaction_date')->orderByDesc('id')->limit(6)->get(),
+        ];
+    }
 }

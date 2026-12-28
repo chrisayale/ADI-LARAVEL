@@ -205,30 +205,10 @@ class SavingsController extends Controller
     }
 }
 
-    /**
-     * Display the specified transaction
-     */
+    /** One deposit or withdrawal, to approve or refuse when it is waiting. */
     public function show(SavingsTransaction $saving)
     {
-        $saving->load(['user', 'recorder']);
-
-        // Calculate running balance for this user
-        $previousTransactions = SavingsTransaction::where('user_id', $saving->user_id)
-            ->where('status', 'approved')
-            ->where('id', '<', $saving->id)
-            ->orderBy('id')
-            ->get();
-
-        $balanceBefore = 0;
-        foreach ($previousTransactions as $trans) {
-            if ($trans->transaction_type === 'deposit') {
-                $balanceBefore += $trans->amount;
-            } else {
-                $balanceBefore -= $trans->amount;
-            }
-        }
-
-        return view('admin.savings.show', compact('saving', 'balanceBefore'));
+        return view('admin.savings.show', $this->savingRecord($saving));
     }
 
     /**
@@ -302,7 +282,7 @@ class SavingsController extends Controller
         }
 
         $saving->status = 'rejected';
-        $saving->notes = ($saving->notes ? $saving->notes . "\n" : '') . "Rejection Reason: " . $request->rejection_reason;
+        $saving->notes = ($saving->notes ? $saving->notes . "\n" : '') . __('nt_refused_because', ['reason' => $request->rejection_reason]);
         $saving->save();
 
         return redirect()->route('admin.savings.index')

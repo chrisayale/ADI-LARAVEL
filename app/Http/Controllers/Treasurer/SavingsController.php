@@ -245,9 +245,7 @@ class SavingsController extends Controller
             abort(403, __('msg_unauthorized_access_to_this_transaction'));
         }
 
-        $saving->load(['user', 'recorder']);
-
-        return view('treasurer.savings.show', compact('saving'));
+        return view('admin.savings.show', ['area' => 'treasurer'] + $this->savingRecord($saving));
     }
 
     public function deposits(Request $request)

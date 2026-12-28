@@ -600,68 +600,6 @@
             });
         });
     };
-
-    // Add to your main layout or a separate JS file
-function loadNotifications() {
-    $.ajax({
-        url: '/notifications/recent',
-        type: 'GET',
-        success: function(response) {
-            updateNotificationBadge(response.unread_count);
-            updateNotificationList(response.notifications);
-        }
-    });
-}
-
-function updateNotificationBadge(count) {
-    const badge = document.getElementById('notificationCount');
-    if (badge) {
-        badge.textContent = count;
-        if (count > 0) {
-            badge.style.display = 'inline';
-        } else {
-            badge.style.display = 'none';
-        }
-    }
-}
-
-function updateNotificationList(notifications) {
-    const list = document.getElementById('notificationList');
-    if (!list) return;
-
-    let html = '';
-    if (notifications.length > 0) {
-        notifications.forEach(n => {
-            html += `
-                <a href="/notifications/${n.id}" class="dropdown-item ${!n.is_read ? 'bg-light' : ''}">
-                    <div class="media">
-                        <div class="rounded-circle bg-${n.color} text-white d-flex align-items-center justify-content-center mr-2"
-                             style="width: 30px; height: 30px;">
-                            <i class="fas ${n.icon} fa-sm"></i>
-                        </div>
-                        <div class="media-body">
-                            <strong>${n.title}</strong>
-                            <p class="small text-muted mb-0">${n.message.substring(0, 50)}...</p>
-                            <small class="text-muted">${n.created_at}</small>
-                        </div>
-                    </div>
-                </a>
-            `;
-        });
-    } else {
-        html = '<div class="text-center p-3"><i class="fas fa-bell-slash fa-2x text-muted mb-2"></i><p class="text-muted mb-0">No notifications</p></div>';
-    }
-
-    list.innerHTML = html;
-}
-
-@auth
-// Load notifications every 30 seconds
-$(document).ready(function() {
-    loadNotifications();
-    setInterval(loadNotifications, 30000);
-});
-@endauth
 </script>
 
 <!-- Page Specific Scripts -->

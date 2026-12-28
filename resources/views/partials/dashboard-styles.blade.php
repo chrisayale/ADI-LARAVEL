@@ -82,5 +82,6 @@
         .sd td, .sd .num { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 4px 0; border: 0; text-align: right; }
         .sd td::before { content: attr(data-label); color: var(--muted); font-size: .92rem; }
     }
+    @media (max-width: 640px) { .sd-actions > form { flex: 1 1 100%; } .sd-actions > form .sd-btn { width: 100%; } }
 </style>
 @endpush

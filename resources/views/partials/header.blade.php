@@ -236,84 +236,42 @@
     </nav>
 </header>
 
-<!-- Add this JavaScript at the bottom of your layout or in a script section -->
 <script>
-    // Function to load notifications
-    function loadNotifications() {
-        fetch('/notifications/recent', {
-            method: 'GET',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json'
+    // The bell: the last notifications, again every 30 seconds. Their words come from people, some of them
+    // unknown (WhatsApp): they are only ever written as text, never as HTML.
+    (function () {
+        const badge = document.getElementById('notificationCount'), list = document.getElementById('notificationList');
+        if (!badge || !list) return;
+        const make = (tag, look, text) => { const item = document.createElement(tag); item.className = look; if (text !== undefined) item.textContent = text; return item; };
+        const alone = (text) => list.replaceChildren(make('p', 'text-center text-muted p-3 mb-0', text));
+
+        function line(note) {
+            const link = make('a', 'dropdown-item' + (note.is_read ? '' : ' bg-light')), row = make('div', 'd-flex align-items-start');
+            const round = make('span', 'rounded-circle bg-success text-white d-flex align-items-center justify-content-center me-2'), words = make('div', 'flex-grow-1');
+            link.href = note.url;
+            round.style.cssText = 'width: 32px; height: 32px; flex-shrink: 0'; words.style.minWidth = 0;
+            round.append(make('i', 'fas fa-sm ' + note.icon));
+            words.append(make('strong', 'd-block text-truncate', note.title), make('span', 'd-block small text-muted text-truncate', note.message), make('small', 'text-muted', note.created_at));
+            row.append(round, words); link.append(row);
+            return link;
+        }
+
+        async function load() {
+            try {
+                const answer = await fetch({{ Js::from(route('notifications.recent')) }}, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } });
+                if (!answer.ok) throw new Error(answer.status);
+                const news = await answer.json();
+                badge.textContent = news.unread_count;
+                badge.style.display = news.unread_count > 0 ? 'inline' : 'none';
+                if (news.notifications.length) list.replaceChildren(...news.notifications.map(line));
+                else alone({{ Js::from(__('no_notifications')) }});
+            } catch (error) {
+                alone({{ Js::from(__('unable_to_load_notifications')) }});
             }
-        })
-        .then(response => response.json())
-        .then(data => {
-            updateNotificationBadge(data.unread_count);
-            updateNotificationList(data.notifications);
-        })
-        .catch(error => {
-            console.error('Error loading notifications:', error);
-            // Fallback to static content if AJAX fails
-            document.getElementById('notificationList').innerHTML = `
-                <div class="text-center p-3">
-                    <i class="fas fa-bell-slash fa-2x text-muted mb-2"></i>
-                    <p class="text-muted mb-0">Unable to load notifications</p>
-                </div>
-            `;
-        });
-    }
-
-    function updateNotificationBadge(count) {
-        const badge = document.getElementById('notificationCount');
-        if (badge) {
-            badge.textContent = count;
-            badge.style.display = count > 0 ? 'inline' : 'none';
         }
-    }
-
-    function updateNotificationList(notifications) {
-        const list = document.getElementById('notificationList');
-        if (!list) return;
-
-        let html = '';
-        if (notifications && notifications.length > 0) {
-            notifications.forEach(n => {
-                const bgClass = !n.is_read ? 'bg-light' : '';
-                html += `
-                    <a href="/notifications/${n.id}" class="dropdown-item ${bgClass}">
-                        <div class="d-flex align-items-start">
-                            <div class="rounded-circle bg-${n.color} text-white d-flex align-items-center justify-content-center me-2"
-                                 style="width: 32px; height: 32px; flex-shrink: 0;">
-                                <i class="fas ${n.icon} fa-sm"></i>
-                            </div>
-                            <div class="flex-grow-1" style="min-width: 0;">
-                                <strong class="d-block text-truncate">${n.title}</strong>
-                                <p class="small text-muted mb-1 text-truncate">${n.message.substring(0, 50)}...</p>
-                                <small class="text-muted">${n.created_at}</small>
-                            </div>
-                        </div>
-                    </a>
-                `;
-            });
-        } else {
-            html = `
-                <div class="text-center p-3">
-                    <i class="fas fa-bell-slash fa-2x text-muted mb-2"></i>
-                    <p class="text-muted mb-0">No notifications</p>
-                </div>
-            `;
-        }
-
-        list.innerHTML = html;
-    }
-
-    // Load notifications when page loads
-    document.addEventListener('DOMContentLoaded', function() {
-        loadNotifications();
-        // Refresh notifications every 30 seconds
-        setInterval(loadNotifications, 30000);
-    });
+        load();
+        setInterval(load, 30000);
+    })();
 </script>
 
 <style>

@@ -8,39 +8,26 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class NotificationController extends Controller
 {
-    /**
-     * Display a listing of notifications for the authenticated user
-     */
+    private const TYPES = ['admin_message', 'loan_update', 'savings_update', 'meeting', 'system'];
+    private const ROLES = ['member', 'collector', 'treasurer'];
+
+    /** The notifications of the person who is signed in. */
     public function index(Request $request)
     {
-        $user = auth()->user();
+        $type = in_array($request->query('type'), self::TYPES, true) ? $request->query('type') : '';
+        $filter = in_array($request->query('filter'), ['unread', 'read'], true) ? $request->query('filter') : 'all';
+        $own = fn (string $filter) => MemberNotification::where('user_id', auth()->id())->when($type, fn ($query) => $query->where('type', $type))
+            ->when($filter === 'unread', fn ($query) => $query->unread())->when($filter === 'read', fn ($query) => $query->read());
 
-        $query = MemberNotification::with('sender')
-            ->where('user_id', $user->id)
-            ->latest();
-
-        // Filter by type
-        if ($request->has('type') && $request->type != 'all') {
-            $query->where('type', $request->type);
-        }
-
-        // Filter by read/unread
-        if ($request->has('filter')) {
-            if ($request->filter === 'unread') {
-                $query->unread();
-            } elseif ($request->filter === 'read') {
-                $query->read();
-            }
-        }
-
-        $notifications = $query->paginate(20);
-
-        $unreadCount = MemberNotification::where('user_id', $user->id)->unread()->count();
-
-        return view('notifications.index', compact('notifications', 'unreadCount'));
+        return view('notifications.index', [
+            'notifications' => $own($filter)->with('sender')->latest()->latest('id')->paginate(20)->withQueryString(),
+            'counts' => ['all' => $own('all')->count(), 'unread' => $own('unread')->count(), 'read' => $own('read')->count()],
+            'types' => self::TYPES, 'type' => $type, 'filter' => $filter,
+        ]);
     }
 
     /**
@@ -53,13 +40,17 @@ class NotificationController extends Controller
             abort(403, __('msg_unauthorized_access'));
         }
 
-        // Get all members for individual selection
-        $members = User::inCurrentSacco()->role('member')
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get(['id', 'name', 'membership_number', 'email']);
+        $active = fn () => User::inCurrentSacco()->where('status', 'active');
 
-        return view('notifications.create', compact('members'));
+        return view('notifications.create', [
+            'members' => $active()->role('member')->orderBy('name')->get(['id', 'name', 'membership_number']),
+            'everyone' => $active()->count(),
+            'roles' => collect(self::ROLES)->mapWithKeys(fn ($role) => [$role => $active()->role($role)->count()]),
+            'types' => self::TYPES,
+            // One line for each message, whatever the number of people who received it
+            'sent' => MemberNotification::where('sender_id', auth()->id())->selectRaw('title, message, type, MAX(created_at) as sent_at, COUNT(*) as people, COUNT(read_at) as opened')
+                ->groupByRaw('title, message, type, DATE(created_at)')->orderByDesc('sent_at')->limit(6)->get(),
+        ]);
     }
 
     /**
@@ -74,10 +65,10 @@ class NotificationController extends Controller
 
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
-            'message' => 'required|string',
-            'type' => 'required|in:admin_message,loan_update,savings_update,meeting,system',
+            'message' => 'required|string|max:2000',
+            'type' => ['required', Rule::in(self::TYPES)],
             'recipient_type' => 'required|in:all,role,specific',
-            'role' => 'required_if:recipient_type,role|nullable|in:member,treasurer',
+            'role' => ['required_if:recipient_type,role', 'nullable', Rule::in(self::ROLES)],
             'recipients' => 'required_if:recipient_type,specific|nullable|array',
             'recipients.*' => [User::inCurrentSaccoRule()],
         ]);
@@ -95,7 +86,6 @@ class NotificationController extends Controller
             $type = $request->type;
             $title = $request->title;
             $message = $request->message;
-            $data = $request->has('data') ? json_decode($request->data, true) : null;
 
             $recipientIds = [];
 
@@ -111,7 +101,7 @@ class NotificationController extends Controller
                     ->toArray();
             } else {
                 // Send to specific users
-                $recipientIds = $request->recipients;
+                $recipientIds = array_unique($request->recipients);
             }
 
             // Create notifications for each recipient
@@ -123,7 +113,6 @@ class NotificationController extends Controller
                     'title' => $title,
                     'message' => $message,
                     'type' => $type,
-                    'data' => $data,
                     'read_at' => null
                 ]);
             }
