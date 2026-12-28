@@ -66,10 +66,9 @@ class ProfileController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ];
 
-        // Add role-specific validation rules
-        if ($user->hasRole('member')) {
-            $rules['membership_date'] = 'nullable|date';
-        } elseif ($user->hasRole('treasurer')) {
+        // The membership date sets the expiry of the card: only the admin changes it, on the member's page
+        $isTreasurer = $user->hasRole('treasurer') && !$user->hasRole('member');
+        if ($isTreasurer) {
             $rules['employment_date'] = 'nullable|date';
             $rules['position'] = 'nullable|string|max:255';
         }
@@ -94,9 +93,7 @@ class ProfileController extends Controller
         ];
 
         // Add role-specific fields
-        if ($user->hasRole('member')) {
-            $updateData['membership_date'] = $request->membership_date;
-        } elseif ($user->hasRole('treasurer')) {
+        if ($isTreasurer) {
             $updateData['employment_date'] = $request->employment_date;
             $updateData['position'] = $request->position;
         }

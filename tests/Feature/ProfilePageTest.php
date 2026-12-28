@@ -71,7 +71,8 @@ class ProfilePageTest extends TestCase
         foreach ($this->users as $role => $user) {
             $html = $this->actingAs($user)->get(route('profile.edit'))->assertOk()->getContent();
             $this->assertDoesNotMatchRegularExpression('/>\s*(pf_|pe_|sr_|tip_)[a-z_]+\s*</', $html, $role);
-            $this->assertSame($role === 'member', str_contains($html, 'name="membership_date"'), $role);
+            $this->assertSame($role === 'member', str_contains($html, 'id="membership_date"'), $role);
+            $this->assertStringNotContainsString('name="membership_date"', $html);
             $this->assertSame($role === 'treasurer', str_contains($html, 'name="position"'), $role);
             $this->assertStringNotContainsString('name="membership_number"', $html);
 
@@ -85,6 +86,25 @@ class ProfilePageTest extends TestCase
             $this->assertSame(["Nouveau {$role}", '+243970000001', 'Amina'], [$saved->name, $saved->phone_number, $saved->next_of_kin_name]);
             $this->assertSame([$user->membership_number, $user->password], [$saved->membership_number, $saved->password]);
         }
+    }
+
+    public function test_only_the_admin_changes_the_membership_date(): void
+    {
+        $member = $this->users['member'];
+        $member->update(['membership_date' => '2026-01-15']);
+        $form = ['name' => $member->name, 'email' => $member->email, 'membership_date' => '2030-01-01'];
+
+        foreach (['profile.update', 'member.profile.update'] as $route) {
+            $this->actingAs($member)->put(route($route), $form)->assertSessionHasNoErrors();
+            $this->put(route($route), array_diff_key($form, ['membership_date' => 1]))->assertSessionHasNoErrors();
+            $this->assertSame('2026-01-15', $member->fresh()->membership_date->format('Y-m-d'), $route);
+        }
+
+        $page = $this->actingAs($this->users['admin'])->get(route('admin.users.edit', $member))->assertOk()->getContent();
+        $this->assertStringContainsString('name="membership_date"', $page);
+        $this->put(route('admin.users.update', $member), $form + ['role' => 'member', 'auth_method' => 'password', 'national_id' => 'N1', 'status' => 'active', 'phone_number' => '+243970000001', 'address' => 'Goma', 'zone_id' => $member->zone_id, 'birth_date' => '1990-01-01', 'gender' => 'female',
+            'id_document_type' => 'passport', 'id_document_number' => 'P1', 'next_of_kin_name' => 'Amina', 'next_of_kin_phone' => '+243970000002', 'next_of_kin_relationship' => 'x'])->assertSessionHasNoErrors();
+        $this->assertSame('2030-01-01', $member->fresh()->membership_date->format('Y-m-d'));
     }
 
     public function test_the_form_shows_each_error_next_to_its_field_and_never_the_passwords(): void

@@ -1625,6 +1625,7 @@
     "pe_password_text": "Laissez ces trois champs vides pour garder votre mot de passe.",
     "pe_password_help": "8 caractères au minimum.",
     "pe_password_again": "Les deux nouveaux mots de passe sont différents.",
+    "pe_date_locked": "Seul l'administrateur de votre SACCO peut la modifier.",
     "pe_show": "Afficher les mots de passe",
     "pe_advice": "Conseils",
     "sacco_request_submitted": "Votre demande pour « :name » est bien reçue (référence :code). Un super administrateur va l'examiner, et vous serez contacté au :phone.",

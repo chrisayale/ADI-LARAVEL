@@ -1624,6 +1624,7 @@
     "pe_password_text": "Leave these three fields empty to keep your password.",
     "pe_password_help": "At least 8 characters.",
     "pe_password_again": "The two new passwords are different.",
+    "pe_date_locked": "Only the administrator of your SACCO can change it.",
     "pe_show": "Show the passwords",
     "pe_advice": "Advice",
     "sacco_request_submitted": "Your request for \":name\" was received (reference :code). A super administrator will review it, and you will be contacted at :phone.",

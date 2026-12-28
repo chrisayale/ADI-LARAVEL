@@ -20,7 +20,7 @@
     if ($user->hasRole('member')) {
         $sections[] = [__('membership_information'), null, [
             'membership_number' => [__('membership_number'), 'text', $user->membership_number, null, false, 'off'],
-            'membership_date' => [__('membership_date'), 'date', $user->membership_date?->format('Y-m-d'), null, false, 'off'],
+            'membership_date' => [__('membership_date'), 'text', $user->membership_date?->format('d/m/Y'), null, false, 'off'],
         ]];
     } elseif ($user->hasRole('treasurer')) {
         $sections[] = [__('employment_information'), null, [
@@ -40,8 +40,8 @@
         'new_password_confirmation' => [__('confirm_new_password'), 'password', null, null, false, 'new-password'],
     ]];
     $required = ['name', 'email'];
-    $fixed = ['membership_number', 'employee_id'];
-    $help = ['membership_number' => __('membership_number_cannot_change'), 'employee_id' => __('employee_id_cannot_change'), 'new_password' => __('pe_password_help')];
+    $fixed = ['membership_number', 'membership_date', 'employee_id'];
+    $help = ['membership_number' => __('membership_number_cannot_change'), 'membership_date' => __('pe_date_locked'), 'employee_id' => __('employee_id_cannot_change'), 'new_password' => __('pe_password_help')];
 @endphp
 
 @push('styles')
