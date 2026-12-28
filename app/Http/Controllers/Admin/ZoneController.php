@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LoanApplication;
+use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\Zone;
 use App\Support\ZoneFigures;
@@ -45,7 +47,7 @@ class ZoneController extends Controller
 
     public function create()
     {
-        return view('admin.zones.create');
+        return view('admin.zones.form', ['zone' => new Zone(['is_active' => true])]);
     }
 
     public function store(Request $request)
@@ -56,7 +58,6 @@ class ZoneController extends Controller
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50|unique:zones',
             'description' => 'nullable|string',
-            'is_active' => 'sometimes|accepted',
         ]);
 
         if ($validator->fails()) {
@@ -80,15 +81,25 @@ class ZoneController extends Controller
             ->with('success', __('zone_created_success', ['name' => $zone->name, 'code' => $zone->code]));
     }
 
+    /** The members of the zone with their savings and loans, and who collects there. */
     public function show(Zone $zone)
     {
-        $zone->loadCount('collectors');
-        return view('admin.zones.show', compact('zone'));
+        $savings = SavingsTransaction::where('status', 'approved')->whereColumn('user_id', 'users.id')
+            ->selectRaw("COALESCE(SUM(CASE transaction_type WHEN 'deposit' THEN amount WHEN 'withdrawal' THEN -amount ELSE 0 END), 0)");
+
+        return view('admin.zones.show', [
+            'zone' => $zone->load(['collectors' => fn ($collectors) => $collectors->orderBy('name')]),
+            'figures' => ZoneFigures::all()[$zone->id] ?? (object) ['members' => 0, 'savings' => 0.0, 'left' => 0.0, 'late' => 0],
+            'members' => $zone->members()->whereHas('roles', fn ($roles) => $roles->where('name', 'member'))
+                ->select('users.*')->selectSub($savings, 'approved_savings')
+                ->with(['loanApplications' => fn ($loans) => $loans->whereIn('status', LoanApplication::RUNNING)->withLateSince()->with('repayments')])
+                ->orderBy('name')->orderBy('id')->paginate(20),
+        ]);
     }
 
     public function edit(Zone $zone)
     {
-        return view('admin.zones.edit', compact('zone'));
+        return view('admin.zones.form', compact('zone'));
     }
 
     public function update(Request $request, Zone $zone)
@@ -97,7 +108,6 @@ class ZoneController extends Controller
             'name' => 'required|string|max:255',
             'code' => 'required|string|max:50|unique:zones,code,' . $zone->id,
             'description' => 'nullable|string',
-            'is_active' => 'sometimes|accepted',
         ]);
 
         if ($validator->fails()) {

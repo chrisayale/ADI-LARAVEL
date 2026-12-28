@@ -46,7 +46,7 @@
 
     .sd-actions { display: flex; flex-wrap: wrap; gap: 12px; }
     .sd-figures.four { grid-template-columns: repeat(4, 1fr); }
-    .sd-figures.four dd { font-size: clamp(1.45rem, 2vw, 1.9rem); }
+    .sd-figures.four dd { font-size: clamp(1.2rem, 1.9vw, 1.9rem); }
     .sd-figures.four div { padding: 0 clamp(14px, 1.6vw, 28px); }
     .sd-figures small { font-size: .5em; font-weight: 700; margin-left: .3em; }
     .sd-two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }

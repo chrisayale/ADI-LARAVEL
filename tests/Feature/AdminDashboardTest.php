@@ -158,7 +158,7 @@ class AdminDashboardTest extends TestCase
         $this->saving($member, 12500, 'withdrawal', '2026-06-10');
 
         $this->actingAs($this->admin)->get("/admin/users/{$member->id}")->assertOk()
-            ->assertSee('">CDF 12,500.00</td>', false)
+            ->assertSee('− 12 500 CDF')
             ->assertSee(SavingsTransaction::allSaccos()->first()->transaction_number);
     }
 }

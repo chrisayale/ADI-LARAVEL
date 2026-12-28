@@ -3,20 +3,21 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\SavesPeople;
 use App\Http\Controllers\Controller;
 use App\Models\LoanApplication;
 use App\Models\LoanRepayment;
+use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\Sacco;
 use App\Models\Zone;
+use App\Support\CollectedMoney;
 use App\Support\TenantContext;
+use App\Support\ZoneFigures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Storage;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Common\EccLevel;
@@ -24,6 +25,8 @@ use chillerlan\QRCode\Data\QRMatrix;
 
 class UserController extends Controller
 {
+    use SavesPeople;
+
     /** Roles of a SACCO, in the order of the tabs. */
     private const ROLES = ['member', 'collector', 'treasurer', 'boss', 'admin'];
 
@@ -102,339 +105,158 @@ class UserController extends Controller
         };
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        $zones = Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-        return view('admin.users.create', compact('zones'));
+        $zone = Zone::where('is_active', true)->whereKey($request->integer('zone'))->value('id');
+
+        return view('admin.users.form', ['person' => null, 'kind' => 'member', 'roles' => ['member', 'collector', 'treasurer', 'boss'], 'zones' => Zone::where('is_active', true)->orderBy('name')->get(),
+            'given' => array_filter([$zone]), 'action' => route('admin.users.store'), 'back' => route('admin.users.index')]);
     }
 
-   public function store(Request $request)
-{
-    // First validate required fields except email
-    $validator = Validator::make($request->all(), [
-        'name' => 'required|string|max:255',
-        'email' => 'nullable|string|email|max:255|unique:users',
-        'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
-        'address' => 'required|string',
-        'national_id' => 'required|string|unique:users',
-        'membership_number' => 'nullable|string|unique:users',
-        'membership_date' => 'nullable|date',
-        'next_of_kin_name' => 'required|string|max:255', // Required for all
-        'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
-        'next_of_kin_relationship' => 'required|string|max:100', // Required for all
-        'role' => 'required|in:member,treasurer,collector,boss',
-        'status' => 'required|in:active,inactive,pending',
-        'employee_id' => 'nullable|string|unique:users,employee_id,NULL,id',
-        'employment_date' => 'nullable|date',
-        'position' => 'nullable|string|max:255',
-        'collection_zone' => 'nullable|string|max:255',
-        'zone_id' => ['nullable', Zone::inCurrentSaccoRule()],
-        'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-        'auth_method' => 'required|in:password,pin',
-    ]);
-
-    // Conditional validation based on auth_method
-    if ($request->auth_method === 'password') {
-        $request->validate([
-            'password' => 'required|string|min:8|confirmed',
+    public function store(Request $request)
+    {
+        $this->checkPerson($request, null, [
+            'role' => 'required|in:member,treasurer,collector,boss',
+            'zone_id' => ['nullable', Zone::inCurrentSaccoRule()],
+            'zones' => 'nullable|array',
+            'zones.*' => Zone::inCurrentSaccoRule(),
         ]);
-    } else {
-        $request->validate([
-            'pin' => 'required|string|digits:4|confirmed',
-        ]);
-    }
 
-    if ($validator->fails()) {
-        return redirect()->back()
-            ->withErrors($validator)
-            ->withInput();
-    }
+        $data = $this->personData($request) + match ($request->role) {
+            'member' => [
+                'membership_number' => $request->membership_number ?: User::nextMembershipNumber(),
+                'membership_date' => $request->membership_date ?? now(),
+                'zone_id' => $request->zone_id,
+            ],
+            'treasurer', 'collector' => [
+                'employee_id' => $request->employee_id ?: User::nextEmployeeId($request->role === 'collector' ? 'COL' : 'EMP'),
+                'employment_date' => $request->employment_date ?? now(),
+                'position' => $request->position,
+            ],
+            default => [],
+        };
 
-    // Auto-generate email if not provided or whitespace only
-    $email = $request->email;
-    if (empty(trim((string)$email))) {
-        $slugName = \Illuminate\Support\Str::slug($request->name, '.');
-        // Fallback if slug is empty (e.g., name with only special chars)
-        if (empty($slugName)) {
-            $slugName = 'user';
+        // New users belong to the SACCO of the admin who creates them. Only an
+        // admin without any SACCO falls back to the default one.
+        $user = User::create($data + ['sacco_id' => TenantContext::id() ?? Sacco::default()->id]);
+        $user->assignRole($request->role);
+        if ($request->role === 'collector') {
+            $user->zones()->sync($request->zones ?? []);
         }
-        $email = $slugName . '@adi-digital.cd';
+        rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->welcome($user));
 
-        // Handle duplicates
-        $counter = 1;
-        while (\App\Models\User::withTrashed()->where('email', $email)->exists()) {
-            $email = $slugName . $counter . '@adi-digital.cd';
-            $counter++;
-        }
+        return redirect()->route('admin.users.index')
+            ->with('success', __('msg_role_created_number_number', ['role' => __($request->role), 'number' => $user->membership_number ?? $user->employee_id ?? $user->phone_number]))
+            ->with('wa_invite', $user->id);
     }
 
-    // Handle password/PIN
-    $password = null;
-    $pinCode = null;
-    if ($request->auth_method === 'password') {
-        $password = Hash::make($request->password);
-        $pinCode = null;
-    } else {
-        $pinCode = Hash::make($request->pin);
-        // Generate a random secure password as fallback to satisfy NOT NULL constraint on password column
-        $password = Hash::make(Str::random(16));
-    }
-
-    $userData = [
-        'name' => $request->name,
-        'email' => $email,
-        'password' => $password,
-        'pin_code' => $pinCode,
-        'phone_number' => $request->phone_number,
-        'address' => $request->address,
-        'national_id' => $request->national_id,
-        'status' => $request->status,
-        // Next of kin fields for ALL users
-        'next_of_kin_name' => $request->next_of_kin_name,
-        'next_of_kin_phone' => $request->next_of_kin_phone,
-        'next_of_kin_relationship' => $request->next_of_kin_relationship,
-    ];
-
-    // Handle role-specific fields and auto-generation
-    if ($request->role === 'member') {
-        // Auto-generate membership number if not provided
-        if (empty($request->membership_number)) {
-            $userData['membership_number'] = User::nextMembershipNumber();
-        } else {
-            $userData['membership_number'] = $request->membership_number;
-        }
-
-        $userData['membership_date'] = $request->membership_date ?? now();
-        $userData['zone_id'] = $request->zone_id;
-    } elseif ($request->role === 'treasurer') {
-        // Auto-generate employee ID if not provided
-        if (empty($request->employee_id)) {
-            $userData['employee_id'] = User::nextEmployeeId('EMP');
-        } else {
-            $userData['employee_id'] = $request->employee_id;
-        }
-
-        $userData['employment_date'] = $request->employment_date ?? now();
-        $userData['position'] = $request->position;
-        // Branch field removed completely
-    } elseif ($request->role === 'collector') {
-        // Auto-generate employee ID if not provided
-        if (empty($request->employee_id)) {
-            $userData['employee_id'] = User::nextEmployeeId('EMP');
-        } else {
-            $userData['employee_id'] = $request->employee_id;
-        }
-
-        $userData['employment_date'] = $request->employment_date ?? now();
-        $userData['position'] = $request->position;
-        $userData['collection_zone'] = $request->collection_zone;
-    }
-
-    // Handle profile photo upload
-    if ($request->hasFile('profile_photo')) {
-        $path = $request->file('profile_photo')->store('profile-photos', 'public');
-        $userData['profile_photo'] = $path;
-    }
-
-    // New users belong to the SACCO of the admin who creates them. Only an
-    // admin without any SACCO falls back to the default one.
-    $userData['sacco_id'] = TenantContext::id() ?? Sacco::default()->id;
-
-    $user = User::create($userData);
-
-    // Assign the selected role
-    $user->assignRole($request->role);
-    rescue(fn () => app(\App\Services\WhatsApp\Notifier::class)->welcome($user));
-
-    // Prepare success message with generated ID
-    $identifier = $request->role === 'member' ? $user->membership_number : ($user->employee_id ?? $user->phone_number);
-    $roleName = __($request->role);
-
-    return redirect()->route('admin.users.index')
-        ->with('success', __('msg_role_created_number_number', ['role' => $roleName, 'number' => $identifier]))
-        ->with('wa_invite', $user->id);
-}
-
+    /** One page for every role: the account, and the money that goes with the role. */
     public function show(User $user)
-{
-    // Load relationships correctly
-    $user->load([
-        'savingsTransactions',
-        'loanApplications' => function($query) {
-            $query->latest();
+    {
+        $user->load(['roles', 'sacco', 'zone.collectors', 'zones' => fn ($zones) => $zones->orderBy('name')]);
+        $is = fn (string $role) => $user->hasRole($role);
+        $loans = $user->loanApplications()->with('repayments')->withLateSince()->latest()->get();
+        $sums = $loans->mapWithKeys(fn ($loan) => [$loan->id => $loan->collectionSummary()]);
+        $running = $loans->whereIn('status', LoanApplication::RUNNING);
+        $figures = [];
+        $collected = $zoneFigures = null;
+        $assigned = collect();
+
+        if ($is('member') || $loans->isNotEmpty()) {
+            $figures = [
+                __('savings') => [(float) $user->total_savings, 'CDF'],
+                __('rt_left') => [$running->sum(fn ($loan) => $sums[$loan->id]['remaining']), 'CDF'],
+                __('pn_repaid') => [$loans->sum(fn ($loan) => $sums[$loan->id]['paid']), 'CDF'],
+                __('pn_loans') => $loans->count(),
+            ];
+        } elseif ($is('collector')) {
+            $collected = new CollectedMoney($user);
+            $zoneFigures = ZoneFigures::all();
+            $figures = [
+                __('pn_today') => [$collected->since(today()->toDateString()), 'CDF'],
+                __('cl_month') => [$collected->since(today()->startOfMonth()->toDateString()), 'CDF'],
+                __('pn_ever') => [$collected->since(), 'CDF'],
+                __('pn_followed') => $user->zones->sum(fn ($zone) => $zoneFigures[$zone->id]->members ?? 0),
+            ];
+        } elseif ($is('treasurer')) {
+            $assigned = $user->assignedLoans()->with('user')->latest()->get();
+            $figures = [
+                __('pn_assigned') => $assigned->count(),
+                __('pn_to_check') => $assigned->whereIn('status', ['pending', 'under_verification'])->count(),
+                __('pn_running') => $assigned->whereIn('status', LoanApplication::RUNNING)->count(),
+            ];
         }
-    ]);
 
-    // Get loans where this user is a guarantor (if you have that relationship)
-    // If you don't have user_id in loan_guarantors, this will be empty for now
-    $guaranteedLoans = collect(); // Empty collection until you add user_id to loan_guarantors
-
-    $totalSavings = $user->total_savings;
-    $activeLoans = $user->loanApplications()
-        ->whereIn('status', ['approved', 'disbursed'])
-        ->count();
-    $totalLoans = $user->loanApplications()->count();
-    $totalGuaranteed = $user->guarantorLoans ? $user->guarantorLoans()->count() : 0;
-
-    return view('admin.users.show', compact(
-        'user',
-        'totalSavings',
-        'activeLoans',
-        'totalLoans',
-        'totalGuaranteed',
-        'guaranteedLoans'
-    ));
-}
-
-public function edit(User $user)
-{
-    // Calculate active loans for the user
-    $activeLoans = $user->loanApplications()
-        ->whereIn('status', ['approved', 'disbursed'])
-        ->count();
-
-    $zones = Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)
-        ->where('is_active', true)
-        ->orderBy('name')
-        ->get();
-
-    return view('admin.users.edit', compact('user', 'activeLoans', 'zones'));
-}
-
-public function update(Request $request, User $user)
-{
-    $rules = [
-        'name' => 'required|string|max:255',
-        'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
-        'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
-        'address' => 'required|string',
-        'national_id' => 'required|string|unique:users,national_id,' . $user->id,
-        'status' => 'required|in:active,inactive,suspended,pending',
-        'next_of_kin_name' => 'required|string|max:255', // Added for all users
-        'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'], // Added for all users
-        'next_of_kin_relationship' => 'required|string|max:100', // Added for all users
-        'auth_method' => 'required|in:password,pin',
-        'gender' => 'nullable|in:male,female,other',
-    ];
-
-    $isRequest = $user->isMembershipRequest();
-
-    // Add role-specific validation rules
-    if ($isRequest || $user->hasRole('member')) {
-        $rules['membership_number'] = 'nullable|string|unique:users,membership_number,' . $user->id;
-        $rules['membership_date'] = 'nullable|date';
-        $rules['zone_id'] = ['nullable', Zone::inCurrentSaccoRule()];
-    } elseif ($user->hasRole('treasurer')) {
-        $rules['employee_id'] = 'nullable|string|unique:users,employee_id,' . $user->id;
-        $rules['employment_date'] = 'nullable|date';
-        $rules['position'] = 'nullable|string|max:255';
-        // Removed branch field
-    } elseif ($user->hasRole('collector')) {
-        $rules['employee_id'] = 'nullable|string|unique:users,employee_id,' . $user->id;
-        $rules['employment_date'] = 'nullable|date';
-        $rules['position'] = 'nullable|string|max:255';
-        $rules['collection_zone'] = 'nullable|string|max:255';
-    }
-
-    // Conditional validation based on auth_method
-    if ($request->auth_method === 'password') {
-        $request->validate([
-            'password' => 'nullable|string|min:8|confirmed',
-        ]);
-    } else {
-        $request->validate([
-            'pin' => 'nullable|string|digits:4|confirmed',
+        return view('admin.users.show', [
+            'user' => $user, 'figures' => $figures, 'missing' => $this->missing($user),
+            'loans' => $loans, 'sums' => $sums, 'assigned' => $assigned,
+            'savings' => $user->savingsTransactions()->with('recorder')->orderByDesc('transaction_date')->orderByDesc('id')->limit(5)->get(),
+            'payments' => PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->where('user_id', $user->id)->with('recorder')->orderByDesc('payment_date')->orderByDesc('id')->limit(5)->get(),
+            'months' => $collected?->months(), 'operations' => $collected?->latest(), 'zoneFigures' => $zoneFigures,
+            'canDelete' => ! $is('admin') && ! $user->is(auth()->user()) && ($is('collector')
+                || (! $loans->whereIn('status', ['approved', ...LoanApplication::RUNNING])->count() && $user->total_savings <= 0 && ! $user->hasRecordedMoney())),
         ]);
     }
 
-    $validator = Validator::make($request->all(), $rules);
-
-    if ($validator->fails()) {
-        return redirect()->back()
-            ->withErrors($validator)
-            ->withInput();
-    }
-
-    $updateData = [
-        'name' => $request->name,
-        'email' => $request->email,
-        'phone_number' => $request->phone_number,
-        'address' => $request->address,
-        'national_id' => $request->national_id,
-        'status' => $request->status,
-        'next_of_kin_name' => $request->next_of_kin_name,
-        'next_of_kin_phone' => $request->next_of_kin_phone,
-        'next_of_kin_relationship' => $request->next_of_kin_relationship,
-    ];
-
-    // Handle auth method change
-    if ($request->auth_method === 'password') {
-        if ($request->filled('password')) {
-            $updateData['password'] = Hash::make($request->password);
+    /** @return array<string, string> what is still empty on the account: field of the form => name */
+    private function missing(User $user): array
+    {
+        $fields = ['phone_number' => 'phone_number', 'address' => 'physical_address', 'national_id' => 'national_id_passport', 'next_of_kin_name' => 'next_of_kin_name'];
+        if ($user->hasRole('member')) {
+            $fields += ['zone_id' => 'zone', 'pin_code' => 'pin_code'];
         }
-        // Clear PIN if switching to password
-        $updateData['pin_code'] = null;
-    } else {
-        if ($request->filled('pin')) {
-            $updateData['pin_code'] = Hash::make($request->pin);
+        $empty = array_filter($fields, fn ($field) => blank($user->{$field}), ARRAY_FILTER_USE_KEY);
+        if ($user->hasRole('collector') && $user->zones->isEmpty()) {
+            $empty['zones'] = 'assigned_collection_zones';
         }
-        // Keep existing password or generate random fallback to satisfy NOT NULL constraint
-        // Don't set password to null when switching to PIN
-        if (!isset($updateData['password'])) {
-            // Only add password to update if we're not keeping the old one
-            // We'll let the existing password remain in the database
-            unset($updateData['password']);
+
+        return array_map(fn ($label) => __($label), $empty);
+    }
+
+    public function edit(User $user)
+    {
+        if ($user->hasRole('collector') && ! $user->hasRole('member')) {
+            return redirect()->route('admin.collectors.edit', $user);
         }
+
+        return view('admin.users.form', ['person' => $user, 'kind' => $user->isMembershipRequest() || $user->hasRole('member') ? 'member' : ($user->hasRole('treasurer') ? 'treasurer' : ''), 'roles' => [],
+            // A zone that is closed stays chosen for its members
+            'zones' => Zone::where(fn ($zones) => $zones->where('is_active', true)->orWhere('id', $user->zone_id))->orderBy('name')->get(),
+            'given' => array_filter([$user->zone_id]), 'action' => route('admin.users.update', $user), 'back' => route('admin.users.show', $user)]);
     }
 
-    if ($request->has('gender')) {
-        $updateData['gender'] = $request->gender;
-    }
+    public function update(Request $request, User $user)
+    {
+        $isRequest = $user->isMembershipRequest();
+        $isMember = $isRequest || $user->hasRole('member');
+        $this->checkPerson($request, $user, $isMember ? ['zone_id' => ['nullable', Zone::inCurrentSaccoRule()]] : []);
 
-    // Add role-specific fields
-    if ($isRequest || $user->hasRole('member')) {
-        $updateData['membership_number'] = $request->membership_number ?: $user->membership_number;
-        $updateData['membership_date'] = $request->membership_date;
-        $updateData['zone_id'] = $request->zone_id;
-    } elseif ($user->hasRole('treasurer')) {
-        $updateData['employee_id'] = $request->employee_id;
-        $updateData['employment_date'] = $request->employment_date;
-        $updateData['position'] = $request->position;
-    } elseif ($user->hasRole('collector')) {
-        $updateData['employee_id'] = $request->employee_id;
-        $updateData['employment_date'] = $request->employment_date;
-        $updateData['position'] = $request->position;
-        $updateData['collection_zone'] = $request->collection_zone;
-    }
-
-    // Handle profile photo upload
-    if ($request->hasFile('profile_photo')) {
-        // Delete old photo if exists
-        if ($user->profile_photo) {
-            Storage::disk('public')->delete($user->profile_photo);
+        $data = $this->personData($request, $user);
+        if ($isMember) {
+            $data['membership_number'] = $request->membership_number ?: $user->membership_number;
+            $data['membership_date'] = $request->membership_date;
+            $data['zone_id'] = $request->zone_id;
+        } elseif ($user->hasAnyRole(['treasurer', 'collector'])) {
+            $data['employee_id'] = $request->employee_id ?: $user->employee_id;
+            $data['employment_date'] = $request->employment_date;
+            $data['position'] = $request->position;
         }
-        $path = $request->file('profile_photo')->store('profile-photos', 'public');
-        $updateData['profile_photo'] = $path;
-    }
 
-    if ($isRequest && $request->status !== 'pending') {
-        // Accepted: from now on a member, welcomed on WhatsApp when the account becomes active
-        $updateData['membership_number'] = $updateData['membership_number'] ?: User::nextMembershipNumber();
-        $updateData['membership_date'] = $request->membership_date ?? now();
-        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $updateData) {
-            $user->assignRole('member');
-            $user->update($updateData);
-        });
-    } else {
-        $user->update($updateData);
-    }
+        if ($isRequest && $request->status !== 'pending') {
+            // Accepted: from now on a member, welcomed on WhatsApp when the account becomes active
+            $data['membership_number'] = $data['membership_number'] ?: User::nextMembershipNumber();
+            $data['membership_date'] = $request->membership_date ?? now();
+            DB::transaction(function () use ($user, $data) {
+                $user->assignRole('member');
+                $user->update($data);
+            });
+        } else {
+            $user->update($data);
+        }
 
-    return redirect()->route('admin.users.index')
-        ->with('success', __('msg_user_updated_successfully'));
-}
+        return redirect()->route('admin.users.index')
+            ->with('success', __('msg_user_updated_successfully'));
+    }
 
     public function destroy(User $user)
     {

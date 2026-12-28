@@ -1,650 +1,267 @@
 @extends('layouts.app')
 
-@section('title', __('user_details', ['name' => $user->name]))
+@section('title', $user->name . ' - ADI-digital')
 
-@section('content')
-@include('partials.whatsapp-invite', ['user' => $user])
-<div class="container-fluid px-4 py-4">
-    <!-- Page Heading -->
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ __('user_details', ['name' => $user->name]) }}</h1>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('admin.users.index') }}" class="btn btn-secondary" style="min-height: 44px;">
-                <i class="fas fa-arrow-left"></i> {{ __('back_to_list') }}
-            </a>
-            <a href="{{ route('admin.users.edit', $user) }}" class="btn btn-primary" style="min-height: 44px;">
-                <i class="fas fa-edit"></i> {{ __('edit_user') }}
-            </a>
-            <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deleteUserModal"
-                    {{ ($activeLoans > 0) ? 'disabled' : '' }} style="min-height: 44px;">
-                <i class="fas fa-trash"></i> {{ __('delete_user') }}
-            </button>
-        </div>
-    </div>
+@include('admin.loans.partials.styles')
+@include('admin.partials.list-styles')
+@include('partials.form-styles')
+@include('partials.photo-styles')
+@include('partials.profile-styles')
+@include('partials.detail-styles')
 
-    <!-- Status Banner -->
-    <div class="row mb-4">
-        <div class="col-12">
-            @php
-                $statusColors = [
-                    'active' => 'success',
-                    'inactive' => 'warning',
-                    'suspended' => 'danger',
-                    'pending' => 'info'
-                ];
-                $color = $statusColors[$user->status] ?? 'secondary';
-            @endphp
-            <div class="alert alert-{{ $color }} mb-0 d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3">
-                <div>
-                    <strong>{{ __('account_status') }}:</strong> {{ translate_status($user->status) }}
-                    @if($user->email_verified_at)
-                        <span class="ms-2 badge bg-success">{{ __('email_verified') }}</span>
-                    @else
-                        <span class="ms-2 badge bg-warning">{{ __('email_not_verified') }}</span>
-                    @endif
-                </div>
-                <div>
-                    <form action="{{ route('admin.users.toggle-status', $user) }}" method="POST" class="d-inline">
-                        @csrf
-                        <button type="submit" class="btn btn-sm btn-{{ $user->status === 'active' ? 'warning' : 'success' }}" style="min-height: 44px;">
-                            <i class="fas fa-{{ $user->status === 'active' ? 'pause' : 'play' }}"></i>
-                            {{ $user->status === 'active' ? __('deactivate') : __('activate') }}
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Summary Cards -->
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-xl-3">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                {{ __('total_savings') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">CDF {{ number_format($totalSavings, 2) }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-piggy-bank fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-xl-3">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                {{ __('active_loans') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $activeLoans }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-hand-holding-usd fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-xl-3">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                {{ __('total_loans') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $totalLoans }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-file-invoice fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-xl-3">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                {{ __('member_since') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $user->membership_date ? $user->membership_date->translatedFormat('d M Y') : $user->created_at->translatedFormat('d M Y') }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-calendar fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row g-3">
-        <!-- Main Details Column -->
-        <div class="col-12 col-lg-8">
-            <!-- Personal Information Card -->
-            <div class="card shadow h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('personal_information') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('full_name') }}"><strong>{{ __('full_name') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}"><strong>{{ $user->name }}</strong></td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('email_address') }}"><strong>{{ __('email_address') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->email }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('phone_number') }}"><strong>{{ __('phone_number') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->phone_number ?? __('n_a') }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('national_id_passport') }}"><strong>{{ __('national_id_passport') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->national_id ?? __('n_a') }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('address') }}"><strong>{{ __('address') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->address ?? __('n_a') }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('user_type') }}"><strong>{{ __('user_type') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">
-                                            @foreach($user->roles as $role)
-                                                <span class="badge bg-info px-3 py-2">{{ translate_status($role->name) }}</span>
-                                            @endforeach
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('last_login') }}"><strong>{{ __('last_login') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->last_login_at ? $user->last_login_at->translatedFormat('d M Y H:i') : __('never') }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('registered_on') }}"><strong>{{ __('registered_on') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->created_at->translatedFormat('d M Y H:i') }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Member Specific Information (if user is member) -->
-            @if($user->hasRole('member'))
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('membership_information') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('membership_number') }}"><strong>{{ __('membership_number') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}"><strong>{{ $user->membership_number ?? __('n_a') }}</strong></td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('membership_date') }}"><strong>{{ __('membership_date') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->membership_date ? $user->membership_date->translatedFormat('d M Y') : __('n_a') }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('total_savings') }}"><strong>{{ __('total_savings') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}"><strong>CDF {{ number_format($totalSavings, 2) }}</strong></td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('active_loans') }}"><strong>{{ __('active_loans') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $activeLoans }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            @endif
-
-            <!-- Treasurer Specific Information (if user is treasurer) -->
-            @if($user->hasRole('treasurer'))
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('employment_information') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('employee_id') }}"><strong>{{ __('employee_id') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}"><strong>{{ $user->employee_id ?? __('n_a') }}</strong></td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('position') }}"><strong>{{ __('position') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->position ?? __('n_a') }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('employment_date') }}"><strong>{{ __('employment_date') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->employment_date ? $user->employment_date->translatedFormat('d M Y') : __('n_a') }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            @endif
-
-            <!-- Collector Specific Information (if user is collector) -->
-            @if($user->hasRole('collector'))
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('employment_information') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('employee_id') }}"><strong>{{ __('employee_id') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}"><strong>{{ $user->employee_id ?? __('n_a') }}</strong></td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('position') }}"><strong>{{ __('position') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->position ?? __('n_a') }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td data-label="{{ __('collection_zone') }}"><strong>{{ __('collection_zone') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->collection_zone ?? __('n_a') }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <table class="table table-borderless table-responsive table-responsive-custom">
-                                <tbody>
-                                    <tr>
-                                        <td data-label="{{ __('employment_date') }}"><strong>{{ __('employment_date') }}:</strong></td>
-                                        <td data-label="{{ __('value') }}">{{ $user->employment_date ? $user->employment_date->translatedFormat('d M Y') : __('n_a') }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            @endif
-
-            <!-- Next of Kin Information (for all users) -->
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('next_of_kin_information') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-4">
-                            <strong>{{ __('next_of_kin_name') }}:</strong><br>
-                            {{ $user->next_of_kin_name ?? __('n_a') }}
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <strong>{{ __('next_of_kin_phone') }}:</strong><br>
-                            {{ $user->next_of_kin_phone ?? __('n_a') }}
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <strong>{{ __('relationship') }}:</strong><br>
-                            {{ $user->next_of_kin_relationship ?? __('n_a') }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Recent Loan Applications -->
-            @if($user->loanApplications && $user->loanApplications->count() > 0)
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('recent_loan_applications') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive table-responsive-custom">
-                        <table class="table table-bordered table-hover mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th data-label="{{ __('application_number') }}">{{ __('application_number') }}</th>
-                                    <th data-label="{{ __('amount') }}">{{ __('amount') }}</th>
-                                    <th data-label="{{ __('status') }}">{{ __('status') }}</th>
-                                    <th data-label="{{ __('applied_date') }}">{{ __('applied_date') }}</th>
-                                    <th data-label="{{ __('action') }}">{{ __('action') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($user->loanApplications->take(5) as $loan)
-                                <tr>
-                                    <td data-label="{{ __('application_number') }}">{{ $loan->application_number }}</td>
-                                    <td data-label="{{ __('amount') }}>CDF {{ number_format($loan->amount_applied, 2) }}</td>
-                                    <td data-label="{{ __('status') }}">
-                                        @php
-                                            $statusColors = [
-                                                'pending' => 'warning',
-                                                'under_verification' => 'info',
-                                                'verified' => 'primary',
-                                                'approved' => 'success',
-                                                'rejected' => 'danger',
-                                                'disbursed' => 'primary',
-                                                'completed' => 'success',
-                                                'defaulted' => 'danger'
-                                            ];
-                                            $color = $statusColors[$loan->status] ?? 'secondary';
-                                        @endphp
-                                        <span class="badge bg-{{ $color }} px-3 py-2">{{ translate_status($loan->status) }}</span>
-                                    </td>
-                                    <td data-label="{{ __('applied_date') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
-                                    <td data-label="{{ __('action') }}">
-                                        <a href="{{ route('admin.loans.show', $loan) }}" class="btn btn-sm btn-info" style="min-height: 44px; min-width: 44px;">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @if($user->loanApplications->count() > 5)
-                    <div class="text-center mt-3">
-                        <a href="#" class="btn btn-link">{{ __('view_all_loans') }}</a>
-                    </div>
-                    @endif
-                </div>
-            </div>
-            @endif
-
-            <!-- Recent Savings Transactions -->
-            @if($user->savingsTransactions && $user->savingsTransactions->count() > 0)
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('recent_savings_transactions') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive table-responsive-custom">
-                        <table class="table table-bordered table-hover mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th data-label="{{ __('date') }}">{{ __('date') }}</th>
-                                    <th data-label="{{ __('type') }}">{{ __('type') }}</th>
-                                    <th data-label="{{ __('amount') }}">{{ __('amount') }}</th>
-                                    <th data-label="{{ __('reference') }}">{{ __('reference') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($user->savingsTransactions->take(5) as $transaction)
-                                <tr>
-                                    <td data-label="{{ __('date') }}">{{ $transaction->created_at->translatedFormat('d M Y') }}</td>
-                                    <td data-label="{{ __('type') }}">
-                                        <span class="badge bg-{{ $transaction->transaction_type == 'deposit' ? 'success' : 'info' }} px-3 py-2">
-                                            {{ translate_status($transaction->transaction_type) }}
-                                        </span>
-                                    </td>
-                                    <td data-label="{{ __('amount') }}">CDF {{ number_format($transaction->amount, 2) }}</td>
-                                    <td data-label="{{ __('reference') }}">{{ $transaction->transaction_number ?? __('n_a') }}</td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            @endif
-        </div>
-
-        <!-- Sidebar Column -->
-        <div class="col-12 col-lg-4">
-            <!-- Profile Photo Card -->
-            <div class="card shadow h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('profile_photo') }}</h6>
-                </div>
-                <div class="card-body text-center">
-                    @if($user->profile_photo)
-                        <img src="{{ asset('storage/' . $user->profile_photo) }}"
-                             class="img-fluid rounded-circle mb-3"
-                             style="width: 150px; height: 150px; object-fit: cover;"
-                             alt="{{ $user->name }}">
-                    @else
-                        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center bg-primary text-white rounded-circle"
-                             style="width: 150px; height: 150px; font-size: 3rem;">
-                            {{ strtoupper(substr($user->name, 0, 2)) }}
-                        </div>
-                    @endif
-
-                    @if($user->membership_number)
-                        <p class="mb-0"><strong>{{ __('id') }}:</strong> {{ $user->membership_number }}</p>
-                    @elseif($user->employee_id)
-                        <p class="mb-0"><strong>{{ __('id') }}:</strong> {{ $user->employee_id }}</p>
-                    @endif
-                </div>
-            </div>
-
-            <!-- Account Statistics Card -->
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('account_statistics') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <div class="small text-gray-500">{{ __('total_savings') }}</div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">CDF {{ number_format($totalSavings, 2) }}</div>
-                    </div>
-                    <hr>
-                    <div class="mb-3">
-                        <div class="small text-gray-500">{{ __('loan_applications') }}</div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $totalLoans }}</div>
-                    </div>
-                    <hr>
-                    <div class="mb-3">
-                        <div class="small text-gray-500">{{ __('active_loans') }}</div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $activeLoans }}</div>
-                    </div>
-                    <hr>
-                    <div>
-                        <div class="small text-gray-500">{{ __('member_since') }}</div>
-                        <div class="h6 mb-0 text-gray-800">
-                            {{ $user->membership_date ? $user->membership_date->translatedFormat('d F Y') : $user->created_at->translatedFormat('F d, Y') }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Quick Actions Card -->
-            <div class="card shadow mt-3 h-100">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('quick_actions') }}</h6>
-                </div>
-                <div class="card-body">
-                    <div class="list-group">
-                        <a href="#" class="list-group-item list-group-item-action">
-                            <i class="fas fa-piggy-bank me-2"></i> {{ __('view_savings_history') }}
-                        </a>
-                        <a href="#" class="list-group-item list-group-item-action">
-                            <i class="fas fa-file-invoice me-2"></i> {{ __('view_loan_history') }}
-                        </a>
-                        <a href="#" class="list-group-item list-group-item-action">
-                            <i class="fas fa-chart-line me-2"></i> {{ __('generate_statement') }}
-                        </a>
-                        <a href="#" class="list-group-item list-group-item-action">
-                            <i class="fas fa-envelope me-2"></i> {{ __('send_message') }}
-                        </a>
-                        @if($user->hasRole('member') && $user->membership_number)
-                        <a href="{{ route('admin.users.pvc-card', $user) }}" class="list-group-item list-group-item-action" target="_blank">
-                            <i class="fas fa-id-card me-2"></i> {{ __('view_pvc_card') }}
-                        </a>
-                        <a href="{{ route('admin.users.pvc-card.download', $user) }}" class="list-group-item list-group-item-action">
-                            <i class="fas fa-download me-2"></i> {{ __('download_pvc_card') }}
-                        </a>
-                        @endif
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Delete User Modal -->
-<div class="modal fade" id="deleteUserModal" tabindex="-1" role="dialog" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <form action="{{ route('admin.users.destroy', $user) }}" method="POST">
-                @csrf
-                @method('DELETE')
-                <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title" id="deleteUserModalLabel">{{ __('delete_user') }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
-                </div>
-                <div class="modal-body">
-                    @if($activeLoans > 0)
-                        <div class="alert alert-danger">
-                            <i class="fas fa-exclamation-triangle"></i>
-                            {{ __('user_has_active_loans_cannot_delete', ['count' => $activeLoans]) }}
-                        </div>
-                    @else
-                        <div class="alert alert-warning">
-                            <i class="fas fa-exclamation-triangle"></i>
-                            {{ __('confirm_delete_user_warning') }}
-                        </div>
-                        <p><strong>{{ __('full_name') }}:</strong> {{ $user->name }}</p>
-                        <p><strong>{{ __('email_address') }}:</strong> {{ $user->email }}</p>
-                        @if($user->membership_number)
-                            <p><strong>{{ __('membership_number') }}:</strong> {{ $user->membership_number }}</p>
-                        @endif
-                    @endif
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">{{ __('cancel') }}</button>
-                    @if($activeLoans == 0)
-                        <button type="submit" class="btn btn-danger" style="min-height: 44px;">{{ __('delete_user') }}</button>
-                    @endif
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-@endsection
+@php
+    $money = fn ($amount) => number_format((float) $amount, 0, ',', ' ');
+    $tel = fn (?string $number) => [$number, 'tel:' . preg_replace('/[^\d+]/', '', (string) $number)];
+    $is = fn (string $role) => $user->hasRole($role);
+    $isRequest = $user->isMembershipRequest();
+    $staff = $user->hasAnyRole(['collector', 'treasurer']);
+    $onlyCollector = $is('collector') && ! $is('member');
+    $edit = $onlyCollector ? route('admin.collectors.edit', $user) : route('admin.users.edit', $user);
+    $back = $onlyCollector ? route('admin.collectors.index') : route('admin.users.index');
+    $initials = collect(preg_split('/[\s\-]+/u', trim($user->name)))->filter()->take(2)->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))->implode('');
+    $states = ['pending' => 'pending', 'under_verification' => 'pending', 'rejected' => 'off', 'defaulted' => 'off', 'inactive' => 'off', 'suspended' => 'off'];
+    $since = ($is('member') ? $user->membership_date : $user->employment_date) ?? $user->created_at;
+    $code = $user->membership_number ?? $user->employee_id;
+@endphp
 
 @push('styles')
 <style>
-    .border-left-primary {
-        border-left: 0.25rem solid #4e73df !important;
-    }
-    .border-left-success {
-        border-left: 0.25rem solid #1cc88a !important;
-    }
-    .border-left-info {
-        border-left: 0.25rem solid #36b9cc !important;
-    }
-    .border-left-warning {
-        border-left: 0.25rem solid #f6c23e !important;
-    }
-    .table-borderless th, .table-borderless td {
-        border: none !important;
-        padding: 0.5rem !important;
-    }
-    .list-group-item {
-        border: none;
-        border-bottom: 1px solid rgba(0,0,0,.125);
-    }
-    .list-group-item:last-child {
-        border-bottom: none;
-    }
-
-    /* Responsive table styles */
-    @media (max-width: 767.98px) {
-        .table-responsive-custom table thead {
-            display: none;
-        }
-
-        .table-responsive-custom table tbody tr {
-            display: block;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            margin-bottom: 12px;
-            background: #fff;
-        }
-
-        .table-responsive-custom table tbody td {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 16px;
-            border-bottom: 1px solid #f1f5f9;
-        }
-
-        .table-responsive-custom table tbody td:last-child {
-            border-bottom: none;
-        }
-
-        .table-responsive-custom table tbody td::before {
-            content: attr(data-label);
-            font-weight: 600;
-            font-size: 0.75rem;
-            color: #64748b;
-            text-transform: uppercase;
-        }
-    }
-
-    /* Touch-friendly buttons on mobile */
-    @media (max-width: 767.98px) {
-        .btn {
-            min-height: 44px;
-        }
-        .btn-sm {
-            min-height: 36px;
-        }
-        .btn-lg {
-            min-height: 52px;
-        }
-        .form-control {
-            min-height: 44px;
-        }
-        .form-select {
-            min-height: 44px;
-        }
-        .form-check-input {
-            min-height: 20px;
-            min-width: 20px;
-        }
-    }
+    .pn-photo { cursor: default; }
+    .pn-photo span { color: #fff; }
+    .pf-who .sd-actions { justify-content: flex-end; }
+    .pf-who .sd-btn.light { background: transparent; color: #fff; border: 1px solid #7fa68e; }
+    .pf-who .sd-btn.light:hover { background: #0b5a2f; }
+    .pn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+    .pf-hero .sd-state { color: #fff; }
+    .pn-zone-list { margin: 14px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .pn-zone-list a { display: block; padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; color: var(--green); font-weight: 600; text-decoration: none; }
+    .pn-zone-list a:hover { border-color: var(--green); }
+    .pn-zone-list span { display: block; color: var(--muted); font-weight: 400; }
+    @media (max-width: 760px) { .pf-who .sd-actions { width: 100%; } .pn-meta { justify-content: center; } }
 </style>
 @endpush
+
+@section('content')
+@include('partials.whatsapp-invite', ['user' => $user])
+<div class="sd">
+    <header class="pf-hero">
+        <div class="pf-who">
+            <div class="pf-photo pn-photo">@if ($user->profile_photo)<img src="{{ asset('storage/' . $user->profile_photo) }}" alt="">@else<span aria-hidden="true">{{ $initials }}</span>@endif</div>
+            <div>
+                <h1>{{ $user->name }}</h1>
+                <p class="pn-meta">
+                    @foreach ($user->roles as $given)<span class="pf-role" style="margin: 0">{{ __($given->name) }}</span>@endforeach
+                    @if ($code)<span>{{ $code }}</span>@endif
+                    <span class="sd-state {{ $states[$user->status] ?? '' }}">{{ $isRequest ? __('lr_incomplete') : translate_status($user->status) }}</span>
+                </p>
+                <p style="margin-top: 8px">@if ($is('member')){{ $user->zone?->name ?? __('wa_no_zone') }} · @endif{{ __('ul_since', ['date' => $since?->format('d/m/Y')]) }}</p>
+            </div>
+            <div class="sd-actions">
+                <a class="sd-btn light" href="{{ $back }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ __('back_to_list') }}</a>
+                <a class="sd-btn" href="{{ $edit }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ __($isRequest ? 'ul_fill' : 'edit') }}</a>
+            </div>
+        </div>
+        @if ($figures)@include('admin.loans.partials.figures')@endif
+    </header>
+
+    <div class="fm">
+        <div>
+            @if ($months)
+                <section class="sd-box">
+                    <h2>{{ __('pn_months') }}</h2>
+                    @if ($months->sum('repaid') + $months->sum('saved') > 0)
+                        @include('admin.reports.partials.chart', ['id' => 'collected-chart', 'title' => __('pn_months'), 'labels' => $months->pluck('label'), 'series' => [[__('ad_deposits'), $months->pluck('saved')], [__('rt_received'), $months->pluck('repaid')]]])
+                    @else<p class="sd-done">{{ __('pn_no_operations') }}</p>@endif
+                </section>
+                <section class="sd-box">
+                    <h2>{{ __('assigned_collection_zones') }}</h2>
+                    @if ($user->zones->isEmpty())<p class="dt-text">{{ __('no_zone_assigned') }}</p>
+                    @else
+                        <ul class="pn-zone-list">
+                            @foreach ($user->zones as $zone)
+                                @php $figure = $zoneFigures[$zone->id] ?? null; @endphp
+                                <li><a href="{{ route('admin.zones.show', $zone) }}">{{ $zone->name }}<span>{{ __('cl_members') }} : {{ $figure->members ?? 0 }}@if ($figure?->late) · <b class="la-warn">{{ trans_choice('cl_late', $figure->late, ['count' => $figure->late]) }}</b>@endif</span></a></li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </section>
+                <section class="sd-box">
+                    <h2>{{ __('pn_operations') }}</h2>
+                    @if ($operations->isEmpty())<p class="sd-done">{{ __('pn_no_operations') }}</p>
+                    @else
+                        <table class="la-table">
+                            <thead><tr><th>{{ __('ad_member') }}</th><th>{{ __('ph_when') }}</th><th>{{ __('sv_operation') }}</th><th class="num">{{ __('ph_paid') }}</th><th>{{ __('sd_status') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($operations as $line)
+                                    <tr>
+                                        <td data-label="{{ __('ad_member') }}"><div>@if ($line->member)<a href="{{ route('admin.users.show', $line->member) }}">{{ $line->member->name }}</a>@else{{ __('ad_deleted') }}@endif<span class="la-sub">{{ $line->member?->membership_number }}</span></div></td>
+                                        <td data-label="{{ __('ph_when') }}">{{ $line->date?->format('d/m/Y') }}</td>
+                                        <td data-label="{{ __('sv_operation') }}"><a href="{{ $line->link }}">{{ __($line->kind) }}</a></td>
+                                        <td data-label="{{ __('ph_paid') }}" class="num"><strong class="money">{{ $line->out ? '−' : '+' }} {{ $money($line->amount) }} CDF</strong></td>
+                                        <td data-label="{{ __('sd_status') }}"><span class="sd-state {{ $states[$line->status] ?? '' }}">{{ translate_status($line->status) }}</span></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                </section>
+            @endif
+
+            @if ($is('member') || $loans->isNotEmpty())
+                <section class="sd-box">
+                    <div class="sd-top"><h2>{{ __('pn_loans') }}</h2>@if ($loans->count() > 5 && $code)<a href="{{ route('admin.loans.index', ['search' => $code]) }}">{{ __('view_all') }}</a>@endif</div>
+                    @if ($loans->isEmpty())<p class="sd-done">{{ __('pn_no_loans') }}</p>
+                    @else
+                        <table class="la-table">
+                            <thead><tr><th>{{ __('application_no') }}</th><th class="num">{{ __('ph_paid') }}</th><th class="num">{{ __('rt_repaid') }}</th><th class="num">{{ __('rt_left') }}</th><th>{{ __('sd_status') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($loans->take(5) as $loan)
+                                    @php $runs = in_array($loan->status, \App\Models\LoanApplication::RUNNING, true); @endphp
+                                    <tr>
+                                        <td data-label="{{ __('application_no') }}"><div><a href="{{ route('admin.loans.show', $loan) }}">{{ $loan->application_number }}</a><span class="la-sub">{{ $loan->created_at->format('d/m/Y') }}</span></div></td>
+                                        <td data-label="{{ __('ph_paid') }}" class="num"><span class="money">{{ $money((float) $loan->amount_approved ?: $loan->amount_applied) }} CDF</span></td>
+                                        <td data-label="{{ __('rt_repaid') }}" class="num"><span class="money">{{ $money($sums[$loan->id]['paid']) }} CDF</span></td>
+                                        <td data-label="{{ __('rt_left') }}" class="num"><div>@if ($runs)<span class="money">{{ $money($sums[$loan->id]['remaining']) }} CDF</span>@if ($loan->late_days)<br><span class="ul-late">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span>@endif @if ($sums[$loan->id]['penalties'] > 0)<span class="la-sub la-warn">{{ __('la_penalties', ['amount' => $money($sums[$loan->id]['penalties'])]) }}</span>@endif @else - @endif</div></td>
+                                        <td data-label="{{ __('sd_status') }}"><span class="sd-state {{ $states[$loan->status] ?? '' }}">{{ translate_status($loan->status) }}</span></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                </section>
+            @endif
+
+            @if ($is('member') || $savings->isNotEmpty())
+                <section class="sd-box">
+                    <div class="sd-top"><h2>{{ __('recent_savings_transactions') }}</h2>@if ($savings->isNotEmpty() && $code)<a href="{{ route('admin.savings.index', ['search' => $code]) }}">{{ __('view_all') }}</a>@endif</div>
+                    @if ($savings->isEmpty())<p class="sd-done">{{ __('pn_no_savings') }}</p>
+                    @else
+                        <table class="la-table">
+                            <thead><tr><th>{{ __('ph_when') }}</th><th>{{ __('sv_operation') }}</th><th class="num">{{ __('ph_paid') }}</th><th>{{ __('ph_by') }}</th><th>{{ __('sd_status') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($savings as $line)
+                                    <tr>
+                                        <td data-label="{{ __('ph_when') }}"><div><a href="{{ route('admin.savings.show', $line) }}">{{ $line->transaction_date?->format('d/m/Y') }}</a><span class="la-sub">{{ $line->transaction_number }}</span></div></td>
+                                        <td data-label="{{ __('sv_operation') }}">{{ __($line->transaction_type) }}</td>
+                                        <td data-label="{{ __('ph_paid') }}" class="num"><strong class="money">{{ $line->transaction_type === 'withdrawal' ? '−' : '+' }} {{ $money($line->amount) }} CDF</strong></td>
+                                        <td data-label="{{ __('ph_by') }}">{{ $line->recorder?->name ?? '-' }}</td>
+                                        <td data-label="{{ __('sd_status') }}"><span class="sd-state {{ $states[$line->status] ?? '' }}">{{ translate_status($line->status) }}</span></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                </section>
+            @endif
+
+            @if ($payments->isNotEmpty())
+                <section class="sd-box">
+                    <div class="sd-top"><h2>{{ __('pn_payments') }}</h2><a href="{{ route('admin.payments.history', ['user_id' => $user->id]) }}">{{ __('view_all') }}</a></div>
+                    <table class="la-table">
+                        <thead><tr><th>{{ __('ph_when') }}</th><th class="num">{{ __('ph_paid') }}</th><th>{{ __('ph_method') }}</th><th>{{ __('ph_by') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($payments as $line)
+                                <tr>
+                                    <td data-label="{{ __('ph_when') }}"><div><a href="{{ route('admin.payments.receipt', $line) }}">{{ $line->payment_date?->format('d/m/Y') }}</a><span class="la-sub">{{ $line->receipt_number }}</span></div></td>
+                                    <td data-label="{{ __('ph_paid') }}" class="num"><strong class="money">{{ $money($line->amount) }} CDF</strong></td>
+                                    <td data-label="{{ __('ph_method') }}">{{ __($line->payment_method) }}</td>
+                                    <td data-label="{{ __('ph_by') }}">{{ $line->recorder?->name ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </section>
+            @endif
+
+            @if ($assigned->isNotEmpty())
+                <section class="sd-box">
+                    <h2>{{ __('assigned_loans') }}</h2>
+                    <table class="la-table">
+                        <thead><tr><th>{{ __('ad_member') }}</th><th>{{ __('application_no') }}</th><th class="num">{{ __('ph_paid') }}</th><th>{{ __('sd_status') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($assigned->take(10) as $loan)
+                                <tr>
+                                    <td data-label="{{ __('ad_member') }}">{{ $loan->user?->name ?? __('ad_deleted') }}</td>
+                                    <td data-label="{{ __('application_no') }}"><a href="{{ route('admin.loans.show', $loan) }}">{{ $loan->application_number }}</a></td>
+                                    <td data-label="{{ __('ph_paid') }}" class="num"><span class="money">{{ $money((float) $loan->amount_approved ?: $loan->amount_applied) }} CDF</span></td>
+                                    <td data-label="{{ __('sd_status') }}"><span class="sd-state {{ $states[$loan->status] ?? '' }}">{{ translate_status($loan->status) }}</span></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </section>
+            @endif
+
+            <section class="sd-box">
+                <h2>{{ __('personal_information') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('phone_number') => $tel($user->phone_number),
+                    __('email_address') => [$user->email, "mailto:{$user->email}"],
+                    __('physical_address') => $user->address,
+                    __('national_id_passport') => $user->national_id ?: $user->id_document_number,
+                    __('gender') => $user->gender ? __($user->gender) : null,
+                ] + ($is('member') ? [
+                    __('membership_date') => $user->membership_date?->format('d/m/Y'),
+                    __('zn_collectors') => $user->zone?->collectors->pluck('name')->implode(', '),
+                ] : []) + ($staff ? [
+                    __('position') => $user->position,
+                    __('employment_date') => $user->employment_date?->format('d/m/Y'),
+                ] : [])])
+            </section>
+            <section class="sd-box">
+                <h2>{{ __('next_of_kin') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('name') => $user->next_of_kin_name,
+                    __('phone') => $tel($user->next_of_kin_phone),
+                    __('relationship') => $user->next_of_kin_relationship,
+                ]])
+            </section>
+        </div>
+
+        <aside class="fm-side">
+            <section class="sd-box dt-side">
+                @if ($missing)
+                    <h2>{{ __('pn_todo') }}</h2>
+                    <ul class="pf-missing">
+                        @foreach ($missing as $field => $label)<li><a href="{{ $edit }}#{{ $field === 'pin_code' ? 'pin' : $field }}">{{ $label }}<i class="fas fa-chevron-right" aria-hidden="true"></i></a></li>@endforeach
+                    </ul>
+                @else
+                    <h2>{{ __('pn_full') }}</h2>
+                    <p class="sd-done" style="padding: 0"><i class="fas fa-circle-check" aria-hidden="true"></i>{{ __('pn_full_text') }}</p>
+                @endif
+            </section>
+            <section class="sd-box dt-side">
+                <h2>{{ __('actions') }}</h2>
+                @if ($is('member') && $user->status === 'active')
+                    @if ($loans->whereIn('status', \App\Models\LoanApplication::RUNNING)->isNotEmpty())<a class="sd-btn" href="{{ route('admin.payments.collect', ['user_id' => $user->id]) }}">{{ __('pn_collect') }}</a>@endif
+                    <a class="sd-btn light" href="{{ route('admin.savings.create', ['user_id' => $user->id]) }}">{{ __('pn_saving') }}</a>
+                @endif
+                @if ($is('member') && $user->membership_number)
+                    <a class="sd-btn light" href="{{ route('admin.users.pvc-card', $user) }}" target="_blank" rel="noopener">{{ __('pn_card') }}</a>
+                    <a class="sd-btn light" href="{{ route('admin.users.pvc-card.download', $user) }}">{{ __('ul_card_download') }}</a>
+                @endif
+                @if (! $user->is(auth()->user()) && ! $isRequest)
+                    <form method="POST" action="{{ route('admin.users.toggle-status', $user) }}" @if ($user->status === 'active') onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ul_sure_deactivate', ['name' => $user->name])) }})" @endif>
+                        @csrf
+                        <button type="submit" class="sd-btn light">{{ __($user->status === 'active' ? 'deactivate' : 'activate') }}</button>
+                    </form>
+                @endif
+                @if ($canDelete)
+                    <form method="POST" action="{{ $onlyCollector ? route('admin.collectors.destroy', $user) : route('admin.users.destroy', $user) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__($onlyCollector ? 'cl_sure_delete' : 'ul_sure_delete', ['name' => $user->name])) }})">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="sd-btn light danger">{{ __('delete') }}</button>
+                    </form>
+                @endif
+            </section>
+            <section class="sd-box dt-side">
+                <h2>{{ __('pn_account') }}</h2>
+                @include('partials.details', ['facts' => [
+                    __('pn_sign_in') => __($user->pin_code ? 'pn_by_pin' : 'pn_by_password'),
+                    __('registered_on') => $user->created_at?->format('d/m/Y'),
+                ]])
+            </section>
+        </aside>
+    </div>
+</div>
+@endsection

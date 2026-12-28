@@ -2,22 +2,21 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\SavesPeople;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
-use App\Models\Sacco;
 use App\Models\Zone;
 use App\Services\WhatsApp\Notifier;
 use App\Support\ZoneFigures;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Spatie\Permission\Models\Role;
-use Illuminate\Support\Str;
 
 class CollectorController extends Controller
 {
+    use SavesPeople;
+
     /** The collectors, their zones, the members they follow and the money they received. */
     public function index(Request $request)
     {
@@ -61,115 +60,22 @@ class CollectorController extends Controller
 
     public function create()
     {
-        $zones = Zone::where('sacco_id', auth()->user()->sacco_id)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-        return view('admin.collectors.create', compact('zones'));
+        return view('admin.users.form', ['person' => null, 'kind' => 'collector', 'roles' => [], 'zones' => Zone::where('is_active', true)->orderBy('name')->get(),
+            'given' => [], 'action' => route('admin.collectors.store'), 'back' => route('admin.collectors.index')]);
     }
 
     public function store(Request $request)
     {
-        // First validate required fields
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => 'nullable|string|email|max:255|unique:users',
-            'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
-            'address' => 'required|string',
-            'national_id' => 'required|string|unique:users',
-            'employee_id' => 'nullable|string|unique:users,employee_id,NULL,id',
-            'employment_date' => 'nullable|date',
-            'position' => 'nullable|string|max:255',
-            'status' => 'required|in:active,inactive,suspended,pending',
-            'next_of_kin_name' => 'required|string|max:255',
-            'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
-            'next_of_kin_relationship' => 'required|string|max:100',
-            'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'auth_method' => 'required|in:password,pin',
-            'zones' => 'required|array',
-            'zones.*' => Zone::inCurrentSaccoRule(),
+        $this->checkPerson($request, null, ['zones' => 'required|array', 'zones.*' => Zone::inCurrentSaccoRule()]);
+
+        $user = User::create($this->personData($request) + [
+            'employee_id' => $request->employee_id ?: User::nextEmployeeId('COL'),
+            'employment_date' => $request->employment_date ?? now(),
+            'position' => $request->position ?? 'Collecteur',
+            'sacco_id' => auth()->user()->sacco_id ?? 1,
         ]);
-
-        // Conditional validation based on auth_method
-        if ($request->auth_method === 'password') {
-            $request->validate([
-                'password' => 'required|string|min:8|confirmed',
-            ]);
-        } else {
-            $request->validate([
-                'pin' => 'required|string|digits:4|confirmed',
-            ]);
-        }
-
-        if ($validator->fails()) {
-            return redirect()->back()
-                ->withErrors($validator)
-                ->withInput();
-        }
-
-        // Auto-generate email if not provided or whitespace only
-        $email = $request->email;
-        if (empty(trim((string)$email))) {
-            $slugName = \Illuminate\Support\Str::slug($request->name, '.');
-            // Fallback if slug is empty (e.g., name with only special chars)
-            if (empty($slugName)) {
-                $slugName = 'user';
-            }
-            $email = $slugName . '@adi-digital.cd';
-
-            // Handle duplicates
-            $counter = 1;
-            while (\App\Models\User::withTrashed()->where('email', $email)->exists()) {
-                $email = $slugName . $counter . '@adi-digital.cd';
-                $counter++;
-            }
-        }
-
-        // Handle password/PIN
-        $password = null;
-        $pinCode = null;
-        if ($request->auth_method === 'password') {
-            $password = Hash::make($request->password);
-            $pinCode = null;
-        } else {
-            $pinCode = Hash::make($request->pin);
-            // Generate a random secure password as fallback to satisfy NOT NULL constraint on password column
-            $password = Hash::make(Str::random(16));
-        }
-
-        $userData = [
-            'name' => $request->name,
-            'email' => $email,
-            'password' => $password,
-            'pin_code' => $pinCode,
-            'phone_number' => $request->phone_number,
-            'address' => $request->address,
-            'national_id' => $request->national_id,
-            'status' => $request->status,
-            'next_of_kin_name' => $request->next_of_kin_name,
-            'next_of_kin_phone' => $request->next_of_kin_phone,
-            'next_of_kin_relationship' => $request->next_of_kin_relationship,
-            'sacco_id' => auth()->user()->sacco_id ?? 1, // Auto-assign from authenticated admin
-        ];
-
-        if ($request->filled('employee_id')) {
-            $userData['employee_id'] = $request->employee_id;
-        } else {
-            $userData['employee_id'] = User::nextEmployeeId('COL');
-        }
-        $userData['employment_date'] = $request->employment_date ?? now();
-        $userData['position'] = $request->position ?? 'Collecteur';
-
-        if ($request->hasFile('profile_photo')) {
-            $path = $request->file('profile_photo')->store('profile-photos', 'public');
-            $userData['profile_photo'] = $path;
-        }
-
-        $user = User::create($userData);
         $user->assignRole('collector');
-
-        // Sync zones
-        $user->zones()->sync($request->zones ?? []);
+        $user->zones()->sync($request->zones);
         rescue(fn () => app(Notifier::class)->welcome($user));
 
         return redirect()->route('admin.collectors.index')
@@ -179,169 +85,42 @@ class CollectorController extends Controller
 
     public function show(User $collector)
     {
-        if (!$collector->hasRole('collector')) {
-            return redirect()->route('admin.collectors.index')
-                ->with('error', "Cet utilisateur n'est pas un collecteur.");
-        }
-
-        $collector->load('zones');
-
-        $totalCollections = $collector->savingsTransactions()
-            ->where('transaction_type', 'deposit')
-            ->sum('amount');
-
-        $totalWithdrawals = $collector->savingsTransactions()
-            ->where('transaction_type', 'withdrawal')
-            ->sum('amount');
-
-        $collectionsCount = $collector->savingsTransactions()
-            ->where('transaction_type', 'deposit')
-            ->count();
-
-        $recentTransactions = $collector->savingsTransactions()
-            ->latest()
-            ->take(10)
-            ->get();
-
-        return view('admin.collectors.show', compact(
-            'collector',
-            'totalCollections',
-            'totalWithdrawals',
-            'collectionsCount',
-            'recentTransactions'
-        ));
+        return $this->notCollector($collector) ?? app(UserController::class)->show($collector);
     }
 
     public function edit(User $collector)
     {
-        if (!$collector->hasRole('collector')) {
-            return redirect()->route('admin.collectors.index')
-                ->with('error', "Cet utilisateur n'est pas un collecteur.");
-        }
+        $given = $collector->zones()->pluck('zones.id')->all();
 
-        $zones = Zone::where('sacco_id', auth()->user()->sacco_id)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-        return view('admin.collectors.edit', compact('collector', 'zones'));
+        return $this->notCollector($collector) ?? view('admin.users.form', ['person' => $collector, 'kind' => 'collector', 'roles' => [],
+            // A zone that is closed stays given until the admin takes it away
+            'zones' => Zone::where(fn ($zones) => $zones->where('is_active', true)->orWhereIn('id', $given))->orderBy('name')->get(),
+            'given' => $given, 'action' => route('admin.collectors.update', $collector), 'back' => route('admin.collectors.show', $collector)]);
     }
 
     public function update(Request $request, User $collector)
     {
-        if (!$collector->hasRole('collector')) {
-            return redirect()->route('admin.collectors.index')
-                ->with('error', "Cet utilisateur n'est pas un collecteur.");
+        if ($answer = $this->notCollector($collector)) {
+            return $answer;
         }
+        $this->checkPerson($request, $collector, ['zones' => 'nullable|array', 'zones.*' => Zone::inCurrentSaccoRule()]);
 
-        $rules = [
-            'name' => 'required|string|max:255',
-            'email' => 'nullable|string|email|max:255|unique:users,email,' . $collector->id,
-            'phone_number' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
-            'address' => 'required|string',
-            'national_id' => 'required|string|unique:users,national_id,' . $collector->id,
-            'employee_id' => 'nullable|string|unique:users,employee_id,' . $collector->id,
-            'employment_date' => 'nullable|date',
-            'position' => 'nullable|string|max:255',
-            'status' => 'required|in:active,inactive,suspended,pending',
-            'next_of_kin_name' => 'required|string|max:255',
-            'next_of_kin_phone' => ['required', 'string', 'regex:/^\+[0-9]{12}$/'],
-            'next_of_kin_relationship' => 'required|string|max:100',
-            'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'auth_method' => 'required|in:password,pin',
-            'zones' => 'nullable|array',
-            'zones.*' => Zone::inCurrentSaccoRule(),
-        ];
-
-        // Conditional validation based on auth_method
-        if ($request->auth_method === 'password') {
-            $request->validate([
-                'password' => 'nullable|string|min:8|confirmed',
-            ]);
-        } else {
-            $request->validate([
-                'pin' => 'nullable|string|digits:4|confirmed',
-            ]);
-        }
-
-        $validator = Validator::make($request->all(), $rules);
-
-        if ($validator->fails()) {
-            return redirect()->back()
-                ->withErrors($validator)
-                ->withInput();
-        }
-
-        // Auto-generate email if not provided or whitespace only
-        $email = $request->email;
-        if (empty(trim((string)$email))) {
-            $slugName = \Illuminate\Support\Str::slug($request->name, '.');
-            // Fallback if slug is empty (e.g., name with only special chars)
-            if (empty($slugName)) {
-                $slugName = 'user';
-            }
-            $email = $slugName . '@adi-digital.cd';
-
-            // Handle duplicates
-            $counter = 1;
-            while (\App\Models\User::withTrashed()->where('email', $email)->where('id', '!=', $collector->id)->exists()) {
-                $email = $slugName . $counter . '@adi-digital.cd';
-                $counter++;
-            }
-        }
-
-        $updateData = [
-            'name' => $request->name,
-            'email' => $email,
-            'phone_number' => $request->phone_number,
-            'address' => $request->address,
-            'national_id' => $request->national_id,
-            'status' => $request->status,
-            'next_of_kin_name' => $request->next_of_kin_name,
-            'next_of_kin_phone' => $request->next_of_kin_phone,
-            'next_of_kin_relationship' => $request->next_of_kin_relationship,
-        ];
-
-        $updateData['employee_id'] = $request->employee_id;
-        $updateData['employment_date'] = $request->employment_date;
-        $updateData['position'] = $request->position;
-        // sacco_id is not updated - it stays with the original admin's SACCO
-
-        // Handle auth method change
-        if ($request->auth_method === 'password') {
-            if ($request->filled('password')) {
-                $updateData['password'] = Hash::make($request->password);
-            }
-            // Clear PIN if switching to password
-            $updateData['pin_code'] = null;
-        } else {
-            if ($request->filled('pin')) {
-                $updateData['pin_code'] = Hash::make($request->pin);
-            }
-            // Keep existing password or generate random fallback to satisfy NOT NULL constraint
-            // Don't set password to null when switching to PIN
-            if (!isset($updateData['password'])) {
-                // Only add password to update if we're not keeping the old one
-                // We'll let the existing password remain in the database
-                unset($updateData['password']);
-            }
-        }
-
-        if ($request->hasFile('profile_photo')) {
-            if ($collector->profile_photo) {
-                \Illuminate\Support\Facades\Storage::disk('public')->delete($collector->profile_photo);
-            }
-            $path = $request->file('profile_photo')->store('profile-photos', 'public');
-            $updateData['profile_photo'] = $path;
-        }
-
-        $collector->update($updateData);
-
-        // Sync zones
+        $collector->update($this->personData($request, $collector) + [
+            'employee_id' => $request->employee_id ?: $collector->employee_id,
+            'employment_date' => $request->employment_date,
+            'position' => $request->position,
+        ]);
         $changes = $collector->zones()->sync($request->zones ?? []);
         rescue(fn () => app(Notifier::class)->zones($collector, $changes));
 
         return redirect()->route('admin.collectors.index')
             ->with('success', 'Collecteur mis à jour avec succès.');
+    }
+
+    private function notCollector(User $user)
+    {
+        return $user->hasRole('collector') ? null : redirect()->route('admin.collectors.index')
+            ->with('error', "Cet utilisateur n'est pas un collecteur.");
     }
 
     public function destroy(User $collector)
