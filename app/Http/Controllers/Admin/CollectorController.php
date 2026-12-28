@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentTransaction;
+use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\Sacco;
 use App\Models\Zone;
 use App\Services\WhatsApp\Notifier;
+use App\Support\ZoneFigures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -15,53 +18,45 @@ use Illuminate\Support\Str;
 
 class CollectorController extends Controller
 {
+    /** The collectors, their zones, the members they follow and the money they received. */
     public function index(Request $request)
     {
-        $query = User::role('collector')->with(['roles', 'zones']);
+        $search = is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
+        $status = in_array($request->query('status'), ['active', 'inactive', 'pending', 'suspended'], true) ? $request->query('status') : 'all';
+        $zones = Zone::with('collectors')->orderBy('name')->get();
+        $zone = is_string($request->query('zone')) && ($request->query('zone') === 'none' || $zones->contains('id', $request->query('zone'))) ? $request->query('zone') : '';
 
-        // Filter by admin's SACCO
-        $query->where('sacco_id', auth()->user()->sacco_id ?? 1);
+        $all = fn () => User::inCurrentSacco()->whereHas('roles', fn ($roles) => $roles->where('name', 'collector'));
+        $matching = $all()->matching($search)
+            ->when($zone === 'none', fn ($query) => $query->whereDoesntHave('zones'))
+            ->when($zone && $zone !== 'none', fn ($query) => $query->whereHas('zones', fn ($zones) => $zones->whereKey($zone)));
 
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('employee_id', 'like', "%{$search}%")
-                  ->orWhere('phone_number', 'like', "%{$search}%");
-            });
-        }
+        $since = today()->startOfMonth()->toDateString();
+        // Repayments of loans and deposits of savings, by the person who recorded them
+        $repayments = fn (string $from) => PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->whereDate('payment_date', '>=', $from);
+        $deposits = fn (string $from) => SavingsTransaction::where('status', 'approved')->where('transaction_type', 'deposit')->whereDate('transaction_date', '>=', $from);
+        $by = fn ($query) => $query->selectRaw('recorded_by, SUM(amount) as total')->groupBy('recorded_by')->pluck('total', 'recorded_by')->map(fn ($total) => (float) $total);
+        $today = today()->toDateString();
+        $received = ['repaid' => $by($repayments($since)), 'saved' => $by($deposits($since)), 'repaid_today' => $by($repayments($today)), 'saved_today' => $by($deposits($today))];
+        $ids = $all()->pluck('id');
+        $figures = ZoneFigures::all();
 
-        if ($request->has('status') && $request->status != 'all') {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->has('zone') && $request->zone != 'all') {
-            $query->whereHas('zones', function($q) use ($request) {
-                $q->where('zones.id', $request->zone);
-            });
-        }
-
-        $collectors = $query->latest()->paginate(15);
-
-        $zones = Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-
-        $totalCollectors = User::role('collector')->where('sacco_id', auth()->user()->sacco_id ?? 1)->count();
-        $activeCollectors = User::role('collector')->where('sacco_id', auth()->user()->sacco_id ?? 1)->where('status', 'active')->count();
-        $inactiveCollectors = User::role('collector')->where('sacco_id', auth()->user()->sacco_id ?? 1)->where('status', 'inactive')->count();
-        $suspendedCollectors = User::role('collector')->where('sacco_id', auth()->user()->sacco_id ?? 1)->where('status', 'suspended')->count();
-
-        return view('admin.collectors.index', compact(
-            'collectors',
-            'zones',
-            'totalCollectors',
-            'activeCollectors',
-            'inactiveCollectors',
-            'suspendedCollectors'
-        ));
+        return view('admin.collectors.index', [
+            'collectors' => $matching->clone()->when($status !== 'all', fn ($query) => $query->where('status', $status))
+                ->with('zones')->orderBy('name')->orderBy('id')->paginate(15)->withQueryString(),
+            'counts' => $matching->clone()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
+            'total' => $ids->count(),
+            'followed' => $zones->filter(fn ($zone) => $zone->collectors->isNotEmpty())->sum(fn ($zone) => $figures[$zone->id]->members ?? 0),
+            'receivedToday' => $received['repaid_today']->only($ids)->sum() + $received['saved_today']->only($ids)->sum(),
+            'receivedMonth' => $received['repaid']->only($ids)->sum() + $received['saved']->only($ids)->sum(),
+            'received' => $received, 'zoneFigures' => $figures, 'zones' => $zones,
+            'todo' => array_filter([
+                'zone' => $all()->whereDoesntHave('zones')->count(),
+                'off' => $all()->where('status', '!=', 'active')->count(),
+                'empty' => $zones->filter(fn ($zone) => $zone->is_active && $zone->collectors->isEmpty())->count(),
+            ]),
+            'search' => $search, 'status' => $status, 'zone' => $zone, 'filtered' => $search !== '' || $zone !== '',
+        ]);
     }
 
     public function create()
@@ -92,7 +87,7 @@ class CollectorController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'auth_method' => 'required|in:password,pin',
             'zones' => 'required|array',
-            'zones.*' => 'exists:zones,id',
+            'zones.*' => Zone::inCurrentSaccoRule(),
         ]);
 
         // Conditional validation based on auth_method
@@ -254,7 +249,7 @@ class CollectorController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'auth_method' => 'required|in:password,pin',
             'zones' => 'nullable|array',
-            'zones.*' => 'exists:zones,id',
+            'zones.*' => Zone::inCurrentSaccoRule(),
         ];
 
         // Conditional validation based on auth_method
@@ -401,7 +396,7 @@ class CollectorController extends Controller
 
         $validator = Validator::make($request->all(), [
             'zones' => 'nullable|array',
-            'zones.*' => 'exists:zones,id',
+            'zones.*' => Zone::inCurrentSaccoRule(),
         ]);
 
         if ($validator->fails()) {

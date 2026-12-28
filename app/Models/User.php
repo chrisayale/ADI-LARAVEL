@@ -264,6 +264,25 @@ public function guaranteedLoans()
         return $prefix . str_pad($last + 1, $digits, '0', STR_PAD_LEFT);
     }
 
+    /** Every word must be found; a phone number is found however it is written. */
+    public function scopeMatching($query, string $search)
+    {
+        if (preg_match('/^[\d\s+().-]+$/', $search) && strlen($digits = preg_replace('/^(00243|243|0)/', '', preg_replace('/\D/', '', $search))) >= 4) {
+            return $query->where(fn ($query) => $query->where('users.phone_number', 'like', "%{$digits}%")->orWhere('users.membership_number', 'like', '%' . trim($search) . '%'));
+        }
+
+        foreach (preg_split('/\s+/u', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            // Lower case on both sides: PostgreSQL makes a difference between "ALINE" and "aline"
+            $query->where(function ($query) use ($word) {
+                foreach (['name', 'email', 'membership_number', 'employee_id', 'phone_number'] as $column) {
+                    $query->orWhereRaw("LOWER(users.{$column}) LIKE ?", ["%{$word}%"]);
+                }
+            });
+        }
+
+        return $query;
+    }
+
     /**
      * Has this person recorded money, for a receipt to name?
      */

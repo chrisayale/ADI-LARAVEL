@@ -1,923 +1,167 @@
-{{-- resources/views/admin/payments/collect.blade.php --}}
 @extends('layouts.app')
 
-@section('title', __('collect_loan_payment'))
+@section('title', __('pc_title') . ' - ADI-digital')
 
-@section('styles')
+@include('admin.loans.partials.styles')
+@include('admin.partials.list-styles')
+@include('partials.form-styles')
+
+@php
+    $money = fn ($amount) => number_format($amount, 0, ',', ' ');
+    $owed = fn ($repayments) => $repayments->sum(fn ($repayment) => max(0, $repayment->effective_amount_due - $repayment->amount_paid));
+    $all = $loans->flatMap->repayments;
+    $late = $all->filter(fn ($repayment) => $repayment->due_date < today());
+    // Ready to record: what is late or due today on the first loan concerned, else its next installment
+    $first = $loans->first(fn ($loan) => $loan->repayments->first()->due_date <= today()) ?? $loans->first();
+    $ready = $first ? ($first->repayments->filter(fn ($repayment) => $repayment->due_date <= today())->pluck('id')->all() ?: [$first->repayments->first()->id]) : [];
+    $ticked = session()->hasOldInput() ? array_map('intval', (array) old('repayment_ids')) : $ready;
+@endphp
+
+@push('styles')
 <style>
-    /* QR Scanner Modal Styles */
-    #qr-reader {
-        width: 100%;
-        max-width: 400px;
-        margin: 0 auto;
-    }
-    #qr-reader video {
-        width: 100% !important;
-        border-radius: 8px;
-    }
-    .qr-scanner-overlay {
-        position: relative;
-    }
-    .qr-scanner-overlay::before {
-        content: '';
-        position: absolute;
-        top: 0; left: 0; right: 0; bottom: 0;
-        border: 3px solid rgba(78, 115, 223, 0.8);
-        border-radius: 8px;
-        box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);
-        pointer-events: none;
-        z-index: 10;
-    }
-
-    /* Responsive table styles */
-    @media (max-width: 767.98px) {
-        .table-responsive-custom table thead {
-            display: none;
-        }
-
-        .table-responsive-custom table tbody tr {
-            display: block;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            margin-bottom: 12px;
-            background: #fff;
-        }
-
-        .table-responsive-custom table tbody td {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 16px;
-            border-bottom: 1px solid #f1f5f9;
-        }
-
-        .table-responsive-custom table tbody td:last-child {
-            border-bottom: none;
-        }
-
-        .table-responsive-custom table tbody td::before {
-            content: attr(data-label);
-            font-weight: 600;
-            font-size: 0.75rem;
-            color: #64748b;
-            text-transform: uppercase;
-        }
-    }
-
-    /* Touch-friendly buttons on mobile */
-    @media (max-width: 767.98px) {
-        .btn {
-            min-height: 44px;
-        }
-        .btn-sm {
-            min-height: 36px;
-        }
-        .btn-lg {
-            min-height: 52px;
-        }
-        .form-control {
-            min-height: 44px;
-        }
-        .form-select {
-            min-height: 44px;
-        }
-    }
+    .pc .la-table td:first-child { width: 52px; }
+    .pc input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--green); cursor: pointer; }
+    .pc tr:has(:checked) { background: #f4faeb; }
+    .pc label.pc-all { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; cursor: pointer; }
+    .pc-pen { margin: 12px 0 0; padding: 12px 16px; border-radius: 10px; background: #fff7dd; color: #6b5100; }
+    .pc .fm-side dl { margin: 14px 0 18px; } .pc .fm-side dl div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .pc .fm-side dt { font-weight: 400; color: var(--muted); } .pc .fm-side dd { margin: 0; font-weight: 700; white-space: nowrap; }
+    .pc .fm-side p { margin: 0 0 16px; } .pc .fm-side .sd-btn { width: 100%; } .pc .sd-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .pc #amount { font-size: 1.35rem; font-weight: 700; }
+    #overpaymentHint { display: block; margin-top: 6px; } #overpaymentHint.text-info { color: #0b5a2f !important; } #overpaymentHint.text-danger { color: #b42318 !important; }
+    @media (max-width: 640px) { .sd .pc .la-table td:first-child { width: auto; display: flex; } .sd .pc .la-table td:first-child::before { content: attr(data-label); color: #17231c; font-weight: 700; } }
 </style>
-@endsection
+@endpush
 
 @section('content')
-<div class="container-fluid px-4 py-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h3 class="card-title mb-0">{{ __('collect_loan_payment') }}</h3>
-                </div>
-                <div class="card-body">
-                    <!-- Member Search -->
-                    <div class="row mb-4">
-                        <div class="col-12">
-                            <form method="GET" action="{{ route('admin.payments.collect') }}" class="mb-4">
-                                <div class="input-group input-group-lg flex-column flex-md-row">
-                                    <input type="text"
-                                           name="search"
-                                           id="search-input"
-                                           class="form-control mb-2 mb-md-0"
-                                           placeholder="{{ __('search_payment_member_placeholder') }}"
-                                           value="{{ $search }}"
-                                           autofocus>
-                                    <div class="input-group-append d-flex flex-wrap gap-2">
-                                        <button type="button" class="btn btn-outline-primary d-flex align-items-center justify-content-center px-4" id="btn-qr-scanner"
-                                                title="Scanner le QR Code du membre" data-toggle="tooltip"
-                                                style="min-width: 56px; min-height: 44px;">
-                                            <i class="fas fa-qrcode fa-lg"></i>
-                                        </button>
-                                        <button class="btn btn-success d-flex align-items-center px-4" type="submit"
-                                                style="min-height: 44px;">
-                                            <i class="fas fa-search mr-2"></i> {{ __('find_member') }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-
-                    @if(isset($member))
-                        <!-- Member Info -->
-                        <div class="alert alert-info">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <h5><i class="fas fa-user"></i> {{ $member->name }}</h5>
-                                    <p class="mb-1"><strong>{{ __('membership_number') }}:</strong> {{ $member->membership_number }}</p>
-                                    <p class="mb-1"><strong>{{ __('phone') }}:</strong> {{ $member->phone }}</p>
-                                </div>
-                                <div class="col-md-6 text-md-right">
-                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="refreshMemberSummary({{ $member->id }})">
-                                        <i class="fas fa-sync-alt"></i> {{ __('refresh') }}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        @if($loans->isEmpty())
-                            <div class="alert alert-warning">
-                                <i class="fas fa-exclamation-triangle"></i>
-                                {{ __('no_active_loans_found_for_member') }}
-                            </div>
-                        @else
-                            <!-- Active Loans -->
-                            @foreach($loans as $loan)
-                                <div class="card mb-3 border-{{ $loan->repayments->where('due_date', '<', today())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }}">
-                                    <div class="card-header bg-{{ $loan->repayments->where('due_date', '<', today())->where('status', '!=', 'paid')->count() > 0 ? 'danger' : 'success' }} text-white">
-                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                            <h5 class="mb-0">
-                                                <i class="fas fa-file-invoice"></i>
-                                                {{ __('loan') }} #{{ $loan->application_number }}
-                                            </h5>
-                                            <span class="badge bg-light text-dark">
-                                                {{ __('balance') }}: {{ number_format($loan->repayments->sum('effective_amount_due') - $loan->repayments->sum('amount_paid'), 2) }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="table-responsive table-responsive-custom">
-                                            <table class="table table-sm table-hover">
-                                                <thead class="table-light">
-                                                    <tr>
-                                                        <th width="50" data-label="{{ __('select') }}">
-                                                            <input type="checkbox"
-                                                                   class="select-all"
-                                                                   data-loan="{{ $loan->id }}">
-                                                        </th>
-                                                        <th data-label="{{ __('installment') }}">{{ __('installment') }}</th>
-                                                        <th data-label="{{ __('due_date') }}">{{ __('due_date') }}</th>
-                                                        <th data-label="{{ __('amount_due') }}">{{ __('amount_due') }}</th>
-                                                        <th data-label="{{ __('amount_paid') }}">{{ __('amount_paid') }}</th>
-                                                        <th data-label="{{ __('balance') }}">{{ __('balance') }}</th>
-                                                        <th data-label="{{ __('status') }}">{{ __('status') }}</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach($loan->repayments as $repayment)
-                                                        @php
-                                                            $effectiveDue = $repayment->effective_amount_due;
-                                                            $balance = $effectiveDue - $repayment->amount_paid;
-                                                            $isOverdue = $repayment->due_date < today() && $repayment->status != 'paid';
-                                                        @endphp
-                                                        @if($balance > 0)
-                                                        <tr class="{{ $isOverdue ? 'table-danger' : '' }}">
-                                                            <td data-label="{{ __('select') }}">
-                                                                <input type="checkbox"
-                                                                       class="repayment-checkbox loan-{{ $loan->id }}"
-                                                                       name="repayments[]"
-                                                                       value="{{ $repayment->id }}"
-                                                                       data-amount="{{ $balance }}"
-                                                                       data-loan="{{ $loan->id }}"
-                                                                       style="min-width: 18px; min-height: 18px;">
-                                                            </td>
-                                                            <td data-label="{{ __('installment') }}">{{ $repayment->installment_number }}</td>
-                                                            <td data-label="{{ __('due_date') }}">{{ $repayment->due_date->format('d/m/Y') }}</td>
-                                                            <td data-label="{{ __('amount_due') }}">{{ number_format($effectiveDue, 2) }}</td>
-                                                            <td data-label="{{ __('amount_paid') }}">{{ number_format($repayment->amount_paid, 2) }}</td>
-                                                            <td class="font-weight-bold" data-label="{{ __('balance') }}">{{ number_format($balance, 2) }}</td>
-                                                            <td data-label="{{ __('status') }}">
-                                                                @if($repayment->status == 'paid')
-                                                                    <span class="badge bg-success">{{ translate_status('paid') }}</span>
-                                                                @elseif($repayment->status == 'partial')
-                                                                    <span class="badge bg-warning">{{ translate_status('partial') }}</span>
-                                                                @elseif($isOverdue)
-                                                                    <span class="badge bg-danger">{{ translate_status('overdue') }}</span>
-                                                                @else
-                                                                    <span class="badge bg-secondary">{{ translate_status('pending') }}</span>
-                                                                @endif
-                                                            </td>
-                                                        </tr>
-                                                        @endif
-                                                    @endforeach
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-
-                            <!-- Payment Form -->
-                            <div class="card mt-4 border-primary">
-                                <div class="card-header bg-primary text-white">
-                                    <h5 class="mb-0"><i class="fas fa-money-bill-wave"></i> {{ __('process_payment') }}</h5>
-                                </div>
-                                <div class="card-body">
-                                    <form method="POST" action="{{ route('admin.payments.process') }}" id="paymentForm">
-                                        @csrf
-                                        <input type="hidden" name="user_id" value="{{ $member->id }}">
-                                        <div id="selectedRepayments"></div>
-
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label>{{ __('selected_installments') }}</label>
-                                                    <div class="form-control bg-light" id="selectedCount">0</div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label>{{ __('total_amount_due') }}</label>
-                                                    <div class="form-control bg-light font-weight-bold" id="totalAmount">0.00</div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="row g-3">
-                                            <div class="col-12 col-md-6">
-                                                <div class="form-group">
-                                                    <label for="amount">{{ __('payment_amount') }} *</label>
-                                                    <div class="input-group">
-                                                        <span class="input-group-text">CDF</span>
-                                                        <input type="number"
-                                                               name="amount"
-                                                               id="amount"
-                                                               class="form-control form-control-lg"
-                                                               required
-                                                               step="0.01"
-                                                               style="min-height: 44px;">
-                                                    </div>
-                                                    @include('partials.overpayment-hint')
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="form-group">
-                                                    <label for="payment_method">{{ __('payment_method') }} *</label>
-                                                    <select name="payment_method" id="payment_method" class="form-control form-control-lg" required style="min-height: 44px;">
-                                                        <option value="cash">{{ __('cash') }}</option>
-                                                        <option value="bank_transfer">{{ __('bank_transfer') }}</option>
-                                                        <option value="mobile_money">{{ __('mobile_money') }}</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="row g-3">
-                                            <div class="col-12 col-md-6">
-                                                <div class="form-group">
-                                                    <label for="reference_number">{{ __('reference_number') }} ({{ __('optional') }})</label>
-                                                    <input type="text"
-                                                           name="reference_number"
-                                                           id="reference_number"
-                                                           class="form-control"
-                                                           placeholder="{{ __('msg_e_g_transaction_id_cheque_number') }}"
-                                                           style="min-height: 44px;">
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="form-group">
-                                                    <label for="notes">{{ __('notes') }} ({{ __('optional') }})</label>
-                                                    <input type="text"
-                                                           name="notes"
-                                                           id="notes"
-                                                           class="form-control"
-                                                           placeholder="{{ __('any_additional_notes') }}"
-                                                           style="min-height: 44px;">
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="row g-3 mt-3">
-                                            <div class="col-12">
-                                                <button type="submit" class="btn btn-success btn-lg w-100" id="submitBtn" disabled style="min-height: 52px;">
-                                                    <i class="fas fa-check-circle"></i> {{ __('process_payment') }}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        @endif
-                    @elseif($search)
-                        <div class="alert alert-warning">
-                            <i class="fas fa-exclamation-circle"></i>
-                            {{ __('no_member_found_with_search') }} "{{ $search }}". {{ __('please_try_again') }}.
-                        </div>
-                    @else
-                        <div class="text-center py-5">
-                            <i class="fas fa-hand-holding-usd fa-4x text-muted mb-3"></i>
-                            <h4>{{ __('search_member_to_collect') }}</h4>
-                            <p class="text-muted">{{ __('enter_membership_number_above') }}</p>
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
+<div class="sd">
+    <div class="sd-head">
+        <div><h1>{{ __('pc_title') }}</h1><p>{{ __('pc_intro') }}</p></div>
+        <a class="sd-btn light" href="{{ route('admin.payments.history') }}"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>{{ __('pc_history') }}</a>
     </div>
+
+    @if ($errors->any())<p class="la-error" role="alert">{{ $errors->first() }}</p>@endif
+
+    @include('admin.partials.member-search', ['action' => 'admin.payments.collect'])
+
+    @if ($member)
+        @include('admin.loans.partials.figures', ['figures' => [
+            __('pc_left') => [$owed($all), 'CDF'],
+            __('pc_late') => [$owed($late), 'CDF'],
+            __('pc_savings') => [$savings, 'CDF'],
+        ], 'errors' => new \Illuminate\Support\ViewErrorBag])
+
+        @if ($loans->isEmpty())
+            <div class="sd-box">@include('admin.loans.partials.empty', ['action' => 'admin.payments.collect', 'icon' => 'fa-circle-check', 'title' => __('pc_no_loan'), 'text' => __('pc_no_loan_text'), 'filtered' => false])</div>
+        @else
+            <div class="fm pc">
+                <div>
+                    @foreach ($loans as $loan)
+                        <section class="sd-box">
+                            <div class="sd-top">
+                                <div><h2>{{ __('pc_loan', ['number' => $loan->application_number ?? $loan->id]) }}</h2><span class="la-sub">{{ trans_choice('pc_installments', $loan->repayments->count(), ['count' => $loan->repayments->count()]) }} · {{ $money($owed($loan->repayments)) }} CDF</span></div>
+                                <label class="pc-all"><input type="checkbox" class="select-all" data-loan="{{ $loan->id }}">{{ __('pc_all') }}</label>
+                            </div>
+                            <table class="la-table">
+                                <thead><tr><th></th><th>{{ __('pc_date') }}</th><th class="num">{{ __('pc_planned') }}</th><th class="num">{{ __('pc_paid') }}</th><th class="num">{{ __('pc_balance') }}</th></tr></thead>
+                                <tbody>
+                                    @foreach ($loan->repayments as $repayment)
+                                        @php $balance = round(max(0, $repayment->effective_amount_due - $repayment->amount_paid), 2); $days = (int) round($repayment->due_date->copy()->startOfDay()->diffInDays(today())); @endphp
+                                        @continue($balance <= 0)
+                                        <tr>
+                                            <td data-label="{{ __('ph_number', ['number' => $repayment->installment_number]) }}"><input type="checkbox" class="repayment-checkbox loan-{{ $loan->id }}" name="repayment_ids[]" form="payment-form" value="{{ $repayment->id }}" data-amount="{{ $balance }}" data-loan="{{ $loan->id }}" aria-label="{{ __('pc_pick', ['number' => $repayment->installment_number]) }}" @checked(in_array($repayment->id, $ticked))></td>
+                                            <td data-label="{{ __('pc_date') }}"><div>{{ $repayment->due_date->format('d/m/Y') }}
+                                                @if ($repayment->due_date < today())<br><span class="ul-late">{{ __('lo_late_since', ['count' => $days]) }}</span>@elseif ($repayment->due_date->isToday())<span class="la-sub">{{ __('pc_is_today') }}</span>@endif</div></td>
+                                            <td data-label="{{ __('pc_planned') }}" class="num">{{ $money($repayment->effective_amount_due) }}</td>
+                                            <td data-label="{{ __('pc_paid') }}" class="num">{{ $money($repayment->amount_paid) }}</td>
+                                            <td data-label="{{ __('pc_balance') }}" class="num"><strong class="money">{{ $money($balance) }} CDF</strong></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                            @if ($loan->repayments->sum('unpaid_penalty') > 0)<p class="pc-pen">{{ __('pc_penalties', ['amount' => $money($loan->repayments->sum('unpaid_penalty'))]) }}</p>@endif
+                        </section>
+                    @endforeach
+                </div>
+                <form class="sd-box fm-side" id="payment-form" method="POST" action="{{ route('admin.payments.process') }}">
+                    @csrf
+                    <input type="hidden" name="user_id" value="{{ $member->id }}">
+                    <h2>{{ __('pc_form') }}</h2>
+                    <dl><div><dt>{{ __('pc_selected') }}</dt><dd id="count">0</dd></div><div><dt>{{ __('pc_total') }}</dt><dd id="total">0 CDF</dd></div></dl>
+                    <p><label for="amount">{{ __('pc_received') }}</label><input class="fm-input" type="number" id="amount" name="amount" step="0.01" min="0.01" inputmode="decimal" required value="{{ old('amount') }}">@include('partials.overpayment-hint')</p>
+                    <p><label for="payment_method">{{ __('payment_method') }}</label><select class="fm-input" id="payment_method" name="payment_method" required>@foreach (['cash', 'mobile_money', 'bank_transfer'] as $method)<option value="{{ $method }}" @selected(old('payment_method') === $method)>{{ __($method) }}</option>@endforeach</select></p>
+                    <p id="reference-row"><label for="reference_number">{{ __('pc_reference') }} <small>({{ __('pc_optional') }})</small></label><input class="fm-input" id="reference_number" name="reference_number" maxlength="100" placeholder="{{ __('pc_reference_hint') }}" value="{{ old('reference_number') }}"></p>
+                    <p><label for="notes">{{ __('pc_notes') }} <small>({{ __('pc_optional') }})</small></label><input class="fm-input" id="notes" name="notes" maxlength="500" value="{{ old('notes') }}"></p>
+                    <button type="submit" class="sd-btn" id="save" disabled><i class="fas fa-check" aria-hidden="true"></i>{{ __('pc_save') }}</button>
+                </form>
+            </div>
+        @endif
+    @elseif ($search === '')
+        @include('admin.loans.partials.figures', ['figures' => [
+            __('pc_today') => [$receivedToday, 'CDF'],
+            __('pc_count') => $paymentsToday,
+            __('pc_expected') => [$expected, 'CDF'],
+            __('pc_people') => $dueCount,
+        ], 'errors' => new \Illuminate\Support\ViewErrorBag])
+        <section class="sd-box">
+            <h2>{{ __('pc_due') }}</h2>
+            @if ($dueLoans->isEmpty())<p class="sd-done"><i class="fas fa-circle-check" aria-hidden="true"></i>{{ __('pc_due_none') }}</p>
+            @else
+                @if ($dueCount > $dueLoans->count())<p class="ul-count">{{ __('pc_due_more', ['shown' => $dueLoans->count(), 'total' => $dueCount]) }}</p>@endif
+                <table class="la-table">
+                    <thead><tr><th>{{ __('ad_member') }}</th><th>{{ __('zone') }}</th><th>{{ __('pc_date') }}</th><th class="num">{{ __('pc_amount_due') }}</th><th><span class="visually-hidden">{{ __('actions') }}</span></th></tr></thead>
+                    <tbody>
+                        @foreach ($dueLoans as $loan)
+                            <tr>
+                                <td data-label="{{ __('ad_member') }}"><div><a href="{{ route('admin.users.show', $loan->user_id) }}">{{ $loan->user?->name ?? __('ad_deleted') }}</a><span class="la-sub">{{ $loan->user?->membership_number }}</span></div></td>
+                                <td data-label="{{ __('zone') }}">{{ $loan->user?->zone?->name ?? '-' }}</td>
+                                <td data-label="{{ __('pc_date') }}">@if ($loan->late_days)<div><span class="ul-late">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span><span class="la-sub">{{ __('pc_since', ['date' => \Carbon\Carbon::parse($loan->late_since)->format('d/m/Y')]) }}</span></div>@else{{ __('pc_is_today') }}@endif</td>
+                                <td data-label="{{ __('pc_amount_due') }}" class="num"><strong class="money">{{ $money($loan->due_now) }} CDF</strong></td>
+                                <td><div class="la-acts"><a class="sd-btn light" href="{{ route('admin.payments.collect', ['user_id' => $loan->user_id]) }}" aria-label="{{ __('pc_collect') }} {{ $loan->user?->name }}">{{ __('pc_collect') }}</a></div></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </section>
+    @endif
 </div>
 @endsection
 
 @push('scripts')
 <script src="{{ asset('js/card-scanner.js') }}?v={{ filemtime(public_path('js/card-scanner.js')) }}"></script>
+@if ($loans->isNotEmpty())
 <script>
-// ============================================
-// QR CODE / MANUAL MEMBER SELECTION HANDLERS
-// Global functions - must be defined outside document.ready for inline onclick handlers
-// ============================================
-let html5QrCodeScanner = null;
-let isScanning = false;
+    (function () {
+        const $id = (id) => document.getElementById(id), boxes = [...document.querySelectorAll('.repayment-checkbox')], alls = [...document.querySelectorAll('.select-all')];
+        const amount = $id('amount'), save = $id('save'), money = (value) => Math.round(value).toLocaleString('fr-FR').replace(/\s/g, '\u00a0');
+        let typed = amount.value !== ''; // an amount typed by hand is never replaced
 
-// QR Code Scanner Modal HTML
-const qrScannerModalHtml = `
-    <div class="modal fade" id="qrScannerModal" tabindex="-1" role="dialog" aria-labelledby="qrScannerModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
-            <div class="modal-content shadow-lg border-0 rounded-lg">
-                <div class="modal-header bg-primary text-white border-0 rounded-top-lg py-3 px-4">
-                    <h5 class="modal-title mb-0" id="qrScannerModalLabel"><i class="fas fa-qrcode mr-2"></i>{{ __('scan_member_qr_code') }}</h5>
-                    <button type="button" class="close text-white opacity-75 hover-opacity-100" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');" style="font-size: 1.5rem; line-height: 1;">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body p-4">
-                    <div id="qr-reader" class="mx-auto" style="width: 100%; max-width: 360px;"></div>
-                    <div class="mt-4 text-center">
-                        <div class="alert alert-info" id="qr-scanner-status" style="display: none;"></div>
-                        <div class="alert alert-warning" id="https-warning" style="display: none;">
-                            <i class="fas fa-exclamation-triangle mr-2"></i> <strong>HTTPS requis :</strong> La caméra nécessite une connexion sécurisée (HTTPS).
-                            <br>Sur localhost, utilisez <a href="#" onclick="showManualInputModal(); return false;" class="alert-link font-weight-bold">{{ __('manual_input') }}</a> ou configurez HTTPS local.
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 bg-light rounded-bottom-lg py-3 px-4">
-                    <div class="w-100 d-flex justify-content-between gap-2">
-                        <button type="button" class="btn btn-outline-secondary btn-lg px-4 py-2 rounded-pill shadow-sm" data-bs-dismiss="modal" onclick="stopQrScanner(); $('#qrScannerModal').modal('hide');">
-                            <i class="fas fa-times mr-2"></i>{{ __('cancel') }}
-                        </button>
-                        <button type="button" class="btn btn-primary btn-lg px-4 py-2 rounded-pill shadow-sm" onclick="showManualInputModal(); stopQrScanner();">
-                            <i class="fas fa-keyboard mr-2"></i>{{ __('manual_input') }}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-`;
-
-// Manual Input Modal HTML
-const manualInputModalHtml = `
-    <div class="modal fade" id="manualInputModal" tabindex="-1" role="dialog" aria-labelledby="manualInputModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
-            <div class="modal-content shadow-lg border-0 rounded-lg">
-                <div class="modal-header bg-secondary text-white border-0 rounded-top-lg py-3 px-4">
-                    <h5 class="modal-title mb-0" id="manualInputModalLabel"><i class="fas fa-keyboard mr-2"></i>{{ __('manual_qr_code_entry') }}</h5>
-                    <button type="button" class="close text-white opacity-75 hover-opacity-100" data-bs-dismiss="modal" aria-label="{{ __('close') }}" onclick="$('#manualInputModal').modal('hide');" style="font-size: 1.5rem; line-height: 1;">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body p-4">
-                    <div class="form-group">
-                        <label for="manual_qr_code" class="font-weight-bold text-gray-700 mb-2">{{ __('membership_number_or_qr') }}</label>
-                        <input type="text" class="form-control form-control-lg text-center border-0 shadow-sm rounded-lg py-3" id="manual_qr_code"
-                               placeholder="Ex: MEM-2024-001" autocomplete="off" autofocus
-                               style="font-size: 1.25rem; letter-spacing: 0.1em;">
-                        <small class="text-muted d-block mt-2">{{ __('enter_member_number_or_qr') }}</small>
-                    </div>
-                    <div class="alert alert-info mt-3" id="manual-input-status" style="display: none;"></div>
-                </div>
-                <div class="modal-footer border-0 bg-light rounded-bottom-lg py-3 px-4">
-                    <div class="w-100 d-flex justify-content-between gap-2">
-                        <button type="button" class="btn btn-outline-secondary btn-lg px-4 py-2 rounded-pill shadow-sm" data-bs-dismiss="modal" onclick="$('#manualInputModal').modal('hide');">
-                            <i class="fas fa-times mr-2"></i>{{ __('cancel') }}
-                        </button>
-                        <button type="button" class="btn btn-primary btn-lg px-4 py-2 rounded-pill shadow-sm" onclick="searchMemberByManualCode()">
-                            <i class="fas fa-search mr-2"></i>{{ __('search') }}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-`;
-
-// Global function: Show manual input modal
-function showManualInputModal() {
-    $('#manualInputModal').modal('show');
-    setTimeout(() => {
-        const input = document.getElementById('manual_qr_code');
-        if (input) input.focus();
-    }, 300);
-}
-
-// Global function: Stop QR scanner
-function stopQrScanner() {
-    if (html5QrCodeScanner && isScanning) {
-        html5QrCodeScanner.clear().catch(err => console.warn('QR Scanner clear error:', err));
-        isScanning = false;
-    }
-    $('#qrScannerModal').modal('hide');
-}
-
-// Global function: Search member by manual code input
-function searchMemberByManualCode() {
-    const input = document.getElementById('manual_qr_code');
-    const statusDiv = document.getElementById('manual-input-status');
-    const qrCode = input?.value?.trim();
-
-    if (!qrCode) {
-        if (statusDiv) {
-            statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> {{ __('enter_member_code') }}';
-            statusDiv.className = 'alert alert-warning';
-            statusDiv.style.display = 'block';
+        function refresh() {
+            const chosen = boxes.filter(box => box.checked), total = Number(chosen.reduce((sum, box) => sum + Number(box.dataset.amount), 0).toFixed(2));
+            if (!typed) amount.value = total || '';
+            const value = Number(amount.value) || 0, balance = loanBalance(chosen.map(box => box.dataset.loan));
+            $id('count').textContent = chosen.length;
+            $id('total').textContent = money(total) + '\u00a0CDF';
+            alls.forEach(all => { const own = boxes.filter(box => box.dataset.loan === all.dataset.loan); all.checked = own.every(box => box.checked); all.indeterminate = !all.checked && own.some(box => box.checked); });
+            showOverpaymentHint(value, total, balance); // the excess goes to the next installments
+            save.disabled = !(value > 0 && chosen.length && value <= balance);
+            save.title = chosen.length ? '' : {{ Js::from(__('pc_tick')) }};
         }
-        input?.focus();
-        return;
-    }
-
-    if (statusDiv) {
-        statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> {{ __('searching_member') }}...';
-        statusDiv.className = 'alert alert-info';
-        statusDiv.style.display = 'block';
-    }
-
-    fetch('{{ route("admin.loans.find-member-qr") }}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Accept': 'application/json'
-        },
-        body: JSON.stringify({ qr_code: qrCode })
-    })
-    .then(response => {
-        if (!response.ok) {
-            let errorMsg = '';
-            switch (response.status) {
-                case 404:
-                    errorMsg = '{{ __('route_not_found') }}';
-                    break;
-                case 422:
-                    errorMsg = '{{ __('invalid_data_sent') }}';
-                    break;
-                case 500:
-                    errorMsg = '{{ __('server_error') }}';
-                    break;
-                case 419:
-                    errorMsg = '{{ __('session_expired') }}';
-                    break;
-                default:
-                    errorMsg = '{{ __('server_communication_error') }} (' + response.status + ').';
-            }
-            return response.json().catch(() => ({})).then(err => {
-                throw new Error(errorMsg + (err.message ? ' - ' + err.message : ''));
-            });
-        }
-        return response.json();
-    })
-    .then(data => {
-        if (data.success && data.member) {
-            selectMember(data.member);
-            $('#manualInputModal').modal('hide');
-            showToast('success', '{{ __('member_found') }} ' + data.member.name);
-        } else {
-            throw new Error(data.message || '{{ __('member_not_found') }}');
-        }
-    })
-    .catch(error => {
-        console.error('Manual Search error:', error);
-        let msg = error.message || '{{ __('search_error') }}';
-
-        if (msg.includes('{{ __('no_member_found_with_search') }}')) {
-            msg = '{{ __('no_member_found_verify') }}';
-        }
-
-        if (statusDiv) {
-            statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + msg;
-            statusDiv.className = 'alert alert-danger';
-            statusDiv.style.display = 'block';
-        }
-    });
-}
-
-// Global function: Check camera permission and HTTPS requirement
-function checkCameraPermission() {
-    const statusDiv = document.getElementById('qr-scanner-status');
-    const httpsWarning = document.getElementById('https-warning');
-    const readerDiv = document.getElementById('qr-reader');
-
-    // If elements don't exist, fail silently (modal not ready or not our modal)
-    if (!statusDiv || !httpsWarning || !readerDiv) {
-        console.debug('QR scanner modal elements not found');
-        return;
-    }
-
-    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const isSecureContext = window.isSecureContext || window.location.protocol === 'https:';
-
-    if (!isSecureContext && isLocalhost) {
-        // Show HTTPS warning
-        httpsWarning.style.display = 'block';
-        readerDiv.style.display = 'none';
-        statusDiv.style.display = 'none';
-        return;
-    } else {
-        httpsWarning.style.display = 'none';
-        readerDiv.style.display = 'block';
-    }
-
-    // Try to start scanner
-    startQrScanner();
-}
-
-// Global function: Start QR Code Scanner using html5-qrcode library
-function startQrScanner() {
-    if (isScanning) return;
-
-    // Check if html5-qrcode is available
-    if (typeof Html5QrcodeScanner === 'undefined') {
-        // Load the library dynamically
-        const script = document.createElement('script');
-        script.src = '{{ asset('vendor/html5-qrcode/html5-qrcode-2.3.8.min.js') }}';
-        script.onload = () => initQrScanner();
-        script.onerror = () => {
-            const statusDiv = document.getElementById('qr-scanner-status');
-            const readerDiv = document.getElementById('qr-reader');
-            if (statusDiv) {
-                statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> {{ __('scanner_load_error') }}';
-                statusDiv.style.display = 'block';
-            }
-            if (readerDiv) {
-                readerDiv.style.display = 'none';
-            }
-        };
-        document.head.appendChild(script);
-    } else {
-        initQrScanner();
-    }
-}
-
-// Global function: Initialize QR Scanner
-function initQrScanner() {
-    const readerDiv = document.getElementById('qr-reader');
-    const statusDiv = document.getElementById('qr-scanner-status');
-
-    if (!readerDiv) return;
-
-    // Check camera permission before initializing
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-            .then(stream => {
-                // Stop the test stream
-                stream.getTracks().forEach(track => track.stop());
-                initHtml5QrCodeScanner();
-            })
-            .catch(err => {
-                console.error('Camera access error:', err);
-                if (statusDiv) {
-                    let msg = '{{ __('camera_access_error') }} ';
-                    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-                        msg += '{{ __('camera_permission_denied') }}';
-                    } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-                        msg += '{{ __('no_camera_detected') }}';
-                    } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-                        msg += '{{ __('camera_in_use') }}';
-                    } else if (err.name === 'OverconstrainedError') {
-                        msg += '{{ __('camera_config_error') }}';
-                    } else {
-                        msg += '{{ __('error') }}: ' + err.message;
-                    }
-                    msg += ' <button type="button" class="btn btn-sm btn-outline-primary ml-2" onclick="showManualInputModal(); stopQrScanner();"><i class="fas fa-keyboard"></i> {{ __('manual_input') }}</button>';
-                    statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + msg;
-                    statusDiv.className = 'alert alert-danger';
-                    statusDiv.style.display = 'block';
-                }
-                if (readerDiv) {
-                    readerDiv.style.display = 'none';
-                }
-            });
-    } else {
-        // Fallback if getUserMedia not available
-        initHtml5QrCodeScanner();
-    }
-
-    function initHtml5QrCodeScanner() {
-        html5QrCodeScanner = CardScanner.mount('qr-reader', onQrScanSuccess, {{ Js::from(['photo' => __('lf_scan_photo'), 'photoError' => __('lf_scan_photo_error'), 'cameraError' => __('lf_scan_error')]) }});
-
-        isScanning = true;
-        if (statusDiv) statusDiv.style.display = 'none';
-        readerDiv.style.display = 'block';
-    }
-}
-
-// Global function: QR Scan Success Callback
-function onQrScanSuccess(decodedText, decodedResult) {
-    // Stop scanner after successful scan
-    stopQrScanner();
-
-    // Search for member
-    searchMemberByQrCode(decodedText);
-}
-
-// Global function: QR Scan Failure Callback
-function onQrScanFailure(error) {
-    // Silently handle scan failures (continuous scanning)
-    // Only show if it's a permission error
-    if (error && error.name === 'NotAllowedError') {
-        const statusDiv = document.getElementById('qr-scanner-status');
-        if (statusDiv) {
-            statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> {{ __('camera_access_denied') }}';
-            statusDiv.className = 'alert alert-danger';
-            statusDiv.style.display = 'block';
-        }
-        stopQrScanner();
-    }
-}
-
-// Global function: Search member by QR code (AJAX)
-function searchMemberByQrCode(qrCode) {
-    const statusDiv = document.getElementById('qr-scanner-status');
-    if (statusDiv) {
-        statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> {{ __('searching_member') }}...';
-        statusDiv.className = 'alert alert-info';
-        statusDiv.style.display = 'block';
-    }
-
-    fetch('{{ route("admin.loans.find-member-qr") }}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Accept': 'application/json'
-        },
-        body: JSON.stringify({ qr_code: qrCode })
-    })
-    .then(response => {
-        // Handle HTTP errors (404, 500, etc.) with user-friendly messages
-        if (!response.ok) {
-            let errorMsg = '';
-            switch (response.status) {
-                case 404:
-                    errorMsg = '{{ __('route_not_found') }}';
-                    break;
-                case 422:
-                    errorMsg = '{{ __('invalid_data_sent') }}';
-                    break;
-                case 500:
-                    errorMsg = '{{ __('server_error') }}';
-                    break;
-                case 419:
-                    errorMsg = '{{ __('session_expired') }}';
-                    break;
-                default:
-                    errorMsg = '{{ __('server_communication_error') }} (' + response.status + ').';
-            }
-            return response.json().catch(() => ({})).then(err => {
-                throw new Error(errorMsg + (err.message ? ' - ' + err.message : ''));
-            });
-        }
-        return response.json();
-    })
-    .then(data => {
-        if (data.success && data.member) {
-            selectMember(data.member);
-            $('#qrScannerModal').modal('hide');
-            showToast('success', '{{ __('member_found') }} ' + data.member.name);
-        } else {
-            throw new Error(data.message || '{{ __('member_not_found') }}');
-        }
-    })
-    .catch(error => {
-        console.error('QR Search error:', error);
-        let msg = error.message || '{{ __('search_error') }}';
-
-        // Don't show technical 404 message for "member not found" (that's expected)
-        if (msg.includes('{{ __('no_member_found_with_search') }}')) {
-            msg = '{{ __('no_member_found_verify') }}';
-        }
-
-        if (statusDiv) {
-            statusDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + msg;
-            statusDiv.className = 'alert alert-danger';
-            statusDiv.style.display = 'block';
-        }
-        // Don't hide modal, let user retry or switch to manual
-    });
-}
-
-// Global function: Fill search input and submit form
-function selectMember(member) {
-    const searchInput = document.getElementById('search-input');
-    if (!searchInput) return;
-
-    // Fill the search input with membership number
-    searchInput.value = member.membership_number || member.id;
-
-    // Visual feedback
-    searchInput.classList.add('is-valid');
-    searchInput.classList.remove('is-invalid');
-    setTimeout(() => searchInput.classList.remove('is-valid'), 2000);
-
-    // Submit the form
-    const form = searchInput.closest('form');
-    if (form) {
-        form.submit();
-    }
-}
-
-// Global function: Toast notification helper
-function showToast(type, message) {
-    // Create toast if not exists
-    let toastContainer = document.getElementById('toast-container');
-    if (!toastContainer) {
-        toastContainer = document.createElement('div');
-        toastContainer.id = 'toast-container';
-        toastContainer.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999;';
-        document.body.appendChild(toastContainer);
-    }
-
-    const toast = document.createElement('div');
-    toast.className = `alert alert-${type === 'success' ? 'success' : 'danger'} alert-dismissible fade show`;
-    toast.style.cssText = 'min-width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);';
-    toast.innerHTML = `
-        ${message}
-        <button type="button" class="close" data-dismiss="alert">&times;</button>
-    `;
-    toastContainer.appendChild(toast);
-
-    // Auto remove after 4 seconds
-    setTimeout(() => {
-        if (toast.parentNode) {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }
-    }, 4000);
-}
-
-$(document).ready(function() {
-
-    // Check if we're on localhost (insecure context for camera)
-    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const isSecureContext = window.isSecureContext || window.location.protocol === 'https:';
-
-    // Inject modals into DOM
-    document.body.insertAdjacentHTML('beforeend', qrScannerModalHtml);
-    document.body.insertAdjacentHTML('beforeend', manualInputModalHtml);
-
-    // Open QR Scanner Modal
-    document.getElementById('btn-qr-scanner')?.addEventListener('click', function() {
-        $('#qrScannerModal').modal('show');
-    });
-
-    // Check camera permission and HTTPS requirement - called when modal is fully shown
-    $('#qrScannerModal').on('shown.bs.modal', function() {
-        checkCameraPermission();
-    });
-
-    // Clean up scanner when modals are hidden
-    $('#qrScannerModal').on('hidden.bs.modal', function() {
-        stopQrScanner();
-    });
-
-    $('#manualInputModal').on('hidden.bs.modal', function() {
-        const input = document.getElementById('manual_qr_code');
-        const statusDiv = document.getElementById('manual-input-status');
-        if (input) input.value = '';
-        if (statusDiv) {
-            statusDiv.style.display = 'none';
-            statusDiv.textContent = '';
-        }
-    });
-
-    // Explicit cancel button handlers (fallback for data-bs-dismiss)
-    document.querySelectorAll('#qrScannerModal .btn-secondary[data-bs-dismiss="modal"]').forEach(btn => {
-        btn.addEventListener('click', function() {
-            stopQrScanner();
-            $('#qrScannerModal').modal('hide');
+        // One payment is for one loan: ticking another loan leaves the first one
+        const only = (loan) => boxes.forEach(box => { if (box.dataset.loan !== loan) box.checked = false; });
+        boxes.forEach(box => box.addEventListener('change', () => { if (box.checked) only(box.dataset.loan); refresh(); }));
+        alls.forEach(all => all.addEventListener('change', () => { only(all.dataset.loan); boxes.forEach(box => { if (box.dataset.loan === all.dataset.loan) box.checked = all.checked; }); refresh(); }));
+        amount.addEventListener('input', () => { typed = amount.value !== ''; refresh(); });
+        const method = $id('payment_method'), reference = () => { $id('reference-row').hidden = method.value === 'cash'; };
+        method.addEventListener('change', reference); reference();
+        $id('payment-form').addEventListener('submit', (event) => {
+            if (!confirm({{ Js::from(__('pc_sure', ['name' => $member?->name])) }}.replace(':amount', money(Number(amount.value))))) { event.preventDefault(); return; }
+            save.disabled = true; // never record the same payment twice
         });
-    });
-
-    document.querySelectorAll('#manualInputModal .btn-secondary[data-bs-dismiss="modal"]').forEach(btn => {
-        btn.addEventListener('click', function() {
-            $('#manualInputModal').modal('hide');
-        });
-    });
-
-    // Allow Enter key in manual input
-    document.getElementById('manual_qr_code')?.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            searchMemberByManualCode();
-        }
-    });
-
-    // ============================================
-    // PAYMENT COLLECTION LOGIC
-    // ============================================
-    let selectedRepayments = new Map();
-
-    // ===============================
-    // Handle checkbox changes
-    // ===============================
-    $('.repayment-checkbox').change(function() {
-        const repaymentId = $(this).val();
-        const amount = parseFloat($(this).data('amount'));
-        const loanId = $(this).data('loan');
-
-        if ($(this).is(':checked')) {
-            // One payment is recorded on one loan
-            if ([...selectedRepayments.values()].some((value) => value.loanId !== loanId)) {
-                $(this).prop('checked', false);
-                $('#overpaymentHint').removeClass('text-info').addClass('text-danger').text(@json(__('payment_single_loan_only')));
-                return;
-            }
-
-            selectedRepayments.set(repaymentId, {
-                id: repaymentId,
-                amount: parseFloat(amount.toFixed(2)), // FIX rounding
-                loanId: loanId
-            });
-        } else {
-            selectedRepayments.delete(repaymentId);
-        }
-
-        updateSelectedInputs();
-        updateTotals();
-    });
-
-    // ===============================
-    // Select all per loan
-    // ===============================
-    $('.select-all').change(function() {
-        const loanId = $(this).data('loan');
-        const isChecked = $(this).is(':checked');
-
-        $(`.repayment-checkbox.loan-${loanId}`).each(function() {
-            $(this).prop('checked', isChecked).trigger('change');
-        });
-    });
-
-    // ===============================
-    // Update hidden inputs
-    // ===============================
-    function updateSelectedInputs() {
-        const container = $('#selectedRepayments');
-        container.empty();
-
-        selectedRepayments.forEach((value, key) => {
-            container.append(`<input type="hidden" name="repayment_ids[]" value="${key}">`);
-        });
-
-        $('#selectedCount').text(selectedRepayments.size);
-
-        $('#submitBtn').prop('disabled', selectedRepayments.size === 0);
-    }
-
-    // ===============================
-    // Update totals (SAFE MONEY CALCULATION)
-    // ===============================
-    function updateTotals() {
-        let total = 0;
-
-        selectedRepayments.forEach((value) => {
-            total = parseFloat((total + value.amount).toFixed(2)); // FIX
-        });
-
-        $('#totalAmount').text(total.toFixed(2));
-
-        validateAmount();
-    }
-
-    // ===============================
-    // Validate payment amount
-    // ===============================
-    function validateAmount() {
-        const amount = parseFloat((parseFloat($('#amount').val()) || 0).toFixed(2));
-        const selectedTotal = parseFloat($('#totalAmount').text()) || 0;
-        const balance = loanBalance([...selectedRepayments.values()].map((value) => value.loanId));
-        const valid = amount > 0 && amount <= balance;
-
-        // The excess over the selected installments is carried over to the next ones
-        $('#amount').attr('max', balance.toFixed(2));
-        $('#amount').toggleClass('is-invalid', !valid && $('#amount').val() !== '');
-        $('#submitBtn').prop('disabled', !valid);
-        showOverpaymentHint(amount, selectedTotal, balance);
-    }
-
-    $('#amount').on('input', validateAmount);
-
-});
+        window.addEventListener('pageshow', refresh);
+        refresh();
+    })();
 </script>
+@endif
 @endpush

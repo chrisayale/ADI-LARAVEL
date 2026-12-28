@@ -42,7 +42,7 @@ class UserController extends Controller
         $people = fn () => User::inCurrentSacco()->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'super_admin'));
         $members = fn () => $this->havingRole($people(), 'member');
 
-        $matching = $this->searchPeople($people(), $search)
+        $matching = $people()->matching($search)
             ->when($status, fn ($query) => $query->where('status', $status))
             ->when($zone === 'none', fn ($query) => $this->havingRole($query, 'member')->whereNull('zone_id'))
             // The members of the zone and its collectors
@@ -102,25 +102,6 @@ class UserController extends Controller
         };
     }
 
-    /** Every word must be found; a phone number is found however it is written. */
-    private function searchPeople($query, string $search)
-    {
-        if (preg_match('/^[\d\s+().-]+$/', $search) && strlen($digits = preg_replace('/^(00243|243|0)/', '', preg_replace('/\D/', '', $search))) >= 4) {
-            return $query->where(fn ($query) => $query->where('phone_number', 'like', "%{$digits}%")->orWhere('membership_number', 'like', '%' . trim($search) . '%'));
-        }
-
-        foreach (preg_split('/\s+/u', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) as $word) {
-            // Lower case on both sides: PostgreSQL makes a difference between "ALINE" and "aline"
-            $query->where(function ($query) use ($word) {
-                foreach (['name', 'email', 'membership_number', 'phone_number'] as $column) {
-                    $query->orWhereRaw("LOWER({$column}) LIKE ?", ["%{$word}%"]);
-                }
-            });
-        }
-
-        return $query;
-    }
-
     public function create()
     {
         $zones = Zone::where('sacco_id', auth()->user()->sacco_id ?? 1)
@@ -150,7 +131,7 @@ class UserController extends Controller
         'employment_date' => 'nullable|date',
         'position' => 'nullable|string|max:255',
         'collection_zone' => 'nullable|string|max:255',
-        'zone_id' => 'nullable|exists:zones,id',
+        'zone_id' => ['nullable', Zone::inCurrentSaccoRule()],
         'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         'auth_method' => 'required|in:password,pin',
     ]);
@@ -345,7 +326,7 @@ public function update(Request $request, User $user)
     if ($isRequest || $user->hasRole('member')) {
         $rules['membership_number'] = 'nullable|string|unique:users,membership_number,' . $user->id;
         $rules['membership_date'] = 'nullable|date';
-        $rules['zone_id'] = 'nullable|exists:zones,id';
+        $rules['zone_id'] = ['nullable', Zone::inCurrentSaccoRule()];
     } elseif ($user->hasRole('treasurer')) {
         $rules['employee_id'] = 'nullable|string|unique:users,employee_id,' . $user->id;
         $rules['employment_date'] = 'nullable|date';

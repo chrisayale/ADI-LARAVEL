@@ -229,7 +229,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::get('/savings', [AdminReportController::class, 'savings'])->name('savings');
         Route::get('/loans', [AdminReportController::class, 'loans'])->name('loans');
         Route::get('/financial-summary', [AdminReportController::class, 'financialSummary'])->name('financial-summary');
-        Route::get('/export', [AdminReportController::class, 'export'])->name('export');
     });
 
 

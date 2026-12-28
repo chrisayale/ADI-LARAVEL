@@ -25,6 +25,12 @@ class Zone extends Model
 
     protected $appends = ['collectors_count'];
 
+    /** The zone given in a form must be one of the current SACCO. */
+    public static function inCurrentSaccoRule(): \Illuminate\Validation\Rules\Exists
+    {
+        return \Illuminate\Validation\Rule::exists('zones', 'id')->where('sacco_id', \App\Support\TenantContext::id() ?? auth()->user()?->sacco_id);
+    }
+
     /**
      * Boot the model and register event listeners.
      */

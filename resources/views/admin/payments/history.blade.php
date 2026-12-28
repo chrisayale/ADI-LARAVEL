@@ -1,201 +1,54 @@
-{{-- resources/views/admin/payments/history.blade.php --}}
 @extends('layouts.app')
 
-@section('title', __('payment_history'))
+@section('title', __('ph_title') . ' - ADI-digital')
+
+@include('admin.loans.partials.styles')
+@include('admin.partials.list-styles')
+
+@php $money = fn ($amount) => number_format($amount, 0, ',', ' '); @endphp
 
 @section('content')
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">{{ __('payment_history') }}</h3>
-                    <div class="card-tools">
-                        <a href="{{ route('admin.payments.collect') }}" class="btn btn-success btn-sm">
-                            <i class="fas fa-plus"></i> {{ __('new_payment') }}
-                        </a>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <!-- Summary Cards -->
-                    <div class="row mb-4">
-                        <div class="col-md-4">
-                            <div class="small-box bg-info">
-                                <div class="inner">
-                                    <h3>{{ number_format($totalCollected, 2) }}</h3>
-                                    <p>{{ __('todays_collections') }}</p>
-                                </div>
-                                <div class="icon">
-                                    <i class="fas fa-calendar-day"></i>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="small-box bg-success">
-                                <div class="inner">
-                                    <h3>{{ $transactions->total() }}</h3>
-                                    <p>{{ __('total_transactions') }}</p>
-                                </div>
-                                <div class="icon">
-                                    <i class="fas fa-exchange-alt"></i>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="small-box bg-warning">
-                                <div class="inner">
-                                    <h3>{{ $transactions->count() }}</h3>
-                                    <p>{{ __('showing') }}</p>
-                                </div>
-                                <div class="icon">
-                                    <i class="fas fa-list"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+<div class="sd">
+    <div class="sd-head">
+        <div><h1>{{ __('ph_title') }}</h1><p>{{ __('ph_intro') }}</p></div>
+        <a class="sd-btn" href="{{ route('admin.payments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('ph_new') }}</a>
+    </div>
 
-                    <!-- Filters -->
-                    <div class="card mb-4">
-                        <div class="card-header">
-                            <h5 class="mb-0">{{ __('filter_payments') }}</h5>
-                        </div>
-                        <div class="card-body">
-                            <form method="GET" action="{{ route('admin.payments.history') }}">
-                                <div class="row">
-                                    <div class="col-md-3">
-                                        <div class="form-group">
-                                            <label>{{ __('date_from') }}</label>
-                                            <input type="date"
-                                                   name="date_from"
-                                                   class="form-control"
-                                                   value="{{ request('date_from') }}">
-                                        </div>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <div class="form-group">
-                                            <label>{{ __('date_to') }}</label>
-                                            <input type="date"
-                                                   name="date_to"
-                                                   class="form-control"
-                                                   value="{{ request('date_to') }}">
-                                        </div>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <div class="form-group">
-                                            <label>{{ __('member') }}</label>
-                                            <select name="user_id" class="form-control">
-                                                <option value="">{{ __('all_members') }}</option>
-                                                @foreach($members as $member)
-                                                    <option value="{{ $member->id }}" {{ request('user_id') == $member->id ? 'selected' : '' }}>
-                                                        {{ $member->name }} ({{ $member->membership_number }})
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <div class="form-group">
-                                            <label>{{ __('payment_method') }}</label>
-                                            <select name="payment_method" class="form-control">
-                                                <option value="">{{ __('all_methods') }}</option>
-                                                <option value="cash" {{ request('payment_method') == 'cash' ? 'selected' : '' }}>{{ __('cash') }}</option>
-                                                <option value="bank_transfer" {{ request('payment_method') == 'bank_transfer' ? 'selected' : '' }}>{{ __('bank_transfer') }}</option>
-                                                <option value="mobile_money" {{ request('payment_method') == 'mobile_money' ? 'selected' : '' }}>{{ __('mobile_money') }}</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row mt-2">
-                                    <div class="col-12">
-                                        <button type="submit" class="btn btn-primary">
-                                            <i class="fas fa-filter"></i> {{ __('apply_filters') }}
-                                        </button>
-                                        <a href="{{ route('admin.payments.history') }}" class="btn btn-secondary">
-                                            <i class="fas fa-times"></i> {{ __('clear') }}
-                                        </a>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
+    @include('admin.loans.partials.figures', ['figures' => [
+        __('sv_today') => [$today, 'CDF'],
+        __('sv_month') => [$month, 'CDF'],
+        __('ph_sum') => [$sum, 'CDF'],
+        __('ph_count') => $transactions->total(),
+    ]])
 
-                    <!-- Transactions Table -->
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-striped table-hover">
-                            <thead class="bg-success text-white">
-                                <tr>
-                                    <th>{{ __('receipt_number') }}</th>
-                                    <th>{{ __('date') }}</th>
-                                    <th>{{ __('member') }}</th>
-                                    <th>{{ __('loan') }} #</th>
-                                    <th>{{ __('amount') }}</th>
-                                    <th>{{ __('payment_method') }}</th>
-                                    <th>{{ __('reference_number') }}</th>
-                                    <th>{{ __('collected_by') }}</th>
-                                    <th>{{ __('actions') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($transactions as $transaction)
-                                <tr>
-                                    <td>
-                                        <strong>{{ $transaction->receipt_number }}</strong>
-                                    </td>
-                                    <td>{{ $transaction->payment_date->format('d/m/Y H:i') }}</td>
-                                    <td>
-                                        {{ $transaction->user->name }}
-                                        <br>
-                                        <small class="text-muted">{{ $transaction->user->membership_number }}</small>
-                                    </td>
-                                    <td>
-                                        @if($transaction->loanRepayment)
-                                            {{ $transaction->loanRepayment->loanApplication->application_number ?? __('n_a') }}
-                                            <br>
-                                            <small>{{ __('installment') }} #{{ $transaction->loanRepayment->installment_number }}</small>
-                                        @else
-                                            {{ __('n_a') }}
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <strong class="text-success">{{ number_format($transaction->amount, 2) }}</strong>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-{{ $transaction->payment_method == 'cash' ? 'success' : ($transaction->payment_method == 'bank_transfer' ? 'info' : 'warning') }}">
-                                            {{ $transaction->payment_method == 'cash' ? __('cash') : ($transaction->payment_method == 'bank_transfer' ? __('bank_transfer') : __('mobile_money')) }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $transaction->reference_number ?? __('n_a') }}</td>
-                                    <td>{{ $transaction->recorder->name }}</td>
-                                    <td>
-                                        <a href="{{ route('admin.payments.receipt', $transaction) }}"
-                                           class="btn btn-sm btn-info"
-                                           target="_blank"
-                                           title="{{ __('print_receipt') }}">
-                                            <i class="fas fa-print"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="9" class="text-center py-4">
-                                        <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
-                                        <p class="text-muted">{{ __('no_payment_transactions_found') }}</p>
-                                    </td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Pagination -->
-                    <div class="row mt-4">
-                        <div class="col-12">
-                            {{ $transactions->appends(request()->query())->links() }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="sd-box" id="list" style="scroll-margin-top: 110px">
+        @include('admin.loans.partials.filter', ['action' => 'admin.payments.history', 'hint' => __('ph_hint'), 'anchor' => '#list', 'dates' => ['date_from' => $from, 'date_to' => $to],
+            'hidden' => array_filter(['payment_method' => $method !== 'all' ? $method : null, 'user_id' => $userId])])
+        @include('admin.loans.partials.tabs', ['action' => 'admin.payments.history', 'param' => 'payment_method', 'current' => $method, 'anchor' => '#list', 'tabsLabel' => __('payment_method'),
+            'keep' => array_filter(['search' => $search, 'date_from' => $from, 'date_to' => $to, 'user_id' => $userId]),
+            'tabs' => ['all' => [__('ph_all'), $counts->sum()]] + collect($methods)->filter(fn ($name) => ($counts[$name] ?? 0) || $name === $method)->mapWithKeys(fn ($name) => [$name => [__($name), $counts[$name] ?? 0]])->all()])
+        @if ($transactions->isEmpty())
+            @include('admin.loans.partials.empty', ['action' => 'admin.payments.history', 'icon' => 'fa-receipt', 'title' => __('ph_none'), 'text' => __('ph_none_text')])
+        @else
+            <table class="la-table">
+                <thead><tr><th>{{ __('ad_member') }}</th><th class="num">{{ __('ph_paid') }}</th><th>{{ __('ph_when') }}</th><th>{{ __('ph_loan') }}</th><th>{{ __('ph_method') }}</th><th>{{ __('ph_by') }}</th><th><span class="visually-hidden">{{ __('actions') }}</span></th></tr></thead>
+                <tbody>
+                    @foreach ($transactions as $payment)
+                        @php $loan = $payment->loanRepayment?->loanApplication; @endphp
+                        <tr>
+                            <td data-label="{{ __('ad_member') }}"><div><a href="{{ route('admin.users.show', $payment->user_id) }}">{{ $payment->user?->name ?? __('ad_deleted') }}</a><span class="la-sub">{{ $payment->user?->membership_number }}</span></div></td>
+                            <td data-label="{{ __('ph_paid') }}" class="num"><div><strong class="money">{{ $money($payment->amount) }} CDF</strong>@if ($payment->status !== 'completed')<span class="la-sub la-warn">{{ translate_status($payment->status) }}</span>@endif</div></td>
+                            <td data-label="{{ __('ph_when') }}"><div class="la-nw">{{ $payment->payment_date->format('d/m/Y') }}<span class="la-sub">{{ $payment->created_at?->format('H:i') }}</span></div></td>
+                            <td data-label="{{ __('ph_loan') }}">@if ($loan)<div><a href="{{ route('admin.loans.show', $loan) }}">{{ $loan->application_number ?? $loan->id }}</a><span class="la-sub">{{ __('ph_number', ['number' => $payment->loanRepayment->installment_number]) }}</span></div>@else - @endif</td>
+                            <td data-label="{{ __('ph_method') }}"><div>{{ __($payment->payment_method) }}<span class="la-sub">{{ $payment->reference_number }}</span></div></td>
+                            <td data-label="{{ __('ph_by') }}">{{ $payment->recorder?->name ?? '-' }}</td>
+                            <td><div class="la-acts"><a class="sd-btn light" href="{{ route('admin.payments.receipt', $payment) }}" aria-label="{{ __('receipt') }} {{ $payment->receipt_number }}"><i class="fas fa-receipt" aria-hidden="true"></i>{{ __('receipt') }}</a></div></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @include('admin.loans.partials.pages', ['list' => $transactions])
+        @endif
     </div>
 </div>
 @endsection

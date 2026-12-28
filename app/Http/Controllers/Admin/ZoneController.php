@@ -3,47 +3,44 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Models\Zone;
+use App\Support\ZoneFigures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 
 class ZoneController extends Controller
 {
+    /** The zones, who collects there, and the members, savings and loans of each one. */
     public function index(Request $request)
     {
-        $saccoId = auth()->user()->sacco_id;
+        $search = is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
+        $status = in_array($request->query('status'), ['active', 'inactive'], true) ? $request->query('status') : 'all';
+        $need = in_array($request->query('need'), ['collector', 'member'], true) ? $request->query('need') : '';
+        $sort = in_array($request->query('sort'), ['members', 'savings', 'left'], true) ? $request->query('sort') : '';
 
-        // Statistics - all filtered by SACCO
-        $totalZones = Zone::where('sacco_id', $saccoId)->count();
-        $activeZones = Zone::where('sacco_id', $saccoId)->where('is_active', true)->count();
-        $inactiveZones = Zone::where('sacco_id', $saccoId)->where('is_active', false)->count();
-        $zonesWithCollectors = Zone::where('sacco_id', $saccoId)->has('collectors')->count();
+        $figures = ZoneFigures::all();
+        $none = (object) ['members' => 0, 'savings' => 0.0, 'left' => 0.0, 'late' => 0];
+        // A SACCO has a few dozen zones at most: one page is enough
+        $all = Zone::with('collectors')->orderBy('name')->get()->each(fn ($zone) => $zone->figures = $figures[$zone->id] ?? $none);
+        $needs = ['collector' => fn ($zone) => $zone->is_active && $zone->collectors->isEmpty(), 'member' => fn ($zone) => $zone->figures->members === 0];
+        $matching = $all->filter(fn ($zone) => $search === '' || str_contains(mb_strtolower("{$zone->name} {$zone->code} {$zone->description}"), mb_strtolower($search)))
+            ->when($need, fn ($zones) => $zones->filter($needs[$need]));
 
-        $query = Zone::where('sacco_id', $saccoId)
-            ->withCount('collectors');
-
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->has('status') && $request->status !== 'all') {
-            $query->where('is_active', $request->status === 'active');
-        }
-
-        $zones = $query->latest('created_at')->paginate(10);
-
-        return view('admin.zones.index', compact(
-            'zones',
-            'totalZones',
-            'activeZones',
-            'inactiveZones',
-            'zonesWithCollectors'
-        ));
+        return view('admin.zones.index', [
+            'zones' => $matching->when($status !== 'all', fn ($zones) => $zones->where('is_active', $status === 'active'))
+                ->when($sort, fn ($zones) => $zones->sortByDesc(fn ($zone) => $zone->figures->{$sort})),
+            'counts' => ['all' => $matching->count(), 'active' => $matching->where('is_active', true)->count(), 'inactive' => $matching->where('is_active', false)->count()],
+            'total' => $all->count(), 'members' => $figures->sum('members'), 'savings' => $figures->sum('savings'), 'left' => $figures->sum('left'),
+            'todo' => array_filter([
+                'late' => $figures->sum('late'),
+                'collector' => $all->filter($needs['collector'])->count(),
+                'homeless' => User::inCurrentSacco()->whereNull('zone_id')->whereHas('roles', fn ($roles) => $roles->where('name', 'member'))->count(),
+                'empty' => $all->filter($needs['member'])->count(),
+            ]),
+            'search' => $search, 'status' => $status, 'need' => $need, 'sort' => $sort, 'filtered' => $search !== '' || $need !== '',
+        ]);
     }
 
     public function create()

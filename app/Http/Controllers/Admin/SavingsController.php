@@ -15,92 +15,69 @@ use Illuminate\Support\Facades\Log;
 
 class SavingsController extends Controller
 {
-    /**
-     * Display a listing of all savings transactions
-     */
+    use Concerns\FindsMember;
+
+    /** All the deposits and withdrawals. */
     public function index(Request $request)
     {
-        $query = SavingsTransaction::with(['user', 'recorder']);
-
-        // Search by user
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by transaction type
-        if ($request->has('type') && $request->type != 'all') {
-            $query->where('transaction_type', $request->type);
-        }
-
-        // Filter by status
-        if ($request->has('status') && $request->status != 'all') {
-            $query->where('status', $request->status);
-        }
-
-        // Filter by date range
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('transaction_date', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('transaction_date', '<=', $request->date_to);
-        }
-
-        $transactions = $query->latest()->paginate(15)->withQueryString();
-
-        // Calculate summary statistics
-        $summary = [
-            'total_deposits' => SavingsTransaction::where('transaction_type', 'deposit')->where('status', 'approved')->sum('amount'),
-            'total_withdrawals' => SavingsTransaction::where('transaction_type', 'withdrawal')->where('status', 'approved')->sum('amount'),
-            'pending_count' => SavingsTransaction::where('status', 'pending')->count(),
-            'today_count' => SavingsTransaction::whereDate('transaction_date', today())->count(),
-            'today_amount' => SavingsTransaction::whereDate('transaction_date', today())->where('status', 'approved')->sum('amount'),
-        ];
-
-        return view('admin.savings.index', compact('transactions', 'summary'));
+        return $this->transactions($request, 'all');
     }
 
-    /**
-     * Show form to create new transaction with member selection
-     */
+    public function deposits(Request $request)
+    {
+        return $this->transactions($request, 'deposit');
+    }
+
+    public function withdrawals(Request $request)
+    {
+        return $this->transactions($request, 'withdrawal');
+    }
+
+    /** One list for the three pages: $kind is "all", "deposit" or "withdrawal". */
+    private function transactions(Request $request, string $kind)
+    {
+        $search = is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
+        $statuses = ['approved', 'pending', 'rejected'];
+        $status = in_array($request->query('status'), $statuses, true) ? $request->query('status') : 'all';
+        $type = $kind === 'all' && in_array($request->query('type'), ['deposit', 'withdrawal'], true) ? $request->query('type') : '';
+        [$from, $to] = $this->dates($request);
+
+        $all = fn () => SavingsTransaction::when($kind !== 'all', fn ($query) => $query->where('transaction_type', $kind));
+        $matching = $all()
+            ->when($type, fn ($query) => $query->where('transaction_type', $type))
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->whereHas('user', fn ($users) => $users->matching($search))
+                ->orWhereRaw('LOWER(transaction_number) LIKE ?', ['%' . mb_strtolower($search) . '%'])
+                ->orWhereRaw('LOWER(receipt_number) LIKE ?', ['%' . mb_strtolower($search) . '%'])))
+            ->when($from, fn ($query) => $query->whereDate('transaction_date', '>=', $from))
+            ->when($to, fn ($query) => $query->whereDate('transaction_date', '<=', $to));
+        $sum = fn (string $type, ?string $since = null) => (float) SavingsTransaction::where('status', 'approved')->where('transaction_type', $type)
+            ->when($since, fn ($query) => $query->whereDate('transaction_date', '>=', $since))->sum('amount');
+
+        return view('admin.savings.index', [
+            'transactions' => $matching->clone()->when($status !== 'all', fn ($query) => $query->where('status', $status))
+                ->with(['user', 'recorder'])->orderByDesc('transaction_date')->orderByDesc('id')->paginate(20)->withQueryString()->fragment('list'),
+            'counts' => $matching->clone()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
+            'figures' => $kind === 'all'
+                ? ['sv_balance' => $sum('deposit') - $sum('withdrawal'), 'ad_deposits' => $sum('deposit'), 'ad_withdrawals' => $sum('withdrawal')]
+                : ['sv_total' => $sum($kind), 'sv_month' => $sum($kind, today()->startOfMonth()->toDateString()), 'sv_today' => $sum($kind, today()->toDateString())],
+            'waiting' => $all()->where('status', 'pending')->count(),
+            'kind' => $kind, 'statuses' => $statuses, 'search' => $search, 'status' => $status, 'type' => $type, 'from' => $from, 'to' => $to,
+            'filtered' => $search !== '' || $type || $from || $to,
+        ]);
+    }
+
+    /** Choose a member, then record a deposit or a withdrawal. */
     public function create(Request $request)
     {
-        $members = User::inCurrentSacco()->role('member')
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get(['id', 'name', 'membership_number', 'email', 'phone_number']);
+        $found = $this->findMember($request, true);
+        $transactions = fn () => SavingsTransaction::where('user_id', $found['member']->id);
 
-        $selectedMember = null;
-        $recentTransactions = collect();
-        $currentBalance = 0;
-
-        // If a member is selected, load their info
-        if ($request->has('user_id') && $request->user_id) {
-            $selectedMember = User::inCurrentSacco()->with(['savingsTransactions' => function($q) {
-                $q->where('status', 'approved')->latest();
-            }])->find($request->user_id);
-
-            if ($selectedMember) {
-                $currentBalance = $selectedMember->total_savings;
-                $recentTransactions = $selectedMember->savingsTransactions()
-                    ->with('recorder')
-                    ->where('status', 'approved')
-                    ->latest()
-                    ->limit(10)
-                    ->get();
-            }
-        }
-
-        return view('admin.savings.create', compact(
-            'members',
-            'selectedMember',
-            'recentTransactions',
-            'currentBalance'
-        ));
+        return view('admin.savings.create', $found + ($found['member'] ? [
+            'balance' => (float) $found['member']->total_savings,
+            'waiting' => $transactions()->where('status', 'pending')->count(),
+            'recent' => $transactions()->with('recorder')->orderByDesc('transaction_date')->orderByDesc('id')->limit(6)->get(),
+        ] : []));
     }
 
     /**
@@ -293,88 +270,6 @@ class SavingsController extends Controller
         }
 
         return view('admin.savings.show', compact('saving', 'balanceBefore'));
-    }
-
-    /**
-     * Display deposits only
-     */
-    public function deposits(Request $request)
-    {
-        $query = SavingsTransaction::with(['user', 'recorder'])
-            ->where('transaction_type', 'deposit');
-
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->has('status') && $request->status != 'all') {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('transaction_date', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('transaction_date', '<=', $request->date_to);
-        }
-
-        $deposits = $query->latest()->paginate(15)->withQueryString();
-
-        $totalDeposits = SavingsTransaction::where('transaction_type', 'deposit')
-            ->where('status', 'approved')
-            ->sum('amount');
-
-        $todayDeposits = SavingsTransaction::where('transaction_type', 'deposit')
-            ->where('status', 'approved')
-            ->whereDate('transaction_date', today())
-            ->sum('amount');
-
-        return view('admin.savings.deposits', compact('deposits', 'totalDeposits', 'todayDeposits'));
-    }
-
-    /**
-     * Display withdrawals only
-     */
-    public function withdrawals(Request $request)
-    {
-        $query = SavingsTransaction::with(['user', 'recorder'])
-            ->where('transaction_type', 'withdrawal');
-
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->has('status') && $request->status != 'all') {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('transaction_date', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('transaction_date', '<=', $request->date_to);
-        }
-
-        $withdrawals = $query->latest()->paginate(15)->withQueryString();
-
-        $totalWithdrawals = SavingsTransaction::where('transaction_type', 'withdrawal')
-            ->where('status', 'approved')
-            ->sum('amount');
-
-        $todayWithdrawals = SavingsTransaction::where('transaction_type', 'withdrawal')
-            ->where('status', 'approved')
-            ->whereDate('transaction_date', today())
-            ->sum('amount');
-
-        return view('admin.savings.withdrawals', compact('withdrawals', 'totalWithdrawals', 'todayWithdrawals'));
     }
 
     /**

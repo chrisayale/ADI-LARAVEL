@@ -46,8 +46,8 @@
         .sd .la-table tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 20px; padding: 16px 0; border-top: 1px solid var(--line); }
         .sd .la-table td, .sd .la-table .num { padding: 0; border: 0; text-align: left; }
         .sd .la-table td::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: .86rem; }
-        .sd .la-table td:last-child { grid-column: 1 / -1; }
-        .sd .la-table td:last-child::before { content: none; }
+        .sd .la-table td:last-child:not([data-label]) { grid-column: 1 / -1; }
+        .sd .la-table td:last-child:not([data-label])::before { content: none; }
         .la-table .la-acts { justify-content: flex-start; }
         .la-table .la-bar { margin-left: 0; }
     }
@@ -63,7 +63,7 @@
         .la-filter > div, .la-filter > div:first-child, .la-filter .sd-btn { flex: 1 1 100%; }
         .la-tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -18px; padding: 4px 18px 8px; }
         .la-tabs a { flex: none; }
-        .sd .la-table td:last-child::before { content: none; }
+        .sd .la-table td:last-child:not([data-label])::before { content: none; }
         .la-acts, .la-acts form { flex: 1; }
         .la-acts .sd-btn { flex: 1; width: 100%; }
         .sd .la-table td::before { flex: none; }

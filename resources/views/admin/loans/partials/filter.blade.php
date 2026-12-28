@@ -1,4 +1,4 @@
-{{-- Search and period of a loan list. $action: route; $hidden: values kept; $selects: more lists [name => [label, choices, value]]; $hint: example in the search box; $blanks: first choice of a list; $anchor: place of the list on the page --}}
+{{-- Search and period of a loan list. $action: route; $hidden: values kept; $selects: more lists [name => [label, choices, value]]; $hint: example in the search box; $blanks: first choice of a list; $anchor: place of the list on the page; $dates: [date_from, date_to] --}}
 @php
     $selects ??= [];
 @endphp
@@ -21,6 +21,11 @@
                 @endforeach
             </select>
         </div>
+    @endisset
+    @isset($dates)
+        @foreach (['date_from' => __('sv_from'), 'date_to' => __('sv_to')] as $name => $label)
+            <div><label for="{{ $name }}">{{ $label }}</label><input type="date" id="{{ $name }}" name="{{ $name }}" value="{{ $dates[$name] ?? '' }}"></div>
+        @endforeach
     @endisset
     @foreach ($selects as $name => [$label, $choices, $current])
         <div>
