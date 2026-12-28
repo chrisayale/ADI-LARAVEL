@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\LoanApplication;
 use App\Models\LoanRepayment;
+use App\Models\PaymentTransaction;
 use App\Models\Sacco;
 use App\Models\SavingsTransaction;
 use App\Models\User;
@@ -85,16 +86,60 @@ class AdminDashboardTest extends TestCase
             ->assertViewHas('outstanding', 36000.0)
             ->assertViewHas('memberCount', 1)
             ->assertViewHas('lateCount', 1)
-            ->assertViewHas('todo', ['pending' => 2, 'verified' => 1, 'approved' => 1, 'savings' => 1])
+            ->assertViewHas('todo', ['pending' => 2, 'verified' => 1, 'approved' => 1, 'savings' => 1, 'follow' => 1])
             ->assertSee('17 000 CDF')->assertDontSee('999');
 
-        $this->assertDoesNotMatchRegularExpression('/\bad_[a-z]/', $page->getContent());
+        $this->assertDoesNotMatchRegularExpression('/\b(ad|db|ul|cl|zn|lo|sv|ph)_[a-z]+/', strip_tags(preg_replace('#<(script|style)\b.*?</\1>#s', '', $page->getContent())));
         $this->assertSame([$late->id], $page->viewData('lateLoans')->pluck('id')->all());
         $this->assertSame(10, $page->viewData('lateLoans')[0]->late_days);
         $months = $page->viewData('months');
-        $this->assertCount(6, $months);
-        $this->assertSame([80000.0, 30000.0], [$months[1]['deposits'], $months[2]['withdrawals']]);
-        $this->assertEquals(80000, array_sum(array_column($months, 'deposits')));
+        // Twelve months, so that the chart does not start again from nothing in January
+        $this->assertCount(12, $months);
+        $this->assertSame([20000.0, 80000.0, 30000.0], [$months[5]['deposits'], $months[7]['deposits'], $months[8]['withdrawals']]);
+        $this->assertEquals(100000, $months->sum('deposits'));
+
+        // Delays and installments: 26,000 left on the loan late for 10 days, 10,000 on the other
+        $this->assertEquals([26000, 1, 26000], [$page->viewData('lateLeft'), $page->viewData('ages')['month']->loans, $page->viewData('ages')['month']->left]);
+        $this->assertSame([0, 0], [$page->viewData('ages')['week']->loans, $page->viewData('ages')['more']->loans]);
+        $this->assertSame([['2026-06-15', 1, 10000.0], ['2026-06-20', 1, 10000.0]], $page->viewData('week')->map(fn ($day) => [$day->day->toDateString(), $day->installments, $day->left])->all());
+        $this->assertEquals((object) ['asked' => 40000.0, 'paid' => 14000.0, 'part' => 35], $page->viewData('month'));
+    }
+
+    public function test_the_money_is_counted_by_period_and_by_person(): void
+    {
+        $member = $this->user('member', $this->sacco);
+        $far = $this->user('member', Sacco::forceCreate(['name' => 'Autre', 'code' => 'TB0001', 'status' => 'active']));
+        [$first, $second] = [$this->user('collector', $this->sacco), $this->user('collector', $this->sacco)];
+        $pay = fn (User $from, User $by, float $amount, string $date, string $status = 'completed') => PaymentTransaction::forceCreate(['transaction_number' => uniqid('T'), 'receipt_number' => uniqid('R'), 'user_id' => $from->id, 'sacco_id' => $from->sacco_id,
+            'amount' => $amount, 'payment_type' => 'loan_repayment', 'payment_method' => 'cash', 'payment_date' => $date, 'recorded_by' => $by->id, 'status' => $status]);
+        $pay($member, $first, 3000, '2026-06-15');
+        $pay($member, $first, 2000, '2026-06-01');
+        $pay($member, $second, 9000, '2026-06-02');
+        $pay($member, $second, 700, '2026-05-31');
+        $pay($member, $second, 8000, '2026-06-02', 'pending');
+        $pay($far, $second, 99000, '2026-06-15');
+        $this->saving($member, 1000, 'deposit', '2026-06-15');
+        $this->saving($member, 400, 'withdrawal', '2026-05-01');
+        $this->loan($member, 'disbursed'); // 50,000 today
+
+        $page = $this->actingAs($this->admin)->get('/admin/dashboard')->assertOk();
+        $flows = $page->viewData('flows');
+        $this->assertEquals([3000, 1000, 50000, -46000], [$flows['today']['repaid'], $flows['today']['saved'], $flows['today']['lent'], $flows['today']['net']]);
+        $this->assertEquals([14000, -35000], [$flows['month']['repaid'], $flows['month']['net']]);
+        $this->assertEquals([700, 400, 300], [$flows['before']['repaid'], $flows['before']['withdrawn'], $flows['before']['net']]);
+        $this->assertEquals([[$second->id, 9000, 0], [$first->id, 5000, 3000], [$member->id, 1000, 1000]], $page->viewData('team')->map(fn ($line) => [$line->person->id, $line->month, $line->today])->all());
+        $this->assertEquals([50000, 14000], [$page->viewData('months')->last()['lent'], $page->viewData('months')->last()['repaid']]);
+        $this->assertCount(6, $page->viewData('operations')); // the one not completed and the other SACCO are left out
+    }
+
+    public function test_the_accounts_to_complete_are_counted(): void
+    {
+        $zone = Zone::forceCreate(['name' => 'Virunga', 'code' => 'VIR', 'sacco_id' => $this->sacco->id]);
+        $this->user('member', $this->sacco)->forceFill(['phone_number' => '+243970000001', 'zone_id' => $zone->id])->save();
+        $this->user('member', $this->sacco)->forceFill(['phone_number' => ''])->save();
+        $page = $this->actingAs($this->admin)->get('/admin/dashboard')->assertOk()->assertSee('1 sur 2');
+        $this->assertSame(['all' => 2, 'zone' => 1, 'phone' => 1, 'pin' => 0], $page->viewData('accounts'));
+        $this->assertSame(1, $page->viewData('zones')->sole()->figures->members);
     }
 
     public function test_a_new_sacco_is_guided_through_its_first_steps(): void

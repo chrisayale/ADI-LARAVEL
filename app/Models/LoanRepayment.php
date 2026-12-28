@@ -175,7 +175,7 @@ class LoanRepayment extends Model
 
     public function scopeOverdue($query)
     {
-        return $query->whereIn('status', ['pending', 'partial'])
+        return $query->whereIn('status', ['pending', 'partial', 'overdue'])
                      ->where('due_date', '<', today()->toDateString());
     }
 
