@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0b5a2f">
+    <title>Pas de connexion - ADI-digital</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: #f1f5f2; color: #17231c; font: 1.05rem/1.55 'Segoe UI', Roboto, system-ui, sans-serif; }
+        main { width: 100%; max-width: 440px; padding: 36px 28px; background: #fff; border: 1px solid #dde6e0; border-radius: 16px; text-align: center; }
+        img { width: 96px; height: 96px; }
+        h1 { margin: 14px 0 8px; font-size: 1.6rem; line-height: 1.25; }
+        p { margin: 0 0 22px; color: #55635b; }
+        .warn { padding: 14px 16px; border: 1px solid #e0bd2c; border-radius: 10px; background: #fffbe6; color: #17231c; text-align: left; }
+        a { display: block; padding: 13px 20px; border-radius: 10px; background: #0b5a2f; color: #fff; font-weight: 600; text-decoration: none; }
+        a:hover { background: #063d20; }
+        a:focus-visible { outline: 3px solid #8ed60a; outline-offset: 3px; }
+        html[lang=fr] [lang=en], html[lang=en] [lang=fr], html:not(.sent) .warn, html:not(.sent) .after, .sent .plain { display: none; }
+    </style>
+    <script>
+        try { if (localStorage.getItem('adi-lang') === 'en') { document.documentElement.lang = 'en'; document.title = 'No connection - ADI-digital'; } } catch (e) {}
+        const sent = location.pathname === '/offline.html';
+        if (sent) document.documentElement.classList.add('sent');
+    </script>
+</head>
+<body>
+<main>
+    <img src="/icons/app-192.png" alt="">
+    <div lang="fr">
+        <h1>Pas de connexion</h1>
+        <p class="plain">Vérifiez vos données mobiles ou votre Wi-Fi, puis réessayez.</p>
+        <p class="warn">La connexion s'est coupée pendant l'envoi. Votre opération est peut-être déjà enregistrée : regardez l'historique avant de recommencer.</p>
+        <a href="/dashboard" class="go"><span class="plain">Réessayer</span><span class="after">Retour à l'accueil</span></a>
+    </div>
+    <div lang="en">
+        <h1>No connection</h1>
+        <p class="plain">Check your mobile data or Wi-Fi, then try again.</p>
+        <p class="warn">The connection was lost while sending. Your operation may already be recorded: check the history before you do it again.</p>
+        <a href="/dashboard" class="go"><span class="plain">Try again</span><span class="after">Back to the start page</span></a>
+    </div>
+</main>
+<script>
+    // Shown in place of the page asked for: open that page again. After a form, open the start page.
+    if (!sent) document.querySelectorAll('.go').forEach(link => { link.href = location.href; link.addEventListener('click', event => { event.preventDefault(); location.reload(); }); });
+    window.addEventListener('online', () => { if (!sent) location.reload(); });
+</script>
+</body>
+</html>

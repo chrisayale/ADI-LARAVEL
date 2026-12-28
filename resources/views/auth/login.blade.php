@@ -79,6 +79,7 @@
                 <p class="lg-help">{{ __('lg_forgot') }}</p>
             @endif
             <p class="lg-new">{{ __('lg_no_sacco') }}<br><a href="{{ route('request-sacco.create') }}">{{ __('hero_create') }}</a></p>
+            <p class="lg-new" data-install-box><button type="button" class="lg-install" data-install><i class="fas fa-mobile-screen" aria-hidden="true"></i>{{ __('ap_install') }}</button></p>
         </div>
     </div>
 </main>

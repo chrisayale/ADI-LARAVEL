@@ -217,6 +217,9 @@
     <i class="fas fa-user me-2 text-muted"></i>{{ __('my_profile') }}
 </a>
                         </li>
+                        <li data-install-box>
+                            <button type="button" class="dropdown-item py-2" data-install><i class="fas fa-mobile-screen me-2 text-muted"></i>{{ __('ap_install') }}</button>
+                        </li>
                         <li><hr class="dropdown-divider m-0"></li>
                         <li>
                             <form method="POST" action="{{ route('logout') }}" class="dropdown-item p-0">

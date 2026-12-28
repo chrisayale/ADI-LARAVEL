@@ -50,6 +50,9 @@
     .lg-help { margin: 18px 0 0; color: var(--muted); font-size: .95rem; }
     .lg-new { margin: 28px 0 0; padding-top: 22px; border-top: 1px solid #dde6e0; }
     .lg-new a { color: var(--green); font-weight: 600; text-decoration: none; display: inline-block; padding: 8px 0; }
+    .lg-install { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #a9b8af; border-radius: 10px; background: #fff; color: var(--green); font-weight: 600; }
+    .lg-install:hover { background: #eff6e4; }
+    .lg-install:focus-visible { outline: 3px solid #8ed60a; outline-offset: 3px; }
 
     @media (max-width: 900px) {
         .lg { grid-template-columns: 1fr; }
