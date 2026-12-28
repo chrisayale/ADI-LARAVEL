@@ -33,6 +33,15 @@ class InstallableAppTest extends TestCase
         $this->actingAs($this->users['admin'])->get('/profile')->assertOk()->assertSee('data-install>', false)->assertDontSee('ap_install');
     }
 
+    public function test_the_site_proposes_the_installation_as_soon_as_it_opens(): void
+    {
+        foreach (['/', '/login', '/services'] as $page) {
+            $this->get($page)->assertOk()->assertSee('install-offer', false)->assertSee('Installer ADI-digital')->assertSee('Plus tard')->assertDontSee('ap_');
+        }
+        $this->get('/lang/en');
+        $this->get('/')->assertSee('Install ADI-digital')->assertDontSee('ap_');
+    }
+
     public function test_no_page_or_uploaded_file_is_kept_on_the_device(): void
     {
         $worker = file_get_contents(public_path('sw.js'));
