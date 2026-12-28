@@ -635,12 +635,7 @@ class CollectorController extends Controller
                 }
             }
 
-            // Kept for the receipt: the balance of the loan changes with the next payments
-            $transaction->update(['details' => [
-                'installments' => $covered,
-                'penalty' => round($penaltyCollected, 2),
-                'left' => $loan->fresh('repayments')->collectionSummary(),
-            ]]);
+            $transaction->keepDetails($covered, $penaltyCollected, $loan);
 
             // Show on the receipt how much of the payment went to penalties
             if (round($penaltyCollected, 2) > 0) {
@@ -910,7 +905,7 @@ class CollectorController extends Controller
 
         $transaction->load('user', 'sacco', 'recorder', 'loanRepayment.loanApplication');
 
-        return view('collector.payments.receipt', compact('transaction'));
+        return view('receipts.payment', ['transaction' => $transaction, 'back' => route('collector.payments.collect')]);
     }
 
     /**

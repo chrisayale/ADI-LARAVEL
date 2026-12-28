@@ -15,7 +15,10 @@
             <h1>{{ __('all_loans') }}</h1>
             <p>{{ __('lo_index_intro') }}</p>
         </div>
-        <a class="sd-btn" href="{{ route('admin.loans.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('new_loan_application') }}</a>
+        <div class="sd-actions">
+            <a class="sd-btn light" href="{{ route('admin.loans.dashboard') }}">{{ __('msg_loans_dashboard') }}</a>
+            <a class="sd-btn" href="{{ route('admin.loans.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('new_loan_application') }}</a>
+        </div>
     </div>
 
     @include('admin.loans.partials.figures', ['figures' => [

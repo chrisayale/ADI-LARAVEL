@@ -617,7 +617,7 @@ class WhatsAppTest extends TestCase
         $this->assertStringContainsString('déjà en cours d\'étude', $this->write('6'));
 
         $this->actingAs($this->users['admin'])->post("/admin/loans/{$loan->id}/assign-treasurer", ['treasurer_id' => $this->users['treasurer']->id])->assertSessionHas('success');
-        $this->assertStringContainsString('adjusted', $this->actingAs($this->users['admin'])->get("/admin/loans/{$loan->id}")->assertOk()->getContent());
+        $this->actingAs($this->users['admin'])->get("/admin/loans/{$loan->id}")->assertOk()->assertSee('4 000 CDF par jour')->assertSee('verify-modal');
         $this->actingAs($this->users['admin'])->get("/admin/loans/{$loan->id}/complete")->assertRedirect("/admin/loans/{$loan->id}")->assertSessionHas('error');
     }
 

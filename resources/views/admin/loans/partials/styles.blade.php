@@ -35,6 +35,11 @@
     .la-empty p { max-width: 46ch; margin: 0 auto 18px; color: var(--muted); }
     .la-bar { display: block; width: 100%; max-width: 160px; height: 7px; margin: 6px 0 2px auto; border-radius: 4px; background: linear-gradient(#1f8a3b, #1f8a3b) no-repeat left / var(--part) 100% #e6ece8; }
     .la-warn { color: #b42318; }
+    .sd-btn.danger { background: #b42318; }
+    .sd-btn.danger:hover { background: #8c1a11; }
+    .sd-btn.light.danger { background: #fff; color: #b42318; border-color: #d9a29d; }
+    .sd-btn.light.danger:hover { background: #fdecea; }
+    .sd-state.pending::before { background: #d99a00; }
     .la-error { margin: 0 0 20px; padding: 12px 16px; border: 1px solid #f0b9b4; border-radius: 10px; background: #fdf1f0; color: #8f1c13; }
     .sd-figures.three { grid-template-columns: repeat(3, 1fr); }
     .sd-figures.three dd { font-size: clamp(1.25rem, 2vw, 1.9rem); }

@@ -6,7 +6,6 @@ use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
 use App\Models\User;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /** The money of the members received by one person: repayments of loans and deposits of savings. */
 class CollectedMoney
@@ -25,18 +24,7 @@ class CollectedMoney
     /** @return Collection<int, array{label: string, repaid: float, saved: float}> the last six months */
     public function months(): Collection
     {
-        $first = today()->startOfMonth()->subMonths(5);
-        $by = fn ($query, string $date) => $query->whereDate($date, '>=', $first->toDateString())
-            ->select(SqlDate::year($date), SqlDate::month($date), DB::raw('SUM(amount) as total'))->groupBy('year', 'month')->toBase()->get()
-            ->mapWithKeys(fn ($row) => ["{$row->year}-{$row->month}" => (float) $row->total]);
-        $repaid = $by($this->repayments(), 'payment_date');
-        $saved = $by($this->deposits(), 'transaction_date');
-
-        return collect(range(0, 5))->map(function (int $next) use ($first, $repaid, $saved) {
-            $month = $first->copy()->addMonths($next);
-
-            return ['label' => $month->translatedFormat('M Y'), 'repaid' => $repaid[$month->format('Y-n')] ?? 0.0, 'saved' => $saved[$month->format('Y-n')] ?? 0.0];
-        });
+        return MonthlyTotals::lastSix(['repaid' => [$this->repayments(), 'payment_date'], 'saved' => [$this->deposits(), 'transaction_date']]);
     }
 
     /** The last operations recorded, whatever their kind. */

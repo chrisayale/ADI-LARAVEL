@@ -357,6 +357,6 @@ class SavingsController extends Controller
             abort(403, __('msg_unauthorized_access_to_this_receipt'));
         }
 
-        return view('treasurer.savings.receipt', compact('saving'));
+        return view('receipts.saving', ['saving' => $saving, 'back' => route('treasurer.savings.create')]);
     }
 }

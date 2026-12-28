@@ -57,3 +57,13 @@ if (!function_exists('status_badge')) {
         return "<span class=\"badge $class\"$attrs>$label</span>";
     }
 }
+
+if (!function_exists('format_amount')) {
+    /** 12500 → "12 500", 3666.67 → "3 666,67": the cents only when there are some. */
+    function format_amount($amount): string
+    {
+        $amount = round((float) $amount, 2);
+
+        return number_format($amount, $amount == round($amount) ? 0 : 2, ',', ' ');
+    }
+}

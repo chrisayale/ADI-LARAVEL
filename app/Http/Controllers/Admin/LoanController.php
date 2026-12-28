@@ -13,6 +13,7 @@ use App\Models\DefaulterTracking;
 use App\Models\LoanDocument;
 use App\Models\PaymentTransaction;
 use App\Models\Sacco;
+use App\Support\MonthlyTotals;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,49 +21,25 @@ use Illuminate\Support\Facades\Validator;
 
 class LoanController extends Controller
 {
-    /**
-     * Display dashboard with loan statistics
-     */
+    /** What the SACCO lent, what came back, and what needs a decision. */
     public function dashboard()
     {
-        $saccoId = auth()->user()->sacco_id;
+        $loans = fn (...$statuses) => LoanApplication::whereIn('status', $statuses);
+        $steps = LoanApplication::selectRaw('status, COUNT(*) as total, SUM(COALESCE(amount_approved, amount_applied)) as amount')->groupBy('status')->toBase()->get()->keyBy('status');
+        $late = LoanApplication::late();
+        $given = $this->moneyOf($loans('disbursed', 'defaulted', 'completed'));
 
-        $stats = [
-            'total_loans' => LoanApplication::where('sacco_id', $saccoId)->count(),
-            'pending_loans' => LoanApplication::pending()->where('sacco_id', $saccoId)->count(),
-            'under_verification' => LoanApplication::underVerification()->where('sacco_id', $saccoId)->count(),
-            'verified_loans' => LoanApplication::verified()->where('sacco_id', $saccoId)->count(),
-            'approved_loans' => LoanApplication::approved()->where('sacco_id', $saccoId)->count(),
-            'disbursed_loans' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->count(),
-            'completed_loans' => LoanApplication::completed()->where('sacco_id', $saccoId)->count(),
-            'defaulted_loans' => LoanApplication::defaulted()->where('sacco_id', $saccoId)->count(),
-
-            'total_disbursed' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->sum('amount_approved'),
-            'total_repaid' => LoanRepayment::whereHas('loanApplication', function($q) use ($saccoId) {
-                $q->where('sacco_id', $saccoId);
-            })->sum('amount_paid'),
-            'total_outstanding' => LoanApplication::disbursed()->where('sacco_id', $saccoId)->get()->sum('balance'),
-
-            'pending_amount' => LoanApplication::pending()->where('sacco_id', $saccoId)->sum('amount_applied'),
-            'approved_amount' => LoanApplication::approved()->where('sacco_id', $saccoId)->sum('amount_approved'),
-        ];
-
-        $recentLoans = LoanApplication::with(['user', 'treasurer'])
-            ->where('sacco_id', $saccoId)
-            ->latest()
-            ->limit(10)
-            ->get();
-
-        $defaulters = DefaulterTracking::with(['user', 'loanApplication'])
-            ->whereHas('loanApplication', function($q) use ($saccoId) {
-                $q->where('sacco_id', $saccoId);
-            })
-            ->whereIn('status', ['new', 'follow_up_1', 'follow_up_2', 'final_notice'])
-            ->latest()
-            ->limit(10)
-            ->get();
-
-        return view('admin.loans.dashboard', compact('stats', 'recentLoans', 'defaulters'));
+        return view('admin.loans.dashboard', [
+            'lent' => $given['lent'], 'repaid' => $given['repaid'], 'left' => $this->moneyOf($loans(...LoanApplication::RUNNING))['left'],
+            'steps' => $steps, 'running' => (int) $steps->only(LoanApplication::RUNNING)->sum('total'),
+            'lateCount' => (clone $late)->count(), 'withoutFollowUp' => $this->followedAs(clone $late, 'new')->count(),
+            'lateLoans' => $this->withAmounts($late)->with('defaulterTracking')->orderBy('late_since')->limit(6)->get(),
+            'months' => MonthlyTotals::lastSix([
+                'lent' => [$loans('disbursed', 'defaulted', 'completed'), 'disbursed_at', 'amount_approved'],
+                'repaid' => [PaymentTransaction::completed()->where('payment_type', 'loan_repayment'), 'payment_date'],
+            ]),
+            'recent' => LoanApplication::with('user')->latest()->orderByDesc('id')->limit(6)->get(),
+        ]);
     }
 
     /**
@@ -296,45 +273,25 @@ class LoanController extends Controller
         return User::inCurrentSacco()->role('treasurer')->where('status', 'active')->orderBy('name')->get();
     }
 
-    /**
-     * Display the specified loan application.
-     */
+    /** One loan from the request to the last repayment, with what has to be done next. */
     public function show(LoanApplication $loan)
     {
-        $loan->load([
-            'user',
-            'treasurer',
-            'verifier',
-            'approver',
-            'disburser',
-            'guarantors',
-            'repayments' => function($query) {
-                $query->orderBy('installment_number');
-            },
-            'defaulterTracking.assignedTo'
-        ]);
+        $loan->load(['user.zone', 'treasurer', 'creator', 'verifier', 'approver', 'disburser', 'rejector', 'guarantors', 'documents.guarantor',
+            'repayments' => fn ($repayments) => $repayments->orderBy('installment_number'), 'defaulterTracking.assignedTo']);
 
         // Today's penalties (display only, nothing is saved)
         \App\Services\LoanPenaltyService::applyCurrentPenalties($loan);
 
-        // Get eligible treasurers for assignment
-        $treasurers = User::inCurrentSacco()->role('treasurer')->where('status', 'active')->get();
+        $running = in_array($loan->status, LoanApplication::RUNNING, true);
+        $firstLate = $running ? $loan->repayments->filter->is_overdue->min('due_date') : null;
 
-        // Calculate repayment statistics
-        $totalPaid = $loan->repayments ? $loan->repayments->sum('amount_paid') : 0;
-        $totalDue = $loan->repayments ? $loan->repayments->sum('amount_due') : 0;
-
-        $upcomingPayments = collect();
-        if ($loan->repayments) {
-            $upcomingPayments = $loan->repayments()
-                ->whereIn('status', ['pending', 'partial'])
-                ->where('due_date', '>=', today()->toDateString())
-                ->orderBy('due_date')
-                ->limit(5)
-                ->get();
-        }
-
-        return view('admin.loans.show', compact('loan', 'treasurers', 'totalPaid', 'totalDue', 'upcomingPayments'));
+        return view('admin.loans.show', [
+            'loan' => $loan, 'sums' => $loan->collectionSummary(), 'running' => $running,
+            'lateDays' => $firstLate ? $this->daysSince($firstLate) : 0,
+            'payments' => PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->whereIn('loan_repayment_id', $loan->repayments->pluck('id'))
+                ->with('recorder')->orderByDesc('payment_date')->orderByDesc('id')->get(),
+            'treasurers' => $this->activeTreasurers(),
+        ]);
     }
 
     /**

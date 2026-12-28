@@ -1,14 +1,13 @@
-{{-- Approve and reject windows of every request in $loans, with the live calculation --}}
+{{-- Approve and reject windows of every request in $loans, with the live calculation. Only a verified request can be approved --}}
 @foreach($loans as $loan)
+@if($loan->status === 'verified')
 <div class="modal fade" id="approveModal{{ $loan->id }}" tabindex="-1" role="dialog" aria-labelledby="approveModalLabel{{ $loan->id }}" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
+        <div class="modal-content sd" style="padding-top: 0">
             <form action="{{ route('admin.loans.approve', $loan) }}" method="POST">
                 @csrf
-                <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title" id="approveModalLabel{{ $loan->id }}">
-                        <i class="fas fa-check-circle"></i> {{ __('approve_loan_application') }}
-                    </h5>
+                <div class="modal-header">
+                    <h2 class="modal-title" id="approveModalLabel{{ $loan->id }}">{{ __('approve_loan_application') }}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
@@ -16,7 +15,7 @@
                         <i class="fas fa-info-circle"></i>
                         {{ __('application_number') }}: <strong>{{ $loan->application_number }}</strong><br>
                         {{ __('member') }}: <strong>{{ $loan->user->name }}</strong><br>
-                        {{ __('amount_applied') }}: <strong>{{ number_format($loan->amount_applied, 2) }}</strong>
+                        {{ __('amount_applied') }}: <strong>{{ format_amount($loan->amount_applied) }}</strong>
                     </div>
 
                     <!-- Approved Amount -->
@@ -36,7 +35,7 @@
                                    max="{{ $loan->amount_applied }}"
                                    value="{{ $loan->amount_applied }}" style="min-height: 44px;">
                         </div>
-                        <small class="text-muted">{{ __('maximum_amount') }}: {{ number_format($loan->amount_applied, 2) }}</small>
+                        <small class="text-muted">{{ __('maximum_amount') }}: {{ format_amount($loan->amount_applied) }}</small>
                     </div>
 
                     <!-- Interest Rate -->
@@ -235,11 +234,9 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">
-                        <i class="fas fa-times"></i> {{ __('cancel') }}
+                    <button type="button" class="sd-btn light" data-bs-dismiss="modal">{{ __('cancel') }}
                     </button>
-                    <button type="submit" class="btn btn-success" style="min-height: 44px;">
-                        <i class="fas fa-check-circle"></i> {{ __('approve_loan') }}
+                    <button type="submit" class="sd-btn">{{ __('approve_loan') }}
                     </button>
                 </div>
             </form>
@@ -247,16 +244,15 @@
     </div>
 </div>
 
+@endif
 <!-- Reject Modal -->
 <div class="modal fade" id="rejectModal{{ $loan->id }}" tabindex="-1" role="dialog" aria-labelledby="rejectModalLabel{{ $loan->id }}" aria-hidden="true">
     <div class="modal-dialog" role="document">
-        <div class="modal-content">
+        <div class="modal-content sd" style="padding-top: 0">
             <form action="{{ route('admin.loans.reject', $loan) }}" method="POST">
                 @csrf
-                <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title" id="rejectModalLabel{{ $loan->id }}">
-                        <i class="fas fa-times-circle"></i> {{ __('reject_loan_application') }}
-                    </h5>
+                <div class="modal-header">
+                    <h2 class="modal-title" id="rejectModalLabel{{ $loan->id }}">{{ __('reject_loan_application') }}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('close') }}"></button>
                 </div>
                 <div class="modal-body">
@@ -276,11 +272,9 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="min-height: 44px;">
-                        <i class="fas fa-times"></i> {{ __('cancel') }}
+                    <button type="button" class="sd-btn light" data-bs-dismiss="modal">{{ __('cancel') }}
                     </button>
-                    <button type="submit" class="btn btn-danger" style="min-height: 44px;">
-                        <i class="fas fa-times-circle"></i> {{ __('reject_loan') }}
+                    <button type="submit" class="sd-btn danger">{{ __('reject_loan') }}
                     </button>
                 </div>
             </form>
@@ -292,7 +286,7 @@
 @push('scripts')
 <script>
 // Auto-calculate loan summary for each modal
-@foreach($loans as $loan)
+@foreach($loans->where('status', 'verified') as $loan)
 (function(loanId, maxAmount) {
     // Get translation strings from data attributes
     const translations = {

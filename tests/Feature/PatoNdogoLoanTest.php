@@ -238,7 +238,7 @@ class PatoNdogoLoanTest extends TestCase
     public function test_surplus_is_refunded_once(): void
     {
         $loan = $this->repaidLoan();
-        $this->showLoan($loan)->assertSee('1 000,00 CDF')->assertSee('settle-surplus');
+        $this->showLoan($loan)->assertSee('1 000 CDF')->assertSee('settle-surplus');
 
         $this->settle($loan, ['destination' => 'refund'])->assertSessionMissing('error');
         $this->settle($loan, ['destination' => 'savings'])->assertSessionHas('error');

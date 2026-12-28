@@ -360,7 +360,7 @@ class SavingsController extends Controller
                 ->with('error', __('msg_receipt_is_only_available_for_approved_transaction'));
         }
 
-        return view('admin.savings.receipt', compact('saving'));
+        return view('receipts.saving', ['saving' => $saving, 'back' => route('admin.savings.create')]);
     }
 
     /**

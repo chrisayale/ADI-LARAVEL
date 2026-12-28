@@ -49,6 +49,21 @@ class PaymentTransaction extends Model
         return $this->belongsTo(Sacco::class);
     }
 
+    /**
+     * What this payment covered and what is left after it: the receipt must not
+     * change with the next payments.
+     *
+     * @param array<int, array{number: int, due_date: string, amount: float, settled: bool}> $installments
+     */
+    public function keepDetails(array $installments, float $penalty, LoanApplication $loan): void
+    {
+        $this->update(['details' => [
+            'installments' => $installments,
+            'penalty' => round($penalty, 2),
+            'left' => $loan->fresh('repayments')->collectionSummary(),
+        ]]);
+    }
+
     public function recorder()
     {
         return $this->belongsTo(User::class, 'recorded_by')->withTrashed();

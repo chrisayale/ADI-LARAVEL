@@ -46,9 +46,9 @@ class CollectorReceiptTest extends TestCase
         $payment = $this->collect(11000, [1], ['notes' => 'Remis au marché']);
 
         $page = $this->receipt($payment)->assertSeeInOrder([
-            '11,000.00 CDF', '14:35', $this->loan->application_number, 'Espèces',
-            'Échéance 1', 'Entièrement payée', '5,000.00', 'Échéance 2', 'Payée en partie', '2,000.00', 'Pénalités de retard', '4,000.00', '11,000.00',
-            'Reste à payer', '8,000.00', 'Total restant', '8,000.00', 'Remis au marché',
+            '11 000 CDF', '14:35', $this->loan->application_number, 'Espèces',
+            'Échéance 1', 'Entièrement payée', '5 000 CDF', 'Échéance 2', 'Payée en partie', '2 000 CDF', 'Pénalités de retard', '4 000 CDF', '11 000 CDF',
+            'Reste à payer', '8 000 CDF', 'Total restant', '8 000 CDF', 'Remis au marché',
         ])->assertDontSee('Capital payé')->assertDontSee('00:00')->assertDontSee('Dont 4,000.00');
         $this->assertDoesNotMatchRegularExpression('/\b(rp_|my_activity)/', strip_tags($page->getContent()));
     }
@@ -65,7 +65,7 @@ class CollectorReceiptTest extends TestCase
         $this->receipt($last)->assertSee('ce crédit est entièrement payé');
 
         $this->assertEquals($before, $first->fresh()->details);
-        $this->receipt($first)->assertSee('16,000.00')->assertDontSee('entièrement payé.');
+        $this->receipt($first)->assertSee('16 000 CDF')->assertDontSee('entièrement payé.');
     }
 
     public function test_every_offered_payment_method_is_accepted_and_named(): void
@@ -79,7 +79,7 @@ class CollectorReceiptTest extends TestCase
     {
         $payment = $this->collect(500);
         $payment->update(['details' => null]);
-        $this->receipt($payment)->assertSee('500.00 CDF')->assertDontSee('Reste à payer');
+        $this->receipt($payment)->assertSee('500 CDF')->assertDontSee('Reste à payer');
 
         $this->actingAs($this->users['member'])->get("/collector/payments/receipt/{$payment->id}")->assertForbidden();
     }

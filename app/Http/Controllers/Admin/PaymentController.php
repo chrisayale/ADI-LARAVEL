@@ -143,6 +143,7 @@ class PaymentController extends Controller
             [$repayments, $carriedOver] = LoanOverpaymentService::allocate($loan, $request->repayment_ids, (float) $request->amount);
 
             $remainingAmount = $request->amount;
+            $covered = [];
 
             // Generate receipt number
             $receiptNumber = 'RCT-' . date('Ymd') . '-' . str_pad(PaymentTransaction::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT);
@@ -194,10 +195,14 @@ class PaymentController extends Controller
                     }
 
                     $repayment->save();
+                    $covered[] = ['number' => $repayment->installment_number, 'due_date' => $repayment->due_date->toDateString(),
+                        'amount' => round($paymentToApply, 2), 'settled' => $repayment->status === 'paid'];
 
                     $remainingAmount -= $paymentToApply;
                 }
             }
+
+            $transaction->keepDetails($covered, 0, $loan);
 
             // Check if loan is fully paid (principal only - penalties are separate)
             $totalPrincipalDue = $loan->repayments->sum('effective_amount_due');
@@ -261,7 +266,7 @@ class PaymentController extends Controller
     {
         $transaction->load(['user', 'loanRepayment.loanApplication', 'recorder']);
 
-        return view('admin.payments.receipt', compact('transaction'));
+        return view('receipts.payment', ['transaction' => $transaction, 'back' => route('admin.payments.collect')]);
     }
 
     /**

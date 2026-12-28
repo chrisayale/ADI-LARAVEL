@@ -1,478 +1,103 @@
 @extends('layouts.app')
 
-@section('title', __('msg_loans_dashboard'))
+@section('title', __('msg_loans_dashboard') . ' - ADI-digital')
+
+@include('admin.loans.partials.styles')
+@include('admin.partials.list-styles')
+
+@php
+    $count = fn (string $status) => (int) ($steps[$status]->total ?? 0);
+    $follow = ['pending' => 'admin.loans.pending', 'under_verification' => 'admin.loans.under-verification', 'verified' => 'admin.loans.verified', 'approved' => 'admin.loans.approved', 'disbursed' => 'admin.loans.disbursed', 'completed' => 'admin.loans.completed'];
+    $most = max(1, (int) $steps->max('total'));
+    $all = $repaid + $left;
+    $todo = array_filter([
+        'assign' => $count('pending') ? ['fa-user-tie', __('la_pending'), $count('pending'), __('ld_assign_text'), route('admin.loans.pending'), __('open')] : null,
+        'decide' => $count('verified') ? ['fa-scale-balanced', __('ld_decide'), $count('verified'), __('ld_decide_text'), route('admin.loans.verified'), __('open')] : null,
+        'pay' => $count('approved') ? ['fa-money-bill-wave', __('ld_pay_out'), $count('approved'), __('ld_pay_out_text'), route('admin.loans.approved'), __('open')] : null,
+        'late' => $withoutFollowUp ? ['fa-clock', __('ld_follow'), $withoutFollowUp, __('ld_follow_text'), route('admin.loans.defaulters', ['status' => 'new']), __('open')] : null,
+    ]);
+@endphp
 
 @section('content')
-<div class="container-fluid">
-    <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ __('msg_loans_dashboard') }}</h1>
+<div class="sd">
+    <div class="sd-head">
+        <div><h1>{{ __('msg_loans_dashboard') }}</h1><p>{{ __('ld_intro') }}</p></div>
+        <div class="sd-actions">
+            <a class="sd-btn light" href="{{ route('admin.loans.index') }}">{{ __('all_loans') }}</a>
+            <a class="sd-btn" href="{{ route('admin.loans.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('new_loan_application') }}</a>
+        </div>
+    </div>
+
+    @include('admin.loans.partials.figures', ['figures' => [
+        __('la_lent') => [$lent, 'CDF'],
+        __('la_repaid') => [$repaid, 'CDF'],
+        __('la_left') => [$left, 'CDF'],
+        __('lo_late_loans') => $lateCount,
+    ]])
+
+    <div class="sd-two">
         <div>
-            <a href="{{ route('admin.loans.create') }}" class="btn btn-primary">
-                <i class="fas fa-plus"></i> {{ __('msg_new_loan_application') }}
-            </a>
-            <a href="{{ route('admin.loans.index') }}" class="btn btn-info">
-                <i class="fas fa-list"></i> {{ __('msg_all_loans') }}
-            </a>
+            <section class="sd-box">@include('admin.partials.todo', ['items' => $todo, 'none' => __('ld_none')])</section>
+            <section class="sd-box">
+                <h2>{{ __('ld_months') }}</h2>
+                @if ($months->sum('lent') + $months->sum('repaid') > 0)
+                    @include('admin.reports.partials.chart', ['id' => 'loans-chart', 'title' => __('ld_months'), 'labels' => $months->pluck('label'), 'series' => [[__('ld_lent'), $months->pluck('lent')], [__('la_repaid'), $months->pluck('repaid')]]])
+                @else<p class="sd-done">{{ __('ld_no_months') }}</p>@endif
+            </section>
         </div>
+        <section class="sd-box">
+            <h2>{{ __('ld_steps') }}</h2>
+            @if ($running)<p class="la-sub" style="margin: 6px 0 0">{{ __('ld_share', ['part' => $all > 0 ? (int) floor($repaid / $all * 100) : 0, 'late' => $lateCount, 'running' => $running]) }}</p>@endif
+            <ul class="sd-bars">
+                @foreach (['pending', 'under_verification', 'verified', 'approved', 'disbursed', 'defaulted', 'completed', 'rejected'] as $status)
+                    <li><a href="{{ isset($follow[$status]) ? route($follow[$status]) : ($status === 'defaulted' ? route('admin.loans.index', ['status' => $status]) : route('admin.loans.applications', ['status' => $status])) }}" style="--part: {{ $count($status) / $most * 100 }}%">
+                        <span>{{ translate_status($status) }}<span class="la-sub">{{ format_amount($steps[$status]->amount ?? 0) }} CDF</span></span><b>{{ $count($status) }}</b><i aria-hidden="true"></i>
+                    </a></li>
+                @endforeach
+            </ul>
+        </section>
     </div>
 
-    <!-- Statistics Cards -->
-    <div class="row">
-        <!-- Total Loans Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                {{ __('msg_total_loans') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['total_loans'] }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-file-invoice fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <section class="sd-box">
+        <div class="sd-top"><h2>{{ __('ld_late') }}</h2>@if ($lateLoans->isNotEmpty())<a href="{{ route('admin.loans.defaulters') }}">{{ __('view_all') }}</a>@endif</div>
+        @if ($lateLoans->isEmpty())<p class="sd-done"><i class="fas fa-circle-check" aria-hidden="true"></i>{{ __('ld_no_late') }}</p>
+        @else
+            <table class="la-table">
+                <thead><tr><th>{{ __('ad_member') }}</th><th>{{ __('la_loan') }}</th><th class="num">{{ __('la_left') }}</th><th>{{ __('ad_delay') }}</th><th>{{ __('lo_follow') }}</th></tr></thead>
+                <tbody>
+                    @foreach ($lateLoans as $loan)
+                        <tr>
+                            <td data-label="{{ __('ad_member') }}"><div>{{ $loan->user?->name ?? __('ad_deleted') }}<span class="la-sub">{{ $loan->user?->phone_number }}</span></div></td>
+                            <td data-label="{{ __('la_loan') }}"><a href="{{ route('admin.loans.show', $loan) }}">{{ $loan->application_number }}</a></td>
+                            <td data-label="{{ __('la_left') }}" class="num"><span class="money">{{ format_amount($loan->collectionSummary()['remaining']) }} CDF</span></td>
+                            <td data-label="{{ __('ad_delay') }}"><span class="ul-late">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span></td>
+                            <td data-label="{{ __('lo_follow') }}">{{ __(($step = $loan->defaulterTracking?->status ?? 'new') === 'new' ? 'lo_not_followed' : $step) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </section>
 
-        <!-- Pending Loans Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                {{ __('msg_pending') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['pending_loans'] }}</div>
-                            <small>CDF {{ number_format($stats['pending_amount'], 0) }}</small>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-clock fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Under Verification Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                {{ __('msg_under_verification') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['under_verification'] }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-search fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Verified Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                {{ __('msg_verified') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['verified_loans'] }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-check-circle fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <!-- Approved Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                {{ __('msg_approved') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['approved_loans'] }}</div>
-                            <small>CDF {{ number_format($stats['approved_amount'], 0) }}</small>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-thumbs-up fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Disbursed Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                {{ __('msg_disbursed') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['disbursed_loans'] }}</div>
-                            <small>CDF {{ number_format($stats['total_disbursed'], 0) }}</small>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-money-bill-wave fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Completed Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                {{ __('msg_completed') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['completed_loans'] }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-check-double fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Defaulted Card -->
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-danger shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
-                                {{ __('msg_defaulted') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['defaulted_loans'] }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-exclamation-triangle fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Financial Summary Cards -->
-    <div class="row">
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                {{ __('msg_total_disbursed') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">CDF {{ number_format($stats['total_disbursed'], 2) }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-hand-holding-usd fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                {{ __('msg_total_repaid') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">CDF {{ number_format($stats['total_repaid'], 2) }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-coins fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                {{ __('msg_outstanding_balance') }}</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">CDF {{ number_format($stats['total_outstanding'], 2) }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-chart-line fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Charts Row -->
-    <div class="row">
-        <div class="col-xl-8 col-lg-7">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_loan_status_distribution') }}</h6>
-                </div>
-                <div class="card-body">
-                    <canvas id="loanStatusChart" height="300"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <!-- Quick Stats -->
-<div class="col-xl-4 col-lg-5">
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_quick_stats') }}</h6>
-        </div>
-        <div class="card-body">
-            <div class="mb-3">
-                <div class="small text-gray-500">{{ __('msg_approval_rate') }}</div>
-                <div class="h5 mb-0 font-weight-bold text-gray-800">
-                    {{ $stats['total_loans'] > 0 ? round(($stats['approved_loans'] / $stats['total_loans']) * 100, 1) : 0 }}%
-                </div>
-                <div class="progress mt-2" style="height: 8px;">
-                    <div class="progress-bar bg-success" role="progressbar"
-                         style="width: {{ $stats['total_loans'] > 0 ? ($stats['approved_loans'] / $stats['total_loans']) * 100 : 0 }}%">
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <div class="small text-gray-500">{{ __('msg_disbursement_rate') }}</div>
-                <div class="h5 mb-0 font-weight-bold text-gray-800">
-                    {{ $stats['approved_loans'] > 0 ? round(($stats['disbursed_loans'] / $stats['approved_loans']) * 100, 1) : 0 }}%
-                </div>
-                <div class="progress mt-2" style="height: 8px;">
-                    <div class="progress-bar bg-info" role="progressbar"
-                         style="width: {{ $stats['approved_loans'] > 0 ? ($stats['disbursed_loans'] / $stats['approved_loans']) * 100 : 0 }}%">
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <div class="small text-gray-500">{{ __('msg_default_rate') }}</div>
-                <div class="h5 mb-0 font-weight-bold text-gray-800">
-                    {{ $stats['disbursed_loans'] > 0 ? round(($stats['defaulted_loans'] / $stats['disbursed_loans']) * 100, 1) : 0 }}%
-                </div>
-                <div class="progress mt-2" style="height: 8px;">
-                    <div class="progress-bar bg-danger" role="progressbar"
-                         style="width: {{ $stats['disbursed_loans'] > 0 ? ($stats['defaulted_loans'] / $stats['disbursed_loans']) * 100 : 0 }}%">
-                    </div>
-                </div>
-            </div>
-
-            <hr>
-
-            <div class="text-center">
-                @php
-                    $avgLoan = 0;
-                    if ($stats['disbursed_loans'] > 0) {
-                        $avgLoan = $stats['total_disbursed'] / $stats['disbursed_loans'];
-                    }
-
-                    $recoveryRate = 0;
-                    if ($stats['total_disbursed'] > 0) {
-                        $recoveryRate = ($stats['total_repaid'] / $stats['total_disbursed']) * 100;
-                    }
-                @endphp
-                <span class="badge badge-primary p-2 mr-2">{{ __('msg_average_loan') }} CDF {{ number_format($avgLoan, 0) }}</span>
-                <span class="badge badge-info p-2">{{ __('msg_recovery_rate') }} {{ round($recoveryRate, 1) }}%</span>
-            </div>
-        </div>
-    </div>
-</div>
-    </div>
-
-    <!-- Recent Loans Table -->
-    <div class="row">
-        <div class="col-lg-6 mb-4">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">{{ __('msg_recent_loan_applications') }}</h6>
-                    <a href="{{ route('admin.loans.index') }}" class="btn btn-sm btn-primary">{{ __('msg_view_all') }}</a>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th>{{ __('msg_member') }}</th>
-                                    <th>{{ __('msg_amount') }}</th>
-                                    <th>{{ __('msg_status') }}</th>
-                                    <th>{{ __('msg_date') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($recentLoans as $loan)
-                                <tr>
-                                    <td>
-                                        <strong>{{ $loan->user->name }}</strong>
-                                        <br><small class="text-muted">{{ $loan->user->membership_number ?? 'N/A' }}</small>
-                                    </td>
-                                    <td class="text-right">CDF {{ number_format($loan->amount_applied, 0) }}</td>
-                                    <td>
-                                        @php
-                                            $statusColors = [
-                                                'pending' => 'secondary',
-                                                'under_verification' => 'info',
-                                                'verified' => 'primary',
-                                                'approved' => 'success',
-                                                'rejected' => 'danger',
-                                                'disbursed' => 'primary',
-                                                'completed' => 'success',
-                                                'defaulted' => 'danger'
-                                            ];
-                                        @endphp
-                                        <span class="badge badge-{{ $statusColors[$loan->status] ?? 'secondary' }}">
-                                            {{ translate_status($loan->status) }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $loan->created_at->translatedFormat('d M Y') }}</td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="4" class="text-center py-3">{{ __('msg_no_recent_loans') }}</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Defaulters Table -->
-        <div class="col-lg-6 mb-4">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-danger">{{ __('msg_recent_defaulters') }}</h6>
-                    <a href="{{ route('admin.loans.defaulters') }}" class="btn btn-sm btn-danger">{{ __('msg_view_all') }}</a>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th>{{ __('msg_member') }}</th>
-                                    <th>{{ __('msg_overdue') }}</th>
-                                    <th>{{ __('msg_days') }}</th>
-                                    <th>{{ __('msg_status') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($defaulters as $defaulter)
-                                <tr>
-                                    <td>
-                                        <strong>{{ $defaulter->user->name }}</strong>
-                                        <br><small class="text-muted">{{ $defaulter->user->membership_number ?? 'N/A' }}</small>
-                                    </td>
-                                    <td class="text-right text-danger">CDF {{ number_format($defaulter->amount_overdue, 0) }}</td>
-                                    <td><span class="badge badge-danger">{{ __('msg_count_days', ['count' => $defaulter->days_overdue]) }}</span></td>
-                                    <td>
-                                        @php
-                                            $statusMap = [
-                                                'new' => 'secondary',
-                                                'follow_up_1' => 'info',
-                                                'follow_up_2' => 'warning',
-                                                'final_notice' => 'danger',
-                                                'legal_action' => 'dark'
-                                            ];
-                                        @endphp
-                                        <span class="badge badge-{{ $statusMap[$defaulter->status] ?? 'secondary' }}">
-                                            {{ translate_status($defaulter->status) }}
-                                        </span>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="4" class="text-center py-3">{{ __('msg_no_defaulters_found') }}</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <section class="sd-box">
+        <div class="sd-top"><h2>{{ __('ld_recent') }}</h2>@if ($recent->isNotEmpty())<a href="{{ route('admin.loans.applications') }}">{{ __('view_all') }}</a>@endif</div>
+        @if ($recent->isEmpty())<p class="sd-done">{{ __('ld_no_recent') }}</p>
+        @else
+            <table class="la-table">
+                <thead><tr><th>{{ __('ad_member') }}</th><th>{{ __('la_request') }}</th><th>{{ __('ph_when') }}</th><th class="num">{{ __('la_asked') }}</th><th>{{ __('sd_status') }}</th></tr></thead>
+                <tbody>
+                    @foreach ($recent as $loan)
+                        <tr>
+                            <td data-label="{{ __('ad_member') }}">{{ $loan->user?->name ?? __('ad_deleted') }}</td>
+                            <td data-label="{{ __('la_request') }}"><a href="{{ route('admin.loans.show', $loan) }}">{{ $loan->application_number }}</a></td>
+                            <td data-label="{{ __('ph_when') }}">{{ $loan->created_at->translatedFormat('d M Y') }}</td>
+                            <td data-label="{{ __('la_asked') }}" class="num"><span class="money">{{ format_amount($loan->amount_applied) }} CDF</span></td>
+                            <td data-label="{{ __('sd_status') }}"><span @class(['sd-state', 'pending' => in_array($loan->status, ['pending', 'under_verification']), 'off' => in_array($loan->status, ['rejected', 'defaulted'])])>{{ translate_status($loan->status) }}</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </section>
 </div>
 @endsection
-
-@push('scripts')
-<script src="{{ asset('vendor/chartjs-4.6.4/chart.umd.min.js') }}"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const ctx = document.getElementById('loanStatusChart').getContext('2d');
-
-        // Translation strings
-        const labels = [
-            '{{ __('pending') }}',
-            '{{ __('under_verification') }}',
-            '{{ __('verified') }}',
-            '{{ __('approved') }}',
-            '{{ __('disbursed') }}',
-            '{{ __('completed') }}',
-            '{{ __('defaulted') }}'
-        ];
-        const datasetLabel = '{{ __('number_of_loans') }}';
-
-        new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: datasetLabel,
-                    data: [
-                        {{ $stats['pending_loans'] }},
-                        {{ $stats['under_verification'] }},
-                        {{ $stats['verified_loans'] }},
-                        {{ $stats['approved_loans'] }},
-                        {{ $stats['disbursed_loans'] }},
-                        {{ $stats['completed_loans'] }},
-                        {{ $stats['defaulted_loans'] }}
-                    ],
-                    backgroundColor: [
-                        '#858796', '#36b9cc', '#4e73df', '#1cc88a', '#f6c23e', '#1cc88a', '#e74a3b'
-                    ],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            stepSize: 1
-                        }
-                    }
-                },
-                plugins: {
-                    legend: {
-                        display: false
-                    }
-                }
-            }
-        });
-    });
-</script>
-@endpush

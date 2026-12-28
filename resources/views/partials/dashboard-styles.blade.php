@@ -27,6 +27,7 @@
     .sd-top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); font-weight: 600; text-decoration: none; }
     .sd-top a:hover, .sd td a:hover { text-decoration: underline; text-underline-offset: 3px; }
     .sd-todo { list-style: none; margin: 0; padding: 0; }
+    .sd-box > h2 + .sd-todo { margin-top: 14px; }
     .sd-todo li { display: grid; grid-template-columns: 46px 1fr auto; gap: 16px; align-items: center; padding: 15px 0; border-top: 1px solid var(--line); }
     .sd-todo li > i { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: #e6f3d0; color: var(--green); }
     .sd-todo li.warn > i { background: #fff1b8; color: #6b5100; }
