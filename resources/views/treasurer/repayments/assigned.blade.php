@@ -1,135 +1,51 @@
-{{-- resources/views/treasurer/repayments/assigned.blade.php --}}
 @extends('layouts.app')
 
-@section('title', __('assigned_loans'))
+@section('title', __('tz_loans_title') . ' - ADI-digital')
+
+@include('collector.partials.styles')
 
 @section('content')
-<div class="container-fluid">
-    <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ __('assigned_loans') }}</h1>
-        <div>
-            <a href="{{ route('treasurer.repayments.collect') }}" class="btn btn-success">
-                <i class="fas fa-hand-holding-usd"></i> {{ __('collect_payment') }}
-            </a>
-            <a href="{{ route('treasurer.repayments.index') }}" class="btn btn-info">
-                <i class="fas fa-history"></i> {{ __('payment_history') }}
-            </a>
-        </div>
+<div class="sd">
+    <div class="sd-head">
+        <div><h1>{{ __('tz_loans_title') }}</h1><p>{{ __('tz_loans_intro') }}</p></div>
+        <a class="sd-btn" href="{{ route('treasurer.repayments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>
     </div>
 
-    <!-- Search Card -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">{{ __('filter_loans') }}</h6>
-        </div>
-        <div class="card-body">
-            <form method="GET" action="{{ route('treasurer.repayments.assigned') }}" class="row">
-                <div class="col-md-8 mb-3">
-                    <label for="search">{{ __('search_member_name_membership') }}</label>
-                    <input type="text" class="form-control" id="search" name="search"
-                           value="{{ request('search') }}" placeholder="{{ __('enter_name_or_membership_number') }}">
-                </div>
-                <div class="col-md-4 mb-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary btn-block">
-                        <i class="fas fa-search"></i> {{ __('search') }}
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
+    @include('admin.loans.partials.figures', ['figures' => [
+        __('lo_running') => $running,
+        __('la_lent') => [$lent, 'CDF'],
+        __('la_left') => [$owed['remaining'], 'CDF'],
+        __('cp_due_now') => [$owed['due'], 'CDF'],
+    ]])
 
-    <!-- Loans Table -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">{{ __('loans_assigned_to_you') }}</h6>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered table-hover" width="100%" cellspacing="0">
-                    <thead>
+    <div class="sd-box">
+        @include('admin.loans.partials.filter', ['action' => 'treasurer.loans.assigned', 'filtered' => $search !== '', 'hidden' => $state !== 'all' ? ['state' => $state] : []])
+        @include('admin.loans.partials.tabs', ['action' => 'treasurer.loans.assigned', 'param' => 'state', 'current' => $state, 'keep' => array_filter(['search' => $search]),
+            'tabs' => collect(['all' => 'lo_all', 'late' => 'lo_late', 'on_track' => 'lo_on_track', 'approved' => 'tz_not_paid_out', 'completed' => 'tz_finished'])->map(fn ($label, $name) => [__($label), $counts[$name]])->all()])
+        @if ($loans->isEmpty())
+            @include('admin.loans.partials.empty', ['action' => 'treasurer.loans.assigned', 'icon' => 'fa-hand-holding-dollar', 'title' => __('tz_loans_none'), 'text' => __('tz_loans_none_text'), 'filtered' => $search !== '' || $state !== 'all'])
+        @else
+            <table class="la-table la-tight">
+                <thead><tr><th>{{ __('ad_member') }}</th><th>{{ __('la_lent') }}</th><th class="num">{{ __('la_repaid') }}</th><th class="num">{{ __('la_left') }}</th><th>{{ __('lo_state') }}</th><th><span class="visually-hidden">{{ __('actions') }}</span></th></tr></thead>
+                <tbody>
+                    @foreach ($loans as $loan)
+                        @php
+                            $sum = $loan->collectionSummary(); $all = $sum['paid'] + $sum['remaining']; $part = $all > 0 ? (int) floor($sum['paid'] / $all * 100) : 0;
+                            $open = in_array($loan->status, \App\Models\LoanApplication::RUNNING, true);
+                        @endphp
                         <tr>
-                            <th>#</th>
-                            <th>{{ __('application_no') }}</th>
-                            <th>{{ __('member') }}</th>
-                            <th>{{ __('amount_approved') }}</th>
-                            <th>{{ __('periodic_payment') }}</th>
-                            <th>{{ __('balance') }}</th>
-                            <th>{{ __('progress') }}</th>
-                            <th>{{ __('status') }}</th>
-                            <th>{{ __('actions') }}</th>
+                            <td data-label="{{ __('ad_member') }}"><div><a href="{{ route('treasurer.loans.loan-repayments', $loan) }}">{{ $loan->user?->name ?? __('ad_deleted') }}</a><span class="la-sub">{{ $loan->user?->membership_number }}</span></div></td>
+                            <td data-label="{{ __('la_lent') }}"><div><strong class="money">{{ format_amount($loan->amount_approved) }} CDF</strong><span class="la-sub la-nw">{{ $loan->application_number }}</span><span class="la-sub la-nw">{{ $loan->disbursed_at?->format('d/m/Y') }}</span></div></td>
+                            <td data-label="{{ __('la_repaid') }}" class="num"><div>@if ($loan->status === 'approved')<span class="la-sub">{{ __('la_not_paid_out') }}</span>@else<span class="money">{{ format_amount($sum['paid']) }} CDF</span><i class="la-bar" role="img" aria-label="{{ $part }} %" style="--part: {{ $part }}%"></i>@endif</div></td>
+                            <td data-label="{{ __('la_left') }}" class="num"><div>@if ($loan->status === 'approved') - @else<span class="money">{{ format_amount($sum['remaining']) }} CDF</span>@if ($sum['penalties'] > 0)<span class="la-sub la-warn">{{ __('la_penalties', ['amount' => format_amount($sum['penalties'])]) }}</span>@endif @endif</div></td>
+                            <td data-label="{{ __('lo_state') }}">@if ($open && $loan->late_since)<span class="sd-state off">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span>@else<span @class(['sd-state', 'pending' => $loan->status === 'approved'])>{{ $open ? __('lo_on_track') : translate_status($loan->status) }}</span>@endif</td>
+                            <td><div class="la-acts">@if ($open && $sum['remaining'] > 0)<a class="sd-btn" href="{{ route('treasurer.repayments.collect', ['user_id' => $loan->user_id]) }}" aria-label="{{ __('pc_collect') }} {{ $loan->user?->name }}">{{ __('pc_collect') }}</a>@endif<a class="sd-btn light" href="{{ route('treasurer.loans.loan-repayments', $loan) }}" aria-label="{{ __('open') }} {{ $loan->application_number }}">{{ __('open') }}</a></div></td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($loans as $index => $loan)
-                        <tr>
-                            <td>{{ $loans->firstItem() + $index }}</td>
-                            <td>
-                                <strong>{{ $loan->application_number }}</strong>
-                            </td>
-                            <td>
-                                <div class="d-flex align-items-center">
-                                    @if($loan->user->profile_photo)
-                                        <img src="{{ asset('storage/' . $loan->user->profile_photo) }}"
-                                             class="rounded-circle mr-2" width="30" height="30" alt="{{ __('profile') }}">
-                                    @else
-                                        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center mr-2"
-                                             style="width: 30px; height: 30px; font-size: 12px;">
-                                            {{ strtoupper(substr($loan->user->name, 0, 2)) }}
-                                        </div>
-                                    @endif
-                                    <div>
-                                        <strong>{{ $loan->user->name }}</strong>
-                                        <br><small class="text-muted">{{ $loan->user->membership_number ?? __('n_a') }}</small>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="text-right">
-                                <strong>CDF {{ number_format($loan->amount_approved, 2) }}</strong>
-                            </td>
-                            <td class="text-right">
-                                CDF {{ number_format($loan->effective_periodic_payment, 2) }}
-                                <br><small class="text-muted">{{ $loan->payment_frequency_label }}</small>
-                            </td>
-                            <td class="text-right {{ $loan->balance > 0 ? 'text-danger' : 'text-success' }}">
-                                <strong>CDF {{ number_format($loan->balance, 2) }}</strong>
-                            </td>
-                            <td style="min-width: 150px;">
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-success" role="progressbar"
-                                         style="width: {{ $loan->progress_percentage }}%"></div>
-                                </div>
-                                <small class="text-muted">{{ $loan->progress_percentage }}% {{ __('paid') }}</small>
-                            </td>
-                            <td>
-                                <span class="badge badge-{{ $loan->status == 'disbursed' ? 'primary' : 'warning' }} p-2">
-                                    {{ translate_status($loan->status) }}
-                                </span>
-                            </td>
-                            <td>
-                                <a href="{{ route('treasurer.repayments.loan-repayments', $loan) }}"
-                                   class="btn btn-sm btn-info" title="{{ __('view_schedule') }}">
-                                    <i class="fas fa-calendar-alt"></i> {{ __('schedule') }}
-                                </a>
-                            </td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="9" class="text-center py-4">
-                                <i class="fas fa-hand-holding-usd fa-3x text-muted mb-3"></i>
-                                <p class="text-muted">{{ __('no_loans_assigned_to_you') }}</p>
-                            </td>
-                        </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination -->
-            <div class="d-flex justify-content-center mt-4">
-                {{ $loans->withQueryString()->links() }}
-            </div>
-        </div>
+                    @endforeach
+                </tbody>
+            </table>
+            @include('admin.loans.partials.pages', ['list' => $loans])
+        @endif
     </div>
 </div>
 @endsection

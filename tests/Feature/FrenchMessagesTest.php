@@ -29,7 +29,7 @@ class FrenchMessagesTest extends TestCase
     public function test_the_treasurer_payment_screen_is_in_french(): void
     {
         $page = $this->text('treasurer', '/treasurer/repayments/collect?search=' . $this->users['member']->membership_number);
-        foreach (['Encaisser un remboursement', 'Mode de paiement *', 'Montant de la pénalité', 'Enregistrer le paiement', 'Échéances choisies'] as $text) {
+        foreach (['Encaisser un remboursement', 'Mode de paiement', 'Montant de la pénalité', 'Enregistrer le paiement', 'Échéances cochées'] as $text) {
             $this->assertStringContainsString($text, $page);
         }
         $this->assertDoesNotMatchRegularExpression('/Payment Method|Penalty Amount|Process Payment|Due Date|Please |Select Method/', $page);
@@ -41,8 +41,8 @@ class FrenchMessagesTest extends TestCase
     public function test_the_english_version_stays_in_english(): void
     {
         $page = $this->withSession(['locale' => 'en'])->text('treasurer', '/treasurer/repayments/collect?search=' . $this->users['member']->membership_number);
-        $this->assertStringContainsString('Payment Method *', $page);
-        $this->assertStringNotContainsString('Mode de paiement *', $page);
+        $this->assertStringContainsString('Payment Method', $page);
+        $this->assertStringNotContainsString('Mode de paiement', $page);
     }
 
     public function test_a_payment_is_confirmed_in_french(): void

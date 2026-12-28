@@ -1,3 +1,4 @@
+{{-- For the office, and for a treasurer ($area) who may also raise an installment and add a penalty --}}
 @extends('layouts.app')
 
 @section('title', __('pc_title') . ' - ADI-digital')
@@ -7,6 +8,8 @@
 @include('partials.form-styles')
 
 @php
+    $office = ($area ?? 'admin') === 'admin';
+    $base = $office ? 'admin.payments' : 'treasurer.repayments';
     $money = fn ($amount) => number_format($amount, 0, ',', ' ');
     $owed = fn ($repayments) => $repayments->sum(fn ($repayment) => max(0, $repayment->effective_amount_due - $repayment->amount_paid));
     $all = $loans->flatMap->repayments;
@@ -28,6 +31,7 @@
     .pc .fm-side dt { font-weight: 400; color: var(--muted); } .pc .fm-side dd { margin: 0; font-weight: 700; white-space: nowrap; }
     .pc .fm-side p { margin: 0 0 16px; } .pc .fm-side .sd-btn { width: 100%; } .pc .sd-btn:disabled { opacity: .5; cursor: not-allowed; }
     .pc #amount { font-size: 1.35rem; font-weight: 700; }
+    .tz-raise { width: 130px; min-height: 44px; padding: 6px 10px; text-align: right; } .tz-help { margin: 12px 0 0; }
     #overpaymentHint { display: block; margin-top: 6px; } #overpaymentHint.text-info { color: #0b5a2f !important; } #overpaymentHint.text-danger { color: #b42318 !important; }
     @media (max-width: 640px) { .sd .pc .la-table td:first-child { width: auto; display: flex; } .sd .pc .la-table td:first-child::before { content: attr(data-label); color: #17231c; font-weight: 700; } }
 </style>
@@ -37,12 +41,12 @@
 <div class="sd">
     <div class="sd-head">
         <div><h1>{{ __('pc_title') }}</h1><p>{{ __('pc_intro') }}</p></div>
-        <a class="sd-btn light" href="{{ route('admin.payments.history') }}"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>{{ __('pc_history') }}</a>
+        <a class="sd-btn light" href="{{ route($office ? 'admin.payments.history' : 'treasurer.repayments.index') }}"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>{{ __('pc_history') }}</a>
     </div>
 
     @if ($errors->any())<p class="la-error" role="alert">{{ $errors->first() }}</p>@endif
 
-    @include('admin.partials.member-search', ['action' => 'admin.payments.collect'])
+    @include('admin.partials.member-search', ['action' => "{$base}.collect"])
 
     @if ($member)
         @include('admin.loans.partials.figures', ['figures' => [
@@ -52,7 +56,7 @@
         ], 'errors' => new \Illuminate\Support\ViewErrorBag])
 
         @if ($loans->isEmpty())
-            <div class="sd-box">@include('admin.loans.partials.empty', ['action' => 'admin.payments.collect', 'icon' => 'fa-circle-check', 'title' => __('pc_no_loan'), 'text' => __('pc_no_loan_text'), 'filtered' => false])</div>
+            <div class="sd-box">@include('admin.loans.partials.empty', ['action' => "{$base}.collect", 'icon' => 'fa-circle-check', 'title' => __('pc_no_loan'), 'text' => __($office ? 'pc_no_loan_text' : 'tz_no_loan_text'), 'filtered' => false])</div>
         @else
             <div class="fm pc">
                 <div>
@@ -72,25 +76,28 @@
                                             <td data-label="{{ __('ph_number', ['number' => $repayment->installment_number]) }}"><input type="checkbox" class="repayment-checkbox loan-{{ $loan->id }}" name="repayment_ids[]" form="payment-form" value="{{ $repayment->id }}" data-amount="{{ $balance }}" data-loan="{{ $loan->id }}" aria-label="{{ __('pc_pick', ['number' => $repayment->installment_number]) }}" @checked(in_array($repayment->id, $ticked))></td>
                                             <td data-label="{{ __('pc_date') }}"><div>{{ $repayment->due_date->format('d/m/Y') }}
                                                 @if ($repayment->due_date < today())<br><span class="ul-late">{{ __('lo_late_since', ['count' => $days]) }}</span>@elseif ($repayment->due_date->isToday())<span class="la-sub">{{ __('pc_is_today') }}</span>@endif</div></td>
-                                            <td data-label="{{ __('pc_planned') }}" class="num">{{ $money($repayment->effective_amount_due) }}</td>
+                                            <td data-label="{{ __('pc_planned') }}" class="num">@if ($office){{ $money($repayment->effective_amount_due) }}@else<input class="fm-input tz-raise" type="number" name="adjusted_amounts[{{ $repayment->id }}]" form="payment-form" step="0.01" inputmode="decimal" min="{{ round($repayment->minimum_adjusted_amount, 2) }}" value="{{ old("adjusted_amounts.{$repayment->id}", round($repayment->effective_amount_due, 2)) }}" data-now="{{ round($repayment->effective_amount_due, 2) }}" data-paid="{{ round($repayment->amount_paid, 2) }}" aria-label="{{ __('tz_raise', ['number' => $repayment->installment_number]) }}">@endif</td>
                                             <td data-label="{{ __('pc_paid') }}" class="num">{{ $money($repayment->amount_paid) }}</td>
                                             <td data-label="{{ __('pc_balance') }}" class="num"><strong class="money">{{ $money($balance) }} CDF</strong></td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
+                            @unless ($office)<p class="la-sub tz-help">{{ __('tz_raise_help') }}</p>@endunless
                             @if ($loan->repayments->sum('unpaid_penalty') > 0)<p class="pc-pen">{{ __('pc_penalties', ['amount' => $money($loan->repayments->sum('unpaid_penalty'))]) }}</p>@endif
                         </section>
                     @endforeach
                 </div>
-                <form class="sd-box fm-side" id="payment-form" method="POST" action="{{ route('admin.payments.process') }}">
+                <form class="sd-box fm-side" id="payment-form" method="POST" action="{{ route("{$base}.process") }}">
                     @csrf
                     <input type="hidden" name="user_id" value="{{ $member->id }}">
+                    @unless ($office)<input type="hidden" name="loan_id" id="loan_id" value="">@endunless
                     <h2>{{ __('pc_form') }}</h2>
                     <dl><div><dt>{{ __('pc_selected') }}</dt><dd id="count">0</dd></div><div><dt>{{ __('pc_total') }}</dt><dd id="total">0 CDF</dd></div></dl>
                     <p><label for="amount">{{ __('pc_received') }}</label><input class="fm-input" type="number" id="amount" name="amount" step="0.01" min="0.01" inputmode="decimal" required value="{{ old('amount') }}">@include('partials.overpayment-hint')</p>
                     <p><label for="payment_method">{{ __('payment_method') }}</label><select class="fm-input" id="payment_method" name="payment_method" required>@foreach (['cash', 'mobile_money', 'bank_transfer'] as $method)<option value="{{ $method }}" @selected(old('payment_method') === $method)>{{ __($method) }}</option>@endforeach</select></p>
                     <p id="reference-row"><label for="reference_number">{{ __('pc_reference') }} <small>({{ __('pc_optional') }})</small></label><input class="fm-input" id="reference_number" name="reference_number" maxlength="100" placeholder="{{ __('pc_reference_hint') }}" value="{{ old('reference_number') }}"></p>
+                    @unless ($office)<p><label for="penalty_amount">{{ __('tz_penalty') }} <small>({{ __('pc_optional') }})</small></label><input class="fm-input" type="number" id="penalty_amount" name="penalty_amount" step="0.01" min="0" inputmode="decimal" value="{{ old('penalty_amount') }}" aria-describedby="penalty-help"><small id="penalty-help" class="la-sub">{{ __('tz_penalty_help') }}</small></p>@endunless
                     <p><label for="notes">{{ __('pc_notes') }} <small>({{ __('pc_optional') }})</small></label><input class="fm-input" id="notes" name="notes" maxlength="500" value="{{ old('notes') }}"></p>
                     <button type="submit" class="sd-btn" id="save" disabled><i class="fas fa-check" aria-hidden="true"></i>{{ __('pc_save') }}</button>
                 </form>
@@ -113,11 +120,11 @@
                     <tbody>
                         @foreach ($dueLoans as $loan)
                             <tr>
-                                <td data-label="{{ __('ad_member') }}"><div><a href="{{ route('admin.users.show', $loan->user_id) }}">{{ $loan->user?->name ?? __('ad_deleted') }}</a><span class="la-sub">{{ $loan->user?->membership_number }}</span></div></td>
+                                <td data-label="{{ __('ad_member') }}"><div><a href="{{ $office ? route('admin.users.show', $loan->user_id) : route('treasurer.repayments.loan-repayments', $loan) }}">{{ $loan->user?->name ?? __('ad_deleted') }}</a><span class="la-sub">{{ $loan->user?->membership_number }}</span></div></td>
                                 <td data-label="{{ __('zone') }}">{{ $loan->user?->zone?->name ?? '-' }}</td>
                                 <td data-label="{{ __('pc_date') }}">@if ($loan->late_days)<div><span class="ul-late">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span><span class="la-sub">{{ __('pc_since', ['date' => \Carbon\Carbon::parse($loan->late_since)->format('d/m/Y')]) }}</span></div>@else{{ __('pc_is_today') }}@endif</td>
                                 <td data-label="{{ __('pc_amount_due') }}" class="num"><strong class="money">{{ $money($loan->due_now) }} CDF</strong></td>
-                                <td><div class="la-acts"><a class="sd-btn light" href="{{ route('admin.payments.collect', ['user_id' => $loan->user_id]) }}" aria-label="{{ __('pc_collect') }} {{ $loan->user?->name }}">{{ __('pc_collect') }}</a></div></td>
+                                <td><div class="la-acts"><a class="sd-btn light" href="{{ route("{$base}.collect", ['user_id' => $loan->user_id]) }}" aria-label="{{ __('pc_collect') }} {{ $loan->user?->name }}">{{ __('pc_collect') }}</a></div></td>
                             </tr>
                         @endforeach
                     </tbody>

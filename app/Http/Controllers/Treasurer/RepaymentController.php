@@ -3,6 +3,9 @@
 
 namespace App\Http\Controllers\Treasurer;
 
+use App\Http\Controllers\Admin\Concerns\FindsMember;
+use App\Http\Controllers\Admin\Concerns\ListsMoney;
+use App\Http\Controllers\Concerns\CountsDebt;
 use App\Http\Controllers\Controller;
 use App\Models\LoanApplication;
 use App\Models\LoanRepayment;
@@ -17,93 +20,18 @@ use Illuminate\Support\Facades\Log;
 
 class RepaymentController extends Controller
 {
-    /**
-     * Display all repayments recorded by this treasurer
-     */
+    use CountsDebt, FindsMember, ListsMoney;
+
+    /** The payments recorded by this treasurer. */
     public function index(Request $request)
     {
-        $treasurerId = auth()->id();
-
-        $query = PaymentTransaction::with(['user', 'loanRepayment.loanApplication'])
-            ->where('recorded_by', $treasurerId)
-            ->where('payment_type', 'loan_repayment');
-
-        // Filter by date range
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('payment_date', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('payment_date', '<=', $request->date_to);
-        }
-
-        // Filter by member
-        if ($request->has('user_id') && $request->user_id) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        // Filter by payment method
-        if ($request->has('payment_method') && $request->payment_method) {
-            $query->where('payment_method', $request->payment_method);
-        }
-
-        $transactions = $query->orderBy('payment_date', 'desc')
-            ->paginate(15)
-            ->withQueryString();
-
-        // Summary stats
-        $totalCollected = PaymentTransaction::where('recorded_by', $treasurerId)
-            ->where('payment_type', 'loan_repayment')
-            ->whereDate('payment_date', today())
-            ->sum('amount');
-
-        $todayCount = PaymentTransaction::where('recorded_by', $treasurerId)
-            ->where('payment_type', 'loan_repayment')
-            ->whereDate('payment_date', today())
-            ->count();
-
-        $members = User::inCurrentSacco()->role('member')->orderBy('name')->get(['id', 'name', 'membership_number']);
-
-        return view('treasurer.repayments.index', compact('transactions', 'totalCollected', 'todayCount', 'members'));
+        return view('admin.payments.history', ['area' => 'treasurer'] + $this->paymentHistory($request, auth()->id()));
     }
 
-    /**
-     * Show payment collection form
-     */
+    /** Finds a member and shows what they owe on the loans entrusted to this treasurer. */
     public function collect(Request $request)
     {
-        $search = $request->get('search');
-        $loan = null;
-        $member = null;
-
-        if ($search) {
-            // Search by membership number, phone_number, or name
-            $member = User::inCurrentSacco()->role('member')
-                ->where(function($query) use ($search) {
-                    $query->where('membership_number', $search)
-                        ->orWhere('phone_number', $search)
-                        ->orWhere('name', 'LIKE', "%{$search}%");
-                })
-                ->first();
-
-            if ($member) {
-                // Get active loans for this member assigned to this treasurer
-                $loans = LoanApplication::with(['repayments' => function($query) {
-                        $query->whereIn('status', ['pending', 'partial', 'overdue'])
-                            ->orderBy('due_date');
-                    }])
-                    ->where('user_id', $member->id)
-                    ->where('treasurer_id', auth()->id()) // Only loans assigned to this treasurer
-                    ->whereIn('status', ['disbursed', 'approved'])
-                    ->get();
-
-                // Today's penalties (display only, nothing is saved)
-                $loans->each(fn ($loan) => LoanPenaltyService::applyCurrentPenalties($loan));
-
-                return view('treasurer.repayments.collect', compact('member', 'loans', 'search'));
-            }
-        }
-
-        return view('treasurer.repayments.collect', compact('search'));
+        return view('admin.payments.collect', ['area' => 'treasurer'] + $this->paymentPage($request, auth()->id()));
     }
 
     /**
@@ -332,96 +260,54 @@ class RepaymentController extends Controller
         }
     }
 
-    /**
-     * Show loans assigned to this treasurer
-     */
+    /** The loans granted to the members this treasurer follows. */
     public function assignedLoans(Request $request)
-{
-    $treasurerId = auth()->id();
+    {
+        $search = is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
+        $states = [
+            'late' => fn ($query) => $query->late(),
+            'on_track' => fn ($query) => $query->whereIn('status', LoanApplication::RUNNING)->whereDoesntHave('repayments', fn ($repayments) => $repayments->overdue()),
+            'approved' => fn ($query) => $query->where('status', 'approved'),
+            'completed' => fn ($query) => $query->where('status', 'completed'),
+        ];
+        $state = is_string($request->query('state')) && isset($states[$request->query('state')]) ? $request->query('state') : 'all';
+        $all = fn () => LoanApplication::where('treasurer_id', auth()->id())->whereIn('status', LoanApplication::GRANTED);
+        $matching = fn () => $all()->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+            ->whereHas('user', fn ($users) => $users->matching($search))->orWhereRaw('LOWER(application_number) LIKE ?', ['%' . mb_strtolower($search) . '%'])));
+        $running = $all()->whereIn('status', LoanApplication::RUNNING)->with($this->installments())->get()->each(fn ($loan) => $this->withPenalties($loan));
+        $loans = $matching()->when($state !== 'all', $states[$state] ?? null)->with(['user', ...$this->installments()])->withLateSince()
+            ->orderByRaw("CASE WHEN status IN ('disbursed', 'defaulted') THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15)->withQueryString();
+        $loans->each(fn ($loan) => $this->withPenalties($loan));
 
-    $query = LoanApplication::with(['user'])
-        ->where('treasurer_id', $treasurerId)
-        ->whereIn('status', ['disbursed', 'approved']);
-
-    if ($request->has('search') && !empty($request->search)) {
-        $search = $request->search;
-        $query->whereHas('user', function($q) use ($search) {
-            $q->where('name', 'like', "%{$search}%")
-              ->orWhere('membership_number', 'like', "%{$search}%");
-        });
+        return view('treasurer.repayments.assigned', [
+            'loans' => $loans, 'search' => $search, 'state' => $state,
+            'running' => $running->count(), 'lent' => (float) $running->sum('amount_approved'), 'owed' => $this->owed($running),
+            'counts' => ['all' => $matching()->count()] + array_map(fn ($only) => $only($matching())->count(), $states),
+        ]);
     }
 
-    $loans = $query->latest()->paginate(15);
+    /** One loan, for the treasurer who follows it, verified it or was paid on it. */
+    public function loanRepayments(LoanApplication $loan)
+    {
+        $me = auth()->id();
+        $loan->load(['user.zone', 'guarantors', 'documents.guarantor', 'defaulterTracking', ...$this->installments()]);
+        $payments = PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->whereIn('loan_repayment_id', $loan->repayments->pluck('id'))
+            ->with('recorder')->orderByDesc('payment_date')->orderByDesc('id')->get();
+        abort_unless($loan->treasurer_id == $me || $loan->verified_by == $me || $payments->contains('recorded_by', $me) || $loan->defaulterTracking?->assigned_to == $me,
+            403, __('msg_you_do_not_have_permission_to_view_this_loan'));
+        // Today's penalties (display only, nothing is saved)
+        $this->withPenalties($loan);
 
-    // Debug: Log the loans
-    Log::info('Assigned loans for treasurer ' . $treasurerId . ': ' . $loans->count() . ' loans found');
-    foreach($loans as $loan) {
-        Log::info('Loan ID: ' . $loan->id . ', Status: ' . $loan->status . ', Treasurer ID: ' . $loan->treasurer_id);
+        return view('treasurer.repayments.loan-repayments', [
+            'loan' => $loan, 'payments' => $payments, 'sums' => $loan->collectionSummary(), 'owed' => $this->owed(collect([$loan])),
+        ]);
     }
 
-    return view('treasurer.repayments.assigned', compact('loans'));
-}
-    /**
-     * Show loan repayment schedule
-     */
-    /**
- * Show loan repayment schedule
- */
-public function loanRepayments(LoanApplication $loan)
-{
-    $treasurerId = auth()->id();
-
-    // Check if user has access to this loan
-    $hasAccess = false;
-
-    // Case 1: Loan is currently assigned to this treasurer
-    if ($loan->treasurer_id == $treasurerId) {
-        $hasAccess = true;
+    private function installments(): array
+    {
+        return ['repayments' => fn ($repayments) => $repayments->orderBy('installment_number')];
     }
 
-    // Case 2: This treasurer verified the loan
-    if ($loan->verified_by == $treasurerId) {
-        $hasAccess = true;
-    }
-
-    // Case 3: This treasurer has recorded payments for this loan
-    $hasRecordedPayments = PaymentTransaction::where('recorded_by', $treasurerId)
-        ->whereHas('loanRepayment', function($query) use ($loan) {
-            $query->where('loan_application_id', $loan->id);
-        })
-        ->exists();
-
-    if ($hasRecordedPayments) {
-        $hasAccess = true;
-    }
-
-    // If no access, deny
-    if (!$hasAccess) {
-        \Log::warning('Unauthorized access attempt to loan ' . $loan->id . ' by user ' . $treasurerId);
-        abort(403, __('msg_you_do_not_have_permission_to_view_this_loan'));
-    }
-
-    // Load the loan with relationships
-    $loan->load([
-        'user',
-        'repayments' => function($query) {
-            $query->orderBy('installment_number');
-        }
-    ]);
-
-    // Today's penalties (display only, nothing is saved)
-    LoanPenaltyService::applyCurrentPenalties($loan);
-
-    // Calculate summary
-    $totalPaid = $loan->repayments->sum('amount_paid');
-    $totalDue = $loan->repayments->sum('effective_amount_due');
-    $nextPayment = $loan->repayments()
-        ->whereIn('status', ['pending', 'partial'])
-        ->orderBy('due_date')
-        ->first();
-
-    return view('treasurer.repayments.loan-repayments', compact('loan', 'totalPaid', 'totalDue', 'nextPayment'));
-}
     /**
      * Print receipt
      */

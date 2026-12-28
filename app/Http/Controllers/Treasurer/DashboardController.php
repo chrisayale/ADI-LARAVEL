@@ -1,148 +1,43 @@
 <?php
-// app/Http/Controllers/Treasurer/DashboardController.php
 
 namespace App\Http\Controllers\Treasurer;
 
+use App\Http\Controllers\Concerns\CountsDebt;
 use App\Http\Controllers\Controller;
-use App\Models\LoanApplication;
-use App\Models\SavingsTransaction;
 use App\Models\DefaulterTracking;
-use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use App\Models\LoanApplication;
+use App\Support\CollectedMoney;
 
 class DashboardController extends Controller
 {
+    use CountsDebt;
+
+    /** The day of the treasurer: money received, requests to check, who has to pay and who to follow. */
     public function index()
     {
-        $treasurerId = auth()->id();
+        $treasurer = auth()->user();
+        $mine = fn (...$statuses) => LoanApplication::where('treasurer_id', $treasurer->id)->whereIn('status', $statuses);
+        $money = new CollectedMoney($treasurer);
+        $today = today()->toDateString();
+        $loans = $mine(...LoanApplication::RUNNING)->with(['user', 'repayments' => fn ($repayments) => $repayments->orderBy('installment_number')])->get()
+            ->each(function ($loan) {
+                $this->withPenalties($loan);
+                $loan->owed = (object) $this->owed(collect([$loan]));
+            });
 
-        // Initialize all variables with default values
-        $stats = [
-            'assigned_loans' => 0,
-            'pending_verification' => 0,
-            'verified_loans' => 0,
-            'today_transactions' => 0,
-            'today_deposits' => 0,
-            'today_withdrawals' => 0,
-            'pending_repayments' => 0,
-            'assigned_defaulters' => 0,
-        ];
-
-        $recentLoans = collect();
-        $recentTransactions = collect();
-        $defaulters = collect();
-
-        try {
-            // Statistics for the treasurer
-            $stats = [
-                'assigned_loans' => LoanApplication::where('treasurer_id', $treasurerId)
-                    ->whereIn('status', ['pending', 'under_verification'])
-                    ->count() ?? 0,
-
-                'pending_verification' => LoanApplication::where('treasurer_id', $treasurerId)
-                    ->where('status', 'under_verification')
-                    ->count() ?? 0,
-
-                'verified_loans' => LoanApplication::where('treasurer_id', $treasurerId)
-                    ->where('status', 'verified')
-                    ->count() ?? 0,
-
-                'today_transactions' => SavingsTransaction::where('recorded_by', $treasurerId)
-                    ->whereDate('created_at', today())
-                    ->count() ?? 0,
-
-                'today_deposits' => SavingsTransaction::where('recorded_by', $treasurerId)
-                    ->where('transaction_type', 'deposit')
-                    ->whereDate('created_at', today())
-                    ->sum('amount') ?? 0,
-
-                'today_withdrawals' => SavingsTransaction::where('recorded_by', $treasurerId)
-                    ->where('transaction_type', 'withdrawal')
-                    ->whereDate('created_at', today())
-                    ->sum('amount') ?? 0,
-
-                'pending_repayments' => 0,
-                'assigned_defaulters' => 0,
-            ];
-
-            // Safely get pending repayments
-            try {
-                $stats['pending_repayments'] = DB::table('loan_repayments')
-                    ->join('loan_applications', 'loan_repayments.loan_application_id', '=', 'loan_applications.id')
-                    ->where('loan_applications.treasurer_id', $treasurerId)
-                    ->whereIn('loan_repayments.status', ['pending', 'partial'])
-                    ->where('loan_repayments.due_date', '<', today()->toDateString())
-                    ->count() ?? 0;
-            } catch (\Exception $e) {
-                Log::warning('Could not fetch pending repayments: ' . $e->getMessage());
-                $stats['pending_repayments'] = 0;
-            }
-
-            // Safely get assigned defaulters
-            try {
-                $stats['assigned_defaulters'] = DefaulterTracking::where('assigned_to', $treasurerId)
-                    ->whereIn('status', ['new', 'follow_up_1', 'follow_up_2', 'final_notice'])
-                    ->count() ?? 0;
-            } catch (\Exception $e) {
-                Log::warning('Could not fetch assigned defaulters: ' . $e->getMessage());
-                $stats['assigned_defaulters'] = 0;
-            }
-
-            // Recent loans assigned to this treasurer
-            try {
-                $recentLoans = LoanApplication::with(['user'])
-                    ->where('treasurer_id', $treasurerId)
-                    ->whereIn('status', ['under_verification', 'verified'])
-                    ->latest()
-                    ->limit(5)
-                    ->get();
-            } catch (\Exception $e) {
-                Log::warning('Could not fetch recent loans: ' . $e->getMessage());
-                $recentLoans = collect();
-            }
-
-            // Recent savings transactions recorded by this treasurer
-            try {
-                $recentTransactions = SavingsTransaction::with(['user'])
-                    ->where('recorded_by', $treasurerId)
-                    ->latest()
-                    ->limit(10)
-                    ->get();
-            } catch (\Exception $e) {
-                Log::warning('Could not fetch recent transactions: ' . $e->getMessage());
-                $recentTransactions = collect();
-            }
-
-            // Defaulters assigned to this treasurer
-            try {
-                $defaulters = DefaulterTracking::with(['user', 'loanApplication'])
-                    ->where('assigned_to', $treasurerId)
-                    ->whereIn('status', ['new', 'follow_up_1', 'follow_up_2', 'final_notice'])
-                    ->latest()
-                    ->limit(5)
-                    ->get();
-            } catch (\Exception $e) {
-                Log::warning('Could not fetch defaulters: ' . $e->getMessage());
-                $defaulters = collect();
-            }
-
-        } catch (\Exception $e) {
-            Log::error('Dashboard error: ' . $e->getMessage());
-
-            // Keep the default empty values if there's a major error
-            // $stats, $recentLoans, $recentTransactions, $defaulters are already set to defaults
-        }
-
-        // Debug: Log the variables to see what's being passed
-        Log::info('Dashboard data:', [
-            'stats_count' => count($stats),
-            'recentLoans_count' => $recentLoans->count(),
-            'recentTransactions_count' => $recentTransactions->count(),
-            'defaulters_count' => $defaulters->count(),
+        return view('treasurer.dashboard', [
+            'treasurer' => $treasurer,
+            'today' => $money->between($today, $today),
+            'month' => $money->between(today()->startOfMonth()->toDateString(), $today),
+            'months' => $money->months(),
+            'operations' => $money->latest(8, 'treasurer'),
+            'toCheck' => $mine('under_verification')->count(),
+            'requests' => $mine('under_verification')->with('user')->orderByRaw('COALESCE(assigned_at, created_at)')->orderBy('id')->limit(5)->get(),
+            'due' => $loans->filter(fn ($loan) => $loan->owed->due > 0)->sortBy(fn ($loan) => $loan->owed->next?->toDateString())->values(),
+            'running' => $loans->count(),
+            'late' => $loans->filter(fn ($loan) => $loan->owed->late_days > 0)->count(),
+            'followed' => DefaulterTracking::where('assigned_to', $treasurer->id)->whereIn('status', ['new', 'follow_up_1', 'follow_up_2', 'final_notice'])
+                ->with(['user', 'loanApplication'])->orderByRaw('CASE WHEN next_follow_up IS NULL THEN 0 ELSE 1 END')->orderBy('next_follow_up')->get(),
         ]);
-
-        return view('treasurer.dashboard', compact('stats', 'recentLoans', 'recentTransactions', 'defaulters'));
     }
 }

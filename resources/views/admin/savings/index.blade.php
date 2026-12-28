@@ -2,7 +2,9 @@
 
 @php
     $page = ['all' => 'sv', 'deposit' => 'sv_deposit', 'withdrawal' => 'sv_withdrawal'][$kind];
-    $action = ['all' => 'admin.savings.index', 'deposit' => 'admin.savings.deposits', 'withdrawal' => 'admin.savings.withdrawals'][$kind];
+    $area ??= 'admin'; // or "treasurer": only what this person recorded
+    $office = $area === 'admin';
+    $action = "{$area}.savings." . ['all' => $office ? 'index' : 'transactions', 'deposit' => 'deposits', 'withdrawal' => 'withdrawals'][$kind];
     $money = fn ($amount) => number_format($amount, 0, ',', ' ');
 @endphp
 
@@ -23,13 +25,13 @@
 @section('content')
 <div class="sd">
     <div class="sd-head">
-        <div><h1>{{ __("{$page}_title") }}</h1><p>{{ __("{$page}_intro") }}</p></div>
-        <a class="sd-btn" href="{{ route('admin.savings.create', $kind === 'all' ? [] : ['type' => $kind]) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('sv_add') }}</a>
+        <div><h1>{{ __("{$page}_title") }}</h1><p>{{ $office ? __("{$page}_intro") : __("tz_{$kind}_intro") }}</p></div>
+        <a class="sd-btn" href="{{ route("{$area}.savings.create", $kind === 'all' ? [] : ['type' => $kind]) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ __('sv_add') }}</a>
     </div>
 
-    @include('admin.loans.partials.figures', ['figures' => collect($figures)->mapWithKeys(fn ($amount, $key) => [__($key) => [$amount, 'CDF']])->all() + [__('sv_waiting') => $waiting]])
+    @include('admin.loans.partials.figures', ['figures' => collect($figures)->mapWithKeys(fn ($amount, $key) => [__(! $office && $key === 'sv_balance' ? 'tz_net' : $key) => [$amount, 'CDF']])->all() + ($office ? [__('sv_waiting') => $waiting] : [])])
 
-    @if ($waiting && $status !== 'pending')
+    @if ($office && $waiting && $status !== 'pending')
         <div class="sv-wait"><span>{{ trans_choice('sv_wait_note', $waiting, ['count' => $waiting]) }}</span><a class="sd-btn light" href="{{ route($action, ['status' => 'pending']) }}#list">{{ __('ul_see') }}</a></div>
     @endif
 
@@ -37,7 +39,7 @@
         @include('admin.loans.partials.filter', ['action' => $action, 'hint' => __('sv_hint'), 'anchor' => '#list', 'dates' => ['date_from' => $from, 'date_to' => $to],
             'hidden' => $status !== 'all' ? ['status' => $status] : [],
             'selects' => $kind === 'all' ? ['type' => [__('sv_type'), ['deposit' => __('sv_deposit_title'), 'withdrawal' => __('sv_withdrawal_title')], $type]] : []])
-        @include('admin.loans.partials.tabs', ['action' => $action, 'param' => 'status', 'current' => $status, 'anchor' => '#list',
+        @includeWhen($office || $counts->keys()->diff(['approved'])->isNotEmpty() || $status !== 'all', 'admin.loans.partials.tabs', ['action' => $action, 'param' => 'status', 'current' => $status, 'anchor' => '#list',
             'keep' => array_filter(['search' => $search, 'type' => $type, 'date_from' => $from, 'date_to' => $to]),
             'tabs' => ['all' => [__('ul_all_zones'), $counts->sum()]] + collect($statuses)->mapWithKeys(fn ($name) => [$name => [translate_status($name), $counts[$name] ?? 0]])->all()])
         @if ($transactions->isEmpty())
@@ -49,19 +51,19 @@
                     @foreach ($transactions as $transaction)
                         @php $in = $transaction->transaction_type === 'deposit'; @endphp
                         <tr>
-                            <td data-label="{{ __('ad_member') }}"><div><a href="{{ route('admin.users.show', $transaction->user_id) }}">{{ $transaction->user?->name ?? __('ad_deleted') }}</a><span class="la-sub">{{ $transaction->user?->membership_number }}</span></div></td>
+                            <td data-label="{{ __('ad_member') }}"><div>@if ($office)<a href="{{ route('admin.users.show', $transaction->user_id) }}">{{ $transaction->user?->name ?? __('ad_deleted') }}</a>@else<strong>{{ $transaction->user?->name ?? __('ad_deleted') }}</strong>@endif<span class="la-sub">{{ $transaction->user?->membership_number }}</span></div></td>
                             <td data-label="{{ __('sv_operation') }}"><span class="{{ $in ? 'sv-in' : 'sv-out' }}"><i class="fas {{ $in ? 'fa-arrow-down' : 'fa-arrow-up' }}" aria-hidden="true"></i>{{ __($transaction->transaction_type) }}</span></td>
                             <td data-label="{{ __('ph_paid') }}" class="num"><strong class="money">{{ $in ? '+' : '−' }} {{ $money($transaction->amount) }} CDF</strong></td>
                             <td data-label="{{ __('sv_after') }}" class="num">@if ($transaction->status === 'approved')<span class="money">{{ $money($transaction->balance_after) }} CDF</span>@else - @endif</td>
-                            <td data-label="{{ __('ph_when') }}"><div>{{ $transaction->transaction_date->format('d/m/Y') }}<span class="la-sub">{{ $transaction->recorder?->name }}</span></div></td>
+                            <td data-label="{{ __('ph_when') }}"><div>{{ $transaction->transaction_date->format('d/m/Y') }}@if ($office)<span class="la-sub">{{ $transaction->recorder?->name }}</span>@endif</div></td>
                             <td data-label="{{ __('sd_status') }}"><span @class(['sd-state', 'pending' => $transaction->status === 'pending', 'off' => $transaction->status === 'rejected'])>{{ translate_status($transaction->status) }}</span></td>
                             <td><div class="la-acts">
-                                @if ($transaction->status === 'pending')
+                                @if ($office && $transaction->status === 'pending')
                                     <form method="POST" action="{{ route('admin.savings.approve', $transaction) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('sv_sure', ['amount' => $money($transaction->amount), 'name' => $transaction->user?->name])) }})">@csrf<button type="submit" class="sd-btn">{{ __('sv_approve') }}</button></form>
                                 @elseif ($transaction->receipt_number)
-                                    <a class="sd-btn light" href="{{ route('admin.savings.print-receipt', $transaction) }}" target="_blank" rel="noopener" aria-label="{{ __('receipt') }} {{ $transaction->receipt_number }}">{{ __('receipt') }}</a>
+                                    <a class="sd-btn light" href="{{ route("{$area}.savings.print-receipt", $transaction) }}" target="_blank" rel="noopener" aria-label="{{ __('receipt') }} {{ $transaction->receipt_number }}">{{ __('receipt') }}</a>
                                 @endif
-                                <a class="sd-btn light" href="{{ route('admin.savings.show', $transaction) }}" aria-label="{{ __('open') }} {{ $transaction->transaction_number }}">{{ __('open') }}</a>
+                                <a class="sd-btn light" href="{{ route("{$area}.savings.show", $transaction) }}" aria-label="{{ __('open') }} {{ $transaction->transaction_number }}">{{ __('open') }}</a>
                             </div></td>
                         </tr>
                     @endforeach

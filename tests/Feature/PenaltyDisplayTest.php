@@ -210,14 +210,14 @@ class PenaltyDisplayTest extends TestCase
                 ->assertJsonPath('overdue_count', $count);
 
             $pages = [
-                [$this->member, "/member/loans/{$this->loan->id}/schedule", 'ls-late'],
-                [$this->treasurer, route('treasurer.repayments.collect', ['search' => $this->member->membership_number]), 'table-danger'],
-                [$this->treasurer, route('treasurer.repayments.loan-repayments', $this->loan), 'table-danger'],
-                [$this->collector, "/collector/members/{$this->member->id}", 'ls-late'],
+                [$this->member, "/member/loans/{$this->loan->id}/schedule", '<tr class="ls-late"'],
+                [$this->treasurer, route('treasurer.repayments.collect', ['search' => $this->member->membership_number]), '<span class="ul-late"'],
+                [$this->treasurer, route('treasurer.repayments.loan-repayments', $this->loan), '<tr class="ls-late"'],
+                [$this->collector, "/collector/members/{$this->member->id}", '<tr class="ls-late"'],
             ];
-            foreach ($pages as [$user, $uri, $class]) {
+            foreach ($pages as [$user, $uri, $mark]) {
                 $html = $this->actingAs($user)->get($uri)->assertOk()->getContent();
-                $this->assertSame($overdue, str_contains($html, '<tr class="' . $class . '"'), "{$now} {$uri}");
+                $this->assertSame($overdue, str_contains($html, $mark), "{$now} {$uri}");
             }
 
             // An installment due today is still upcoming on the member dashboard.

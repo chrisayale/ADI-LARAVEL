@@ -45,7 +45,7 @@
                                 @if ($loan->verification_notes) <span class="la-sub" title="{{ $loan->verification_notes }}">{{ \Illuminate\Support\Str::limit($loan->verification_notes, 50) }}</span> @endif
                             </div></td>
                             <td data-label="{{ __('lo_guarantees') }}"><div>
-                                <span class="la-nw">{{ __('lo_guarantors', ['ok' => $loan->guarantors->where('status', 'verified')->count(), 'total' => $loan->guarantors->count()]) }}</span>
+                                <span class="la-nw">{{ __('lo_guarantors', ['ok' => $loan->guarantors->where('status', 'approved')->count(), 'total' => $loan->guarantors->count()]) }}</span>
                                 <span class="la-sub la-nw"><a href="{{ route('admin.loans.show', $loan) }}#documents">{{ __('lo_documents', ['count' => $loan->documents->count()]) }}</a></span>
                             </div></td>
                             <td><div class="la-acts">

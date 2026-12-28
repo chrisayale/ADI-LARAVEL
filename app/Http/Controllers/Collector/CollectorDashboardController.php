@@ -23,7 +23,7 @@ class CollectorDashboardController extends Controller
             'today' => $money->between(today()->toDateString(), today()->toDateString()),
             'month' => $money->between(today()->startOfMonth()->toDateString(), today()->toDateString()),
             'months' => $money->months(),
-            'operations' => $money->latest(8, true),
+            'operations' => $money->latest(8, 'collector'),
             'due' => $due,
             'zones' => $collector->zones()->orderBy('name')->get()->map(fn ($zone) => (object) [
                 'id' => $zone->id, 'name' => $zone->name, 'members' => $members[$zone->id] ?? 0,

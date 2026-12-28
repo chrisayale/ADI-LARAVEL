@@ -1,5 +1,6 @@
-{{-- The terms, guarantors, collateral and documents of $loan --}}
+{{-- The terms, guarantors, collateral and documents of $loan; $checking: the treasurer accepts or refuses them one by one --}}
 @php
+    $checking ??= false;
     $units = ['daily' => ['days', 'ls_day'], 'weekly' => ['weeks', 'ls_week'], 'monthly' => ['months', 'ls_month']];
     [$many, $one] = $units[$loan->repayment_frequency ?? 'monthly'] ?? $units['monthly'];
     $length = $loan->duration_value ?? $loan->duration_months;
@@ -29,15 +30,16 @@
                 <h2>{{ __('guarantors') }}</h2>
                 @if ($loan->guarantors->isEmpty())<p class="dt-text">{{ __('ls_no_guarantor') }}</p>
                 @else
-                    <table class="la-table">
-                        <thead><tr><th>{{ __('name') }}</th><th>{{ __('phone') }}</th><th>{{ __('id_number') }}</th><th>{{ __('sd_status') }}</th></tr></thead>
+                    <table @class(['la-table', 'la-tight' => $checking])>
+                        <thead><tr><th>{{ __('name') }}</th><th>{{ __('phone') }}</th>@unless ($checking)<th>{{ __('id_number') }}</th>@endunless<th>{{ __('sd_status') }}</th>@if ($checking)<th><span class="visually-hidden">{{ __('actions') }}</span></th>@endif</tr></thead>
                         <tbody>
                             @foreach ($loan->guarantors as $person)
                                 <tr>
-                                    <td data-label="{{ __('name') }}"><div>{{ $person->name }}<span class="la-sub">{{ $person->relationship }}</span></div></td>
+                                    <td data-label="{{ __('name') }}"><div>{{ $person->name }}<span class="la-sub">{{ $person->relationship }}</span>@if ($checking && $person->id_number)<span class="la-sub">{{ __('id_number') }} : {{ $person->id_number }}</span>@endif</div></td>
                                     <td data-label="{{ __('phone') }}">@if ($person->phone)<a class="la-nw" href="tel:{{ $person->phone }}">{{ $person->phone }}</a>@else - @endif</td>
-                                    <td data-label="{{ __('id_number') }}">{{ $person->id_number ?: '-' }}</td>
+                                    @unless ($checking)<td data-label="{{ __('id_number') }}">{{ $person->id_number ?: '-' }}</td>@endunless
                                     <td data-label="{{ __('sd_status') }}"><span @class(['sd-state', 'pending' => ($person->status ?? 'pending') === 'pending', 'off' => $person->status === 'rejected'])>{{ translate_status($person->status ?? 'pending') }}</span></td>
+                                    @if ($checking)<td><div class="la-acts">@include('treasurer.verifications.check', ['url' => route('treasurer.verifications.verify-guarantor', $person), 'field' => 'status', 'accepted' => 'approved', 'current' => $person->status, 'name' => $person->name])</div></td>@endif
                                 </tr>
                             @endforeach
                         </tbody>
@@ -60,15 +62,15 @@
                 <h2>{{ __('supporting_documents') }}</h2>
                 @if ($loan->documents->isEmpty())<p class="dt-text">{{ __('ls_no_document') }}</p>
                 @else
-                    <table class="la-table">
+                    <table @class(['la-table', 'la-tight' => $checking])>
                         <thead><tr><th>{{ __('document') }}</th><th>{{ __('ph_when') }}</th><th>{{ __('sd_status') }}</th><th><span class="visually-hidden">{{ __('actions') }}</span></th></tr></thead>
                         <tbody>
                             @foreach ($loan->documents as $document)
                                 <tr>
                                     <td data-label="{{ __('document') }}"><div>{{ $document->document_name }}<span class="la-sub">{{ implode(' · ', array_filter([$document->guarantor?->name, $document->formatted_size, $document->description])) }}</span></div></td>
-                                    <td data-label="{{ __('ph_when') }}">{{ $document->created_at->format('d/m/Y') }}</td>
+                                    <td data-label="{{ __('ph_when') }}"><span class="la-nw">{{ $document->created_at->format('d/m/Y') }}</span></td>
                                     <td data-label="{{ __('sd_status') }}"><span @class(['sd-state', 'pending' => $document->verification_status === 'pending', 'off' => $document->verification_status === 'rejected'])>{{ translate_status($document->verification_status ?? 'pending') }}</span></td>
-                                    <td><div class="la-acts"><a class="sd-btn light" href="{{ route('loans.download-document', $document) }}" aria-label="{{ __('ls_open_doc') }} {{ $document->document_name }}">{{ __('ls_open_doc') }}</a></div></td>
+                                    <td><div class="la-acts"><a class="sd-btn light" href="{{ route('loans.download-document', $document) }}" aria-label="{{ __('ls_open_doc') }} {{ $document->document_name }}">{{ __('ls_open_doc') }}</a>@if ($checking)@include('treasurer.verifications.check', ['url' => route('treasurer.verifications.verify-document', $document), 'field' => 'verification_status', 'accepted' => 'verified', 'current' => $document->verification_status, 'name' => $document->document_name])@endif</div></td>
                                 </tr>
                             @endforeach
                         </tbody>

@@ -14,97 +14,62 @@ use Illuminate\Support\Facades\Log;
 
 class LoanVerificationController extends Controller
 {
-    /**
-     * Display pending verifications for the treasurer
-     */
+    /** The requests to check, the oldest first. */
     public function pending(Request $request)
     {
-        $treasurerId = auth()->id();
+        $search = $this->search($request);
+        $all = fn () => LoanApplication::where('treasurer_id', auth()->id())->where('status', 'under_verification');
 
-        $query = LoanApplication::with(['user', 'guarantors', 'documents'])
-            ->where('treasurer_id', $treasurerId)
-            ->where('status', 'under_verification');
-
-        // Search by member
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%");
-            });
-        }
-
-        $loans = $query->latest()->paginate(15);
-
-        // Get counts for summary
-        $counts = [
-            'total' => LoanApplication::where('treasurer_id', $treasurerId)
-                ->where('status', 'under_verification')
-                ->count(),
-            'with_collateral' => LoanApplication::where('treasurer_id', $treasurerId)
-                ->where('status', 'under_verification')
-                ->where('has_collateral', true)
-                ->count(),
-            'with_guarantors' => LoanApplication::where('treasurer_id', $treasurerId)
-                ->where('status', 'under_verification')
-                ->whereHas('guarantors')
-                ->count(),
-        ];
-
-        return view('treasurer.verifications.pending', compact('loans', 'counts'));
+        return view('treasurer.verifications.pending', [
+            'loans' => $this->matching($all(), $search)->with(['user', 'guarantors', 'documents'])->orderByRaw('COALESCE(assigned_at, created_at)')->orderBy('id')->paginate(15)->withQueryString(),
+            'count' => $all()->count(), 'amount' => (float) $all()->sum('amount_applied'),
+            'oldest' => ($first = $all()->min(DB::raw('COALESCE(assigned_at, created_at)'))) ? (int) round(\Carbon\Carbon::parse($first)->startOfDay()->diffInDays(today())) : 0,
+            'search' => $search,
+        ]);
     }
 
-    /**
-     * Display verified loans
-     */
+    /** What this treasurer checked, and what the administration decided. */
     public function verified(Request $request)
     {
-        $treasurerId = auth()->id();
+        $steps = ['verified' => ['verified'], 'granted' => LoanApplication::GRANTED, 'rejected' => ['rejected']];
+        $step = is_string($request->query('step')) && isset($steps[$request->query('step')]) ? $request->query('step') : 'all';
+        $search = $this->search($request);
+        $matching = fn (?string $only = null) => $this->matching(LoanApplication::where('treasurer_id', auth()->id())->whereNotNull('verified_at')
+            ->whereIn('status', $only ? $steps[$only] : array_merge(...array_values($steps))), $search);
 
-        $query = LoanApplication::with(['user', 'verifier'])
-            ->where('treasurer_id', $treasurerId)
-            ->where('status', 'verified');
-
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%");
-            });
-        }
-
-        $loans = $query->latest()->paginate(15);
-
-        return view('treasurer.verifications.verified', compact('loans'));
+        return view('treasurer.verifications.verified', [
+            'loans' => $matching($step === 'all' ? null : $step)->with('user')->latest('verified_at')->latest('id')->paginate(15)->withQueryString(),
+            'counts' => ['all' => $matching()->count()] + collect($steps)->map(fn ($statuses, $name) => $matching($name)->count())->all(),
+            'step' => $step, 'search' => $search,
+        ]);
     }
 
-    /**
-     * Show loan verification details
-     */
+    private function search(Request $request): string
+    {
+        return is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
+    }
+
+    private function matching($loans, string $search)
+    {
+        return $loans->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+            ->whereHas('user', fn ($users) => $users->matching($search))->orWhereRaw('LOWER(application_number) LIKE ?', ['%' . mb_strtolower($search) . '%'])));
+    }
+
+    /** The request to check; read only once it has been checked. */
     public function show(LoanApplication $loan)
     {
-        // Ensure this loan is assigned to the current treasurer
-        if ($loan->treasurer_id != auth()->id()) {
-            abort(403, __('msg_this_loan_is_not_assigned_to_you'));
+        abort_if($loan->treasurer_id != auth()->id(), 403, __('msg_this_loan_is_not_assigned_to_you'));
+
+        if ($loan->status !== 'under_verification' && ! $loan->verified_at) {
+            return redirect()->route('treasurer.verifications.pending')->with('error', __('msg_this_loan_is_not_pending_verification'));
         }
 
-        // Ensure the loan is in under_verification status
-        if ($loan->status != 'under_verification') {
-            return redirect()->route('treasurer.verifications.pending')
-                ->with('error', __('msg_this_loan_is_not_pending_verification'));
-        }
-
-        $loan->load([
-            'user',
-            'guarantors',
-            'documents' => function($query) {
-                $query->latest();
-            },
-            'documents.uploader',
-            'documents.guarantor'
+        return view('treasurer.verifications.show', [
+            'loan' => $loan->load(['user.zone', 'guarantors', 'documents' => fn ($documents) => $documents->latest(), 'documents.guarantor']),
+            'checking' => $loan->status === 'under_verification',
+            'savings' => (float) $loan->user?->total_savings,
+            'others' => LoanApplication::where('user_id', $loan->user_id)->whereKeyNot($loan->id)->whereIn('status', LoanApplication::GRANTED)->latest('id')->get(),
         ]);
-
-        return view('treasurer.verifications.show', compact('loan'));
     }
 
     /**
@@ -122,15 +87,12 @@ class LoanVerificationController extends Controller
             return redirect()->back()->with('error', __('loan_action_not_allowed'));
         }
 
-        // Determine if collateral verification is required
-        // For 'pato_ndogo' method, collateral is optional if loan has no collateral
-        $isPatoNdogoWithoutCollateral = ($loan->amortization_method === 'pato_ndogo' && !$loan->has_collateral);
-
+        // Only what the request contains has to be confirmed
         $validator = Validator::make($request->all(), [
             'verification_notes' => 'required|string|max:1000',
-            'guarantors_verified' => 'required|boolean',
-            'collateral_verified' => $isPatoNdogoWithoutCollateral ? 'nullable|boolean' : 'required|boolean',
-            'documents_verified' => 'required|boolean',
+            'guarantors_verified' => $loan->guarantors()->exists() ? 'accepted' : 'nullable',
+            'collateral_verified' => $loan->has_collateral ? 'accepted' : 'nullable',
+            'documents_verified' => $loan->documents()->exists() ? 'accepted' : 'nullable',
         ]);
 
         if ($validator->fails()) {
@@ -144,7 +106,8 @@ class LoanVerificationController extends Controller
         try {
             // Update guarantor statuses
             if ($request->guarantors_verified) {
-                $loan->guarantors()->update([
+                // The ones refused one by one stay refused
+                $loan->guarantors()->where('status', '!=', 'rejected')->update([
                     'status' => 'approved',
                     'verified_by' => auth()->id(),
                     'verified_at' => now(),
@@ -154,7 +117,7 @@ class LoanVerificationController extends Controller
 
             // Update document statuses
             if ($request->documents_verified) {
-                $loan->documents()->update([
+                $loan->documents()->where('verification_status', '!=', 'rejected')->update([
                     'verification_status' => 'verified',
                     'verified_by' => auth()->id(),
                     'verified_at' => now()
@@ -215,7 +178,7 @@ class LoanVerificationController extends Controller
             // Update loan status back to pending with notes
             $loan->update([
                 'status' => 'pending',
-                'verification_notes' => 'Rejected by treasurer: ' . $request->rejection_reason,
+                'verification_notes' => __('tz_sent_back', ['reason' => $request->rejection_reason]),
                 'treasurer_id' => null, // Unassign treasurer
                 'verified_at' => null
             ]);
@@ -245,6 +208,9 @@ class LoanVerificationController extends Controller
         // Ensure this loan is assigned to the current treasurer
         if ($loan->treasurer_id != auth()->id()) {
             return response()->json(['error' => __('msg_unauthorized')], 403);
+        }
+        if ($loan->status !== 'under_verification') {
+            return response()->json(['error' => __('loan_action_not_allowed')], 422);
         }
 
         $validator = Validator::make($request->all(), [
@@ -281,6 +247,9 @@ class LoanVerificationController extends Controller
         // Ensure this loan is assigned to the current treasurer
         if ($loan->treasurer_id != auth()->id()) {
             return response()->json(['error' => __('msg_unauthorized')], 403);
+        }
+        if ($loan->status !== 'under_verification') {
+            return response()->json(['error' => __('loan_action_not_allowed')], 422);
         }
 
         $validator = Validator::make($request->all(), [

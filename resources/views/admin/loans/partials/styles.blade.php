@@ -43,6 +43,7 @@
     .la-error { margin: 0 0 20px; padding: 12px 16px; border: 1px solid #f0b9b4; border-radius: 10px; background: #fdf1f0; color: #8f1c13; }
     .sd-figures.three { grid-template-columns: repeat(3, 1fr); }
     .sd-figures.three dd { font-size: clamp(1.25rem, 2vw, 1.9rem); }
+    .sd .la-acts a.sd-btn:not(.light) { color: #fff; }
     .la-acts .sd-btn.danger { color: #b42318; }
     /* On a tablet, each loan is a card: a table would not fit beside the menu */
     @media (min-width: 641px) and (max-width: 1199px) {

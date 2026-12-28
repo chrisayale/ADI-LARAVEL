@@ -15,69 +15,28 @@ use Illuminate\Support\Facades\Log;
 
 class SavingsController extends Controller
 {
-    use Concerns\FindsMember;
+    use Concerns\FindsMember, Concerns\ListsMoney;
 
     /** All the deposits and withdrawals. */
     public function index(Request $request)
     {
-        return $this->transactions($request, 'all');
+        return view('admin.savings.index', $this->savingsList($request, 'all'));
     }
 
     public function deposits(Request $request)
     {
-        return $this->transactions($request, 'deposit');
+        return view('admin.savings.index', $this->savingsList($request, 'deposit'));
     }
 
     public function withdrawals(Request $request)
     {
-        return $this->transactions($request, 'withdrawal');
-    }
-
-    /** One list for the three pages: $kind is "all", "deposit" or "withdrawal". */
-    private function transactions(Request $request, string $kind)
-    {
-        $search = is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
-        $statuses = ['approved', 'pending', 'rejected'];
-        $status = in_array($request->query('status'), $statuses, true) ? $request->query('status') : 'all';
-        $type = $kind === 'all' && in_array($request->query('type'), ['deposit', 'withdrawal'], true) ? $request->query('type') : '';
-        [$from, $to] = $this->dates($request);
-
-        $all = fn () => SavingsTransaction::when($kind !== 'all', fn ($query) => $query->where('transaction_type', $kind));
-        $matching = $all()
-            ->when($type, fn ($query) => $query->where('transaction_type', $type))
-            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                ->whereHas('user', fn ($users) => $users->matching($search))
-                ->orWhereRaw('LOWER(transaction_number) LIKE ?', ['%' . mb_strtolower($search) . '%'])
-                ->orWhereRaw('LOWER(receipt_number) LIKE ?', ['%' . mb_strtolower($search) . '%'])))
-            ->when($from, fn ($query) => $query->whereDate('transaction_date', '>=', $from))
-            ->when($to, fn ($query) => $query->whereDate('transaction_date', '<=', $to));
-        $sum = fn (string $type, ?string $since = null) => (float) SavingsTransaction::where('status', 'approved')->where('transaction_type', $type)
-            ->when($since, fn ($query) => $query->whereDate('transaction_date', '>=', $since))->sum('amount');
-
-        return view('admin.savings.index', [
-            'transactions' => $matching->clone()->when($status !== 'all', fn ($query) => $query->where('status', $status))
-                ->with(['user', 'recorder'])->orderByDesc('transaction_date')->orderByDesc('id')->paginate(20)->withQueryString()->fragment('list'),
-            'counts' => $matching->clone()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
-            'figures' => $kind === 'all'
-                ? ['sv_balance' => $sum('deposit') - $sum('withdrawal'), 'ad_deposits' => $sum('deposit'), 'ad_withdrawals' => $sum('withdrawal')]
-                : ['sv_total' => $sum($kind), 'sv_month' => $sum($kind, today()->startOfMonth()->toDateString()), 'sv_today' => $sum($kind, today()->toDateString())],
-            'waiting' => $all()->where('status', 'pending')->count(),
-            'kind' => $kind, 'statuses' => $statuses, 'search' => $search, 'status' => $status, 'type' => $type, 'from' => $from, 'to' => $to,
-            'filtered' => $search !== '' || $type || $from || $to,
-        ]);
+        return view('admin.savings.index', $this->savingsList($request, 'withdrawal'));
     }
 
     /** Choose a member, then record a deposit or a withdrawal. */
     public function create(Request $request)
     {
-        $found = $this->findMember($request, true);
-        $transactions = fn () => SavingsTransaction::where('user_id', $found['member']->id);
-
-        return view('admin.savings.create', $found + ($found['member'] ? [
-            'balance' => (float) $found['member']->total_savings,
-            'waiting' => $transactions()->where('status', 'pending')->count(),
-            'recent' => $transactions()->with('recorder')->orderByDesc('transaction_date')->orderByDesc('id')->limit(6)->get(),
-        ] : []));
+        return view('admin.savings.create', $this->savingForm($request));
     }
 
     /**

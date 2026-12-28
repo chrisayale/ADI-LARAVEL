@@ -3,6 +3,8 @@
 
 namespace App\Http\Controllers\Treasurer;
 
+use App\Http\Controllers\Admin\Concerns\FindsMember;
+use App\Http\Controllers\Admin\Concerns\ListsMoney;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\SavingsTransaction;
@@ -15,67 +17,23 @@ use Illuminate\Support\Facades\Log;
 
 class SavingsController extends Controller
 {
-    /**
-     * Display all savings transactions recorded by this treasurer
-     */
+    use FindsMember, ListsMoney;
+
+    /** The deposits and withdrawals recorded by this treasurer. */
     public function index(Request $request)
     {
-        $query = SavingsTransaction::with(['user'])
-            ->where('recorded_by', auth()->id());
-
-        // Search by user
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by type
-        if ($request->has('type') && $request->type != 'all') {
-            $query->where('transaction_type', $request->type);
-        }
-
-        // Filter by date range
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('transaction_date', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('transaction_date', '<=', $request->date_to);
-        }
-
-        $transactions = $query->latest()->paginate(15)->withQueryString();
-
-        // Calculate totals
-        $totals = [
-            'total_deposits' => SavingsTransaction::where('recorded_by', auth()->id())
-                ->where('transaction_type', 'deposit')
-                ->where('status', 'approved')
-                ->sum('amount'),
-            'total_withdrawals' => SavingsTransaction::where('recorded_by', auth()->id())
-                ->where('transaction_type', 'withdrawal')
-                ->where('status', 'approved')
-                ->sum('amount'),
-            'today_count' => SavingsTransaction::where('recorded_by', auth()->id())
-                ->whereDate('created_at', today())
-                ->count(),
-        ];
-
-        return view('treasurer.savings.index', compact('transactions', 'totals'));
+        return $this->list($request, 'all');
     }
 
-    /**
-     * Show form to create new transaction
-     */
-    public function create()
+    private function list(Request $request, string $kind)
     {
-        $members = TenantContext::scope(User::role('member'))
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get(['id', 'name', 'membership_number', 'email']);
+        return view('admin.savings.index', ['area' => 'treasurer'] + $this->savingsList($request, $kind, auth()->id()));
+    }
 
-        return view('treasurer.savings.create', compact('members'));
+    /** Choose a member, then record a deposit or a withdrawal. */
+    public function create(Request $request)
+    {
+        return view('admin.savings.create', ['area' => 'treasurer'] + $this->savingForm($request));
     }
 
     /**
@@ -171,7 +129,6 @@ class SavingsController extends Controller
     public function getMemberDetails(Request $request)
     {
         try {
-            Log::info('getMemberDetails called', ['request_data' => $request->all()]);
 
             $userId = $request->get('user_id');
 
@@ -182,7 +139,6 @@ class SavingsController extends Controller
                 ], 400);
             }
 
-            Log::info('Fetching member details for user', ['user_id' => $userId]);
 
             // Load user with role
             // Only members of the current SACCO can be looked up.
@@ -233,7 +189,6 @@ class SavingsController extends Controller
                         ];
                     });
 
-                Log::info('Recent transactions fetched', ['count' => count($recentTransactions)]);
             } catch (\Exception $e) {
                 Log::error('Failed to fetch recent transactions', [
                     'error' => $e->getMessage(),
@@ -262,7 +217,6 @@ class SavingsController extends Controller
                 'recent_transactions' => $recentTransactions
             ];
 
-            Log::info('Successfully prepared member details response', ['response' => $response]);
 
             return response()->json($response);
 
@@ -296,56 +250,14 @@ class SavingsController extends Controller
         return view('treasurer.savings.show', compact('saving'));
     }
 
-    /**
-     * Display deposits only
-     */
     public function deposits(Request $request)
     {
-        $query = SavingsTransaction::with(['user'])
-            ->where('recorded_by', auth()->id())
-            ->where('transaction_type', 'deposit');
-
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%");
-            });
-        }
-
-        $deposits = $query->latest()->paginate(15);
-
-        $totalDeposits = SavingsTransaction::where('recorded_by', auth()->id())
-            ->where('transaction_type', 'deposit')
-            ->sum('amount');
-
-        return view('treasurer.savings.deposits', compact('deposits', 'totalDeposits'));
+        return $this->list($request, 'deposit');
     }
 
-    /**
-     * Display withdrawals only
-     */
     public function withdrawals(Request $request)
     {
-        $query = SavingsTransaction::with(['user'])
-            ->where('recorded_by', auth()->id())
-            ->where('transaction_type', 'withdrawal');
-
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%");
-            });
-        }
-
-        $withdrawals = $query->latest()->paginate(15);
-
-        $totalWithdrawals = SavingsTransaction::where('recorded_by', auth()->id())
-            ->where('transaction_type', 'withdrawal')
-            ->sum('amount');
-
-        return view('treasurer.savings.withdrawals', compact('withdrawals', 'totalWithdrawals'));
+        return $this->list($request, 'withdrawal');
     }
 
     /**

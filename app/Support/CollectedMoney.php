@@ -53,13 +53,13 @@ class CollectedMoney
         return MonthlyTotals::lastSix(['repaid' => [$this->repayments(), 'payment_date'], 'saved' => [$this->savings('deposit'), 'transaction_date']]);
     }
 
-    /** The last operations recorded, whatever their kind; with the links of the collector for their own page. */
-    public function latest(int $count = 10, bool $own = false): Collection
+    /** The last operations recorded, whatever their kind; with links to the pages of $area: admin, collector or treasurer. */
+    public function latest(int $count = 10, string $area = 'admin'): Collection
     {
         $payments = PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->where('recorded_by', $this->person->id)->with('user')->latest()->limit($count)->get()
-            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->payment_date, 'member' => $row->user, 'kind' => 'pn_repayment', 'out' => false, 'amount' => $row->amount, 'status' => 'approved', 'link' => route($own ? 'collector.payments.receipt' : 'admin.payments.receipt', $row)]);
+            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->payment_date, 'member' => $row->user, 'kind' => 'pn_repayment', 'out' => false, 'amount' => $row->amount, 'status' => 'approved', 'link' => route(['admin' => 'admin.payments.receipt', 'collector' => 'collector.payments.receipt', 'treasurer' => 'treasurer.repayments.receipt'][$area], $row)]);
         $savings = SavingsTransaction::where('recorded_by', $this->person->id)->with('user')->latest()->limit($count)->get()
-            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->transaction_date, 'member' => $row->user, 'kind' => $row->transaction_type, 'out' => $row->transaction_type === 'withdrawal', 'amount' => $row->amount, 'status' => $row->status, 'link' => $own ? null : route('admin.savings.show', $row)]);
+            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->transaction_date, 'member' => $row->user, 'kind' => $row->transaction_type, 'out' => $row->transaction_type === 'withdrawal', 'amount' => $row->amount, 'status' => $row->status, 'link' => $area === 'collector' ? null : route("{$area}.savings.show", $row)]);
 
         return $payments->concat($savings)->sortByDesc('at')->take($count)->values();
     }
