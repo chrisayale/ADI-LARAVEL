@@ -3,7 +3,7 @@
 @section("title", __("zone_management"))
 
 @push("styles")
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="{{ asset('vendor/select2-4.1.0-rc.0/select2.min.css') }}" rel="stylesheet" />
 <style>
     /* Responsive table styles */
     @media (max-width: 767.98px) {

@@ -1,6 +1,6 @@
 {{-- Styles shared by the super admin and administrator dashboards --}}
 @push('styles')
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" rel="stylesheet">
+<link href="{{ asset('vendor/fonts-5.3.1/fonts.css') }}" rel="stylesheet">
 <style>
     .sd { --green: #0b5a2f; --deep: #063d20; --line: #dde6e0; --muted: #55635b; max-width: 1240px; margin: 0 auto; padding-top: 12px; color: #17231c; line-height: 1.5; }
     .sd * { min-width: 0; }

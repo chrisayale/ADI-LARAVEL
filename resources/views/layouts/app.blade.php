@@ -10,12 +10,12 @@
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico?v=2') }}">
 
     <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap-5.3.0/bootstrap.min.css') }}" rel="stylesheet">
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <!-- Font Awesome -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ asset('vendor/font-awesome-6.4.0/css/all.min.css') }}" rel="stylesheet">
 
     <!-- Custom CSS -->
     <style>
@@ -424,9 +424,9 @@
 
     <!-- Scripts -->
 <!-- jQuery MUST come first -->
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="{{ asset('vendor/jquery-3.7.1/jquery.min.js') }}"></script>
 <!-- Bootstrap Bundle with Popper -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ asset('vendor/bootstrap-5.3.0/bootstrap.bundle.min.js') }}"></script>
 <script>
     // Show the messages left by the last action, unless the page already displays them itself
     document.querySelectorAll('#toastContainer .toast').forEach(toast => {
@@ -439,7 +439,7 @@
 </script>
 
 <!-- Chart.js (for charts) -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ asset('vendor/chartjs-4.6.4/chart.umd.min.js') }}"></script>
 
 <!-- Custom JavaScript -->
 <script>

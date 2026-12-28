@@ -290,7 +290,7 @@
 @endsection
 
 @push('styles')
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="{{ asset('vendor/select2-4.1.0-rc.0/select2.min.css') }}" rel="stylesheet" />
 <style>
     /* QR Scanner Modal Styles */
     #qr-reader {
@@ -339,7 +339,7 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{{ asset('vendor/select2-4.1.0-rc.0/select2.min.js') }}"></script>
 <script>
     // Page configuration - all dynamic data injected as JSON for safe JavaScript usage
     // Using JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT to prevent XSS and HTML entity issues

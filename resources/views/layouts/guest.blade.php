@@ -9,12 +9,10 @@
 
     {{-- Many visitors have a slow connection: only Bootstrap may delay the page,
          the fonts and icons appear when they are ready. --}}
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap-5.3.0/bootstrap.min.css') }}" rel="stylesheet">
     @php($late = [
-        'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
-        'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap',
+        asset('vendor/font-awesome-6.4.0/css/all.min.css'),
+        asset('vendor/fonts-5.3.1/fonts.css'),
     ])
     @foreach($late as $url)
         <link rel="stylesheet" href="{{ $url }}" media="print" onload="this.media='all'">

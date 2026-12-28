@@ -7,24 +7,24 @@
     <title>@yield('title', 'ADI-digital')</title>
 
     <!-- Bootstrap 5 -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap-5.3.0/bootstrap.min.css') }}" rel="stylesheet">
 
     <!-- Font Awesome -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ asset('vendor/font-awesome-6.4.0/css/all.min.css') }}" rel="stylesheet">
 
     <!-- Animate.css -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <link rel="stylesheet" href="{{ asset('vendor/animate-4.1.1/animate.min.css') }}">
 
     <!-- AOS (Animate on Scroll) -->
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <link href="{{ asset('vendor/aos-2.3.1/aos.css') }}" rel="stylesheet">
 
     <!-- Google Fonts -->
     <link
-        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800&display=swap"
+        href="{{ asset('vendor/fonts-5.3.1/fonts.css') }}"
         rel="stylesheet">
 
     <!-- Particle.js -->
-    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script src="{{ asset('vendor/particles-2.0.0/particles.js') }}"></script>
 
     <style>
         :root {
@@ -579,11 +579,11 @@
     @yield('content')
 
     <!-- Scripts -->
-    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/gsap.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/ScrollTrigger.min.js"></script>
+    <script src="{{ asset('vendor/jquery-3.7.1/jquery.min.js') }}"></script>
+    <script src="{{ asset('vendor/bootstrap-5.3.0/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ asset('vendor/aos-2.3.1/aos.js') }}"></script>
+    <script src="{{ asset('vendor/gsap-3.11.4/gsap.min.js') }}"></script>
+    <script src="{{ asset('vendor/gsap-3.11.4/ScrollTrigger.min.js') }}"></script>
 
     <script>
         // Global functions

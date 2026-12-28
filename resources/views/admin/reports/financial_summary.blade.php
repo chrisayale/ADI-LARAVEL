@@ -263,7 +263,7 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ asset('vendor/chartjs-4.6.4/chart.umd.min.js') }}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Get translations for chart labels

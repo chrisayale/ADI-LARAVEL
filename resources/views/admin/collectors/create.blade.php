@@ -7,7 +7,7 @@
 @endphp
 
 @push("styles")
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="{{ asset('vendor/select2-4.1.0-rc.0/select2.min.css') }}" rel="stylesheet" />
 @endpush
 
 @section("content")
@@ -260,7 +260,7 @@
 @endsection
 
 @push("scripts")
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{{ asset('vendor/select2-4.1.0-rc.0/select2.min.js') }}"></script>
 <script>
     // Update placeholders with current year
     document.addEventListener("DOMContentLoaded", function() {
