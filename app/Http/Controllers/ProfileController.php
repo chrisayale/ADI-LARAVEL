@@ -3,7 +3,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LoanApplication;
+use App\Models\PaymentTransaction;
+use App\Models\RequestSacco;
+use App\Models\Sacco;
 use App\Models\User;
+use App\Models\Zone;
+use App\Services\WhatsApp\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -16,22 +22,20 @@ class ProfileController extends Controller
      */
     public function show()
     {
-        $user = auth()->user()->load([
-            'savingsTransactions' => function($query) {
-                $query->latest()->limit(10);
+        $user = auth()->user()->load(['sacco', 'zone', 'roles', 'zones' => fn ($query) => $query->orderBy('name')]);
+        $isMember = $user->hasRole('member');
+
+        return view('profile.show', [
+            'user' => $user,
+            'figures' => $this->figures($user),
+            'missing' => $this->missing($user),
+            'savings' => $isMember ? $user->savingsTransactions()->latest()->limit(5)->get() : collect(),
+            'loans' => match (true) {
+                $isMember => $user->loanApplications()->latest()->limit(5)->get(),
+                $user->hasRole('treasurer') => $user->assignedLoans()->with('user')->latest()->limit(5)->get(),
+                default => collect(),
             },
-            'loanApplications' => function($query) {
-                $query->latest()->limit(5);
-            },
-            'zones' => function($query) {
-                $query->orderBy('name');
-            }
         ]);
-
-        // Calculate statistics based on role
-        $stats = $this->getUserStats($user);
-
-        return view('profile.show', compact('user', 'stats'));
     }
 
     /**
@@ -159,129 +163,70 @@ class ProfileController extends Controller
         ]);
     }
 
-    /**
-     * Get user statistics based on role
-     */
-    private function getUserStats($user)
+    /** The figures of the role: label => number, or an amount already written. */
+    private function figures(User $user): array
     {
-        $stats = [
-            'member_since' => $user->created_at->translatedFormat('F Y'),
-            'total_savings' => $user->total_savings,
-            'pending_savings' => $user->pending_savings,
-        ];
+        $money = Notifier::money(...);
+        // Not role(): it fails when nobody has the role yet
+        $having = fn (string $role) => fn ($roles) => $roles->where('name', $role);
+        $members = fn () => User::inCurrentSacco()->whereHas('roles', $having('member'));
 
-        if ($user->hasRole('member')) {
-            $stats['membership_number'] = $user->membership_number;
-            $stats['membership_date'] = $user->membership_date;
-            $stats['active_loans'] = $user->loanApplications()
-                ->whereIn('status', ['approved', 'disbursed'])
-                ->count();
-            $stats['total_loans'] = $user->loanApplications()->count();
-            $stats['loan_applications'] = $user->loanApplications()
-                ->whereIn('status', ['pending', 'under_verification'])
-                ->count();
-        } elseif ($user->hasRole('treasurer')) {
-            $stats['employee_id'] = $user->employee_id;
-            $stats['position'] = $user->position;
-            $stats['employment_date'] = $user->employment_date;
-            $stats['assigned_loans'] = $user->assignedLoans()
-                ->whereIn('status', ['under_verification', 'verified'])
-                ->count();
-            $stats['verified_loans'] = $user->assignedLoans()
-                ->where('status', 'verified')
-                ->count();
-            $stats['total_loans'] = $user->assignedLoans()->count();
-            $stats['pending_verification'] = $user->assignedLoans()
-                ->where('status', 'under_verification')
-                ->count();
-        } elseif ($user->hasRole('admin')) {
-            $stats['total_members'] = User::inCurrentSacco()->role('member')->count();
-            $stats['total_treasurers'] = User::inCurrentSacco()->role('treasurer')->count();
-            $stats['pending_loans'] = \App\Models\LoanApplication::pending()->count();
-            $stats['active_loans'] = \App\Models\LoanApplication::whereIn('status', ['disbursed', 'defaulted'])->count();
-        } elseif ($user->hasRole('collector')) {
-            $zoneIds = $user->zones->pluck('id')->toArray();
-            $stats['zones_count'] = $user->zones->count();
-            $stats['total_members'] = User::inCurrentSacco()->role('member')->count();
-            $stats['members_count'] = User::where('sacco_id', $user->sacco_id)
-                ->where('status', 'active')
-                ->whereHas('roles', fn($q) => $q->where('name', 'member'))
-                ->when(!empty($zoneIds), fn($q) => $q->whereIn('zone_id', $zoneIds))
-                ->count();
-            $stats['monthly_collections'] = \App\Models\PaymentTransaction::where('recorded_by', $user->id)
-                ->where('sacco_id', $user->sacco_id)
-                ->where('payment_type', 'loan_repayment')
-                ->where('status', 'completed')
-                ->whereMonth('created_at', now()->month)
-                ->whereYear('created_at', now()->year)
-                ->sum('amount');
-        }
-
-        return $stats;
+        return match (true) {
+            $user->hasRole('admin') => [
+                'total_members' => $members()->count(),
+                'treasurers' => User::inCurrentSacco()->whereHas('roles', $having('treasurer'))->count(),
+                'pending_loans' => LoanApplication::pending()->count(),
+                'active_loans' => LoanApplication::whereIn('status', ['disbursed', 'defaulted'])->count(),
+            ],
+            $user->hasRole('treasurer') => [
+                'assigned_loans' => $user->assignedLoans()->count(),
+                'pending_verification' => $user->assignedLoans()->where('status', 'under_verification')->count(),
+                'verified_loans' => $user->assignedLoans()->where('status', 'verified')->count(),
+            ],
+            $user->hasRole('collector') => [
+                'assigned_zones' => $user->zones->count(),
+                'members_in_zones' => $members()->where('status', 'active')->whereIn('zone_id', $user->zones->pluck('id'))->count(),
+                'collections_this_month' => $money(PaymentTransaction::where('recorded_by', $user->id)
+                    ->where('sacco_id', $user->sacco_id)
+                    ->where('payment_type', 'loan_repayment')
+                    ->where('status', 'completed')
+                    ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
+                    ->sum('amount')),
+            ],
+            $user->hasRole('boss') => [
+                'total_members' => $members()->count(),
+                'zones' => Zone::count(),
+                'active_loans' => LoanApplication::whereIn('status', ['disbursed', 'defaulted'])->count(),
+            ],
+            $user->hasRole('super_admin') => [
+                'pf_saccos' => Sacco::where('status', 'active')->count(),
+                'total_members' => User::whereNotNull('sacco_id')->whereHas('roles', $having('member'))->count(),
+                'pending_applications' => RequestSacco::where('status', 'pending')->count(),
+            ],
+            $user->hasRole('member') => [
+                'total_savings' => $money($user->total_savings),
+                'active_loans' => $user->loanApplications()->whereIn('status', ['approved', 'disbursed', 'defaulted'])->count(),
+                'pending_applications' => $user->loanApplications()->whereIn('status', ['pending', 'under_verification'])->count(),
+            ],
+            default => [],
+        };
     }
 
-    /**
-     * Get recent activity for the user
-     */
-    public function getRecentActivity()
+    /** What the user can still fill in: field of the form => label, and the share already done. */
+    private function missing(User $user): array
     {
-        $user = auth()->user();
+        $fields = [
+            'profile_photo' => $user->profile_photo,
+            'phone_number' => $user->phone_number,
+            'address' => $user->address,
+            'national_id' => $user->national_id ?: $user->id_document_number,
+        ];
+        if ($user->hasAnyRole(['member', 'treasurer', 'collector'])) {
+            $fields['next_of_kin_name'] = $user->next_of_kin_name;
+            $fields['next_of_kin_phone'] = $user->next_of_kin_phone;
+        }
+        $empty = array_keys(array_filter($fields, fn ($value) => blank($value)));
 
-        $activities = collect();
-
-        // Get recent savings transactions
-        $savings = $user->savingsTransactions()
-            ->with('recorder')
-            ->latest()
-            ->limit(5)
-            ->get()
-            ->map(function ($item) {
-                return [
-                    'type' => 'savings',
-                    'icon' => $item->transaction_type === 'deposit' ? 'arrow-down' : 'arrow-up',
-                    'color' => $item->transaction_type === 'deposit' ? 'success' : 'info',
-                    'description' => $item->transaction_type === 'deposit' ? 'Deposit' : 'Withdrawal',
-                    'amount' => $item->amount,
-                    'date' => $item->created_at,
-                    'reference' => $item->transaction_number,
-                ];
-            });
-
-        $activities = $activities->concat($savings);
-
-        // Get recent loan applications
-        $loans = $user->loanApplications()
-            ->latest()
-            ->limit(5)
-            ->get()
-            ->map(function ($item) {
-                $statusColors = [
-                    'pending' => 'warning',
-                    'under_verification' => 'info',
-                    'verified' => 'primary',
-                    'approved' => 'success',
-                    'rejected' => 'danger',
-                    'disbursed' => 'primary',
-                    'completed' => 'success',
-                ];
-
-                return [
-                    'type' => 'loan',
-                    'icon' => 'hand-holding-usd',
-                    'color' => $statusColors[$item->status] ?? 'secondary',
-                    'description' => 'Loan Application',
-                    'amount' => $item->amount_applied,
-                    'date' => $item->created_at,
-                    'reference' => $item->application_number,
-                    'status' => $item->status,
-                ];
-            });
-
-        $activities = $activities->concat($loans);
-
-        // Sort by date
-        $activities = $activities->sortByDesc('date')->values()->take(10);
-
-        return response()->json($activities);
+        return ['fields' => $empty, 'done' => (int) round(100 * (count($fields) - count($empty)) / count($fields))];
     }
 }

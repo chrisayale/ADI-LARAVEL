@@ -92,7 +92,6 @@ Route::middleware('auth')->prefix('profile')->name('profile.')->group(function (
     Route::get('/edit', [ProfileController::class, 'edit'])->name('edit');
     Route::put('/', [ProfileController::class, 'update'])->name('update');
     Route::post('/photo', [ProfileController::class, 'updatePhoto'])->name('update-photo');
-    Route::get('/recent-activity', [ProfileController::class, 'getRecentActivity'])->name('recent-activity');
 });
 
 // Dashboard redirect based on role

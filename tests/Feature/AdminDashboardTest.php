@@ -145,11 +145,11 @@ class AdminDashboardTest extends TestCase
             $this->loan($member, $status)->forceFill(['treasurer_id' => $treasurer->id])->save();
         }
 
-        $stats = fn (User $user) => $this->actingAs($user)->get('/profile')->assertOk()->viewData('stats');
+        $stats = fn (User $user) => $this->actingAs($user)->get('/profile')->assertOk()->viewData('figures');
         $this->assertSame(2, $stats($this->admin)['active_loans']);
-        $this->assertSame([3, 1], [$stats($treasurer)['total_loans'], $stats($treasurer)['pending_verification']]);
-        $this->assertSame(1, $stats($this->user('collector', $this->sacco))['total_members']);
-        $stats($member);
+        $this->assertSame([3, 1], [$stats($treasurer)['assigned_loans'], $stats($treasurer)['pending_verification']]);
+        $this->assertSame(0, $stats($this->user('collector', $this->sacco))['members_in_zones']); // no zone yet
+        $this->assertSame(2, $stats($member)['active_loans']);
     }
 
     public function test_the_member_page_shows_the_latest_savings(): void

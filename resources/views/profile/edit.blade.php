@@ -400,6 +400,9 @@
 
 @push('styles')
 <style>
+    /* The profile page links to a field: keep it below the fixed header */
+    #profileForm .form-control { scroll-margin-top: 140px; }
+
     /* Responsive table styles */
     @media (max-width: 767.98px) {
         .table-responsive-custom table thead {
