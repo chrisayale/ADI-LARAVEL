@@ -26,6 +26,24 @@ class MemberCardTest extends TestCase
             ->assertSeeInOrder(['class="member-name"', 'class="member-sacco"', "Épargne &amp; Crédit d&#039;Abc", 'class="member-code-value"'], false);
     }
 
+    public function test_the_qr_code_carries_the_number_of_the_member(): void
+    {
+        $expected = (new \chillerlan\QRCode\QRCode(new \chillerlan\QRCode\QROptions(['version' => 5, 'eccLevel' => \chillerlan\QRCode\Common\EccLevel::H])))
+            ->addByteSegment('TST-member')->getQRMatrix();
+        $dark = [];
+        for ($y = 0; $y < $expected->getSize(); $y++) {
+            for ($x = 0; $x < $expected->getSize(); $x++) {
+                if ($expected->check($x, $y)) {
+                    $dark[] = 'M' . ($x + 2) . ',' . ($y + 2) . 'h1v1h-1z';
+                }
+            }
+        }
+
+        $html = $this->actingAs($this->users['admin'])->get(route('admin.users.pvc-card', $this->users['member']))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/data:image\/svg\+xml;base64,([A-Za-z0-9+\/=]+)/', $html, $svg));
+        $this->assertStringContainsString('d="' . implode(' ', $dark) . '"', base64_decode($svg[1]));
+    }
+
     public function test_the_download_link_opens_the_card_and_starts_the_pdf(): void
     {
         $member = $this->users['member'];

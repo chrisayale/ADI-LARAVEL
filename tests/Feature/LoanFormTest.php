@@ -110,4 +110,15 @@ class LoanFormTest extends TestCase
         $this->assertRefused($this->send(['repayment_frequency' => 'monthly', 'duration_value' => 61]), 'duration_value');
         $this->send(['repayment_frequency' => 'monthly', 'duration_value' => 60, 'interest_rate' => 600])->assertSessionHasNoErrors();
     }
+
+    public function test_the_card_scanner_is_served_by_the_site_itself(): void
+    {
+        $this->assertStringContainsString('Html5Qrcode', file_get_contents(public_path('vendor/html5-qrcode/html5-qrcode-2.3.8.min.js')));
+        $this->assertStringContainsString('../vendor/html5-qrcode/html5-qrcode-2.3.8.min.js', file_get_contents(public_path('js/card-scanner.js')));
+        foreach (['admin/loans/create', 'admin/payments/collect', 'collector/collect', 'collector/savings/create'] as $view) {
+            $source = file_get_contents(resource_path("views/{$view}.blade.php"));
+            $this->assertStringContainsString('js/card-scanner.js', $source, $view);
+            $this->assertStringNotContainsString('unpkg.com', $source, $view);
+        }
+    }
 }

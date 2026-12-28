@@ -60,7 +60,9 @@
     .lf-plan { max-height: 380px; overflow-y: auto; }
     .lf-plan th { position: sticky; top: 0; background: #fff; }
     .lf-plan td { padding: 9px 12px 9px 0; }
-    #qr-reader video { width: 100%; border-radius: 10px; }
+    .lf-photo { cursor: pointer; } .lf-photo:focus-within { outline: 3px solid #8ed60a; outline-offset: 3px; }
+    #scan-status.lf-bad { color: #b42318; }
+    #scan-modal [hidden] { display: none !important; }
     @media (max-width: 1199px) { .lf { grid-template-columns: minmax(0, 1fr); gap: 0; } .lf-sum { position: static; } }
     @media (max-width: 640px) {
         .lf-grid, .lf-grid.three { grid-template-columns: minmax(0, 1fr); }
@@ -283,7 +285,12 @@
             </div>
             <div class="modal-body">
                 <div id="qr-reader"></div>
-                <p class="mb-0 mt-2" id="scan-status" role="status"></p>
+                <p class="mb-0 mt-3" id="scan-status" role="status"></p>
+                <label class="d-block mt-3" hidden>{{ __('lf_scan_camera') }}<select class="form-select mt-1" id="scan-camera" style="min-height: 46px"></select></label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="sd-btn light" id="scan-again" hidden>{{ __('lf_scan_again') }}</button>
+                <label class="sd-btn lf-photo" tabindex="-1"><i class="fas fa-image" aria-hidden="true"></i>{{ __('lf_scan_photo') }}<input type="file" id="scan-photo" accept="image/*" class="visually-hidden"></label>
             </div>
         </div>
     </div>
@@ -291,6 +298,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/card-scanner.js') }}?v={{ filemtime(public_path('js/card-scanner.js')) }}"></script>
 <script>
 (function () {
     const $ = (id) => document.getElementById(id);
@@ -304,7 +312,9 @@
         'exact' => __('lf_adjusted_hint'), 'low' => __('lf_adjusted_low'), 'empty' => __('lf_summary_empty'),
         'number' => __('lf_number'), 'date' => __('date'), 'due' => __('lf_due'), 'interest' => __('lf_interest'), 'left' => __('la_left'),
         'unlinked' => __('not_linked_to_guarantor'), 'big' => __('lf_file_big'), 'heavy' => __('lf_files_heavy'),
-        'camera' => __('lf_scan_help'), 'cameraError' => __('lf_scan_error'), 'unknown' => __('lf_scan_unknown'),
+        'camera' => __('lf_scan_help'), 'unknown' => __('lf_scan_unknown'), 'wait' => __('lf_scan_wait'), 'reading' => __('lf_scan_reading'),
+        'photoError' => __('lf_scan_photo_error'), 'cameraName' => __('lf_scan_camera'),
+        'cameraErrors' => ['NotAllowedError' => __('lf_scan_blocked'), 'NotFoundError' => __('lf_scan_none'), 'NotReadableError' => __('lf_scan_busy'), 'other' => __('lf_scan_error')],
     ]) }};
     const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
     const money = (amount) => Math.round(amount).toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0CDF';
@@ -360,29 +370,55 @@
     });
     choose(members.find((member) => String(member.id) === $('user_id').value) || null);
 
-    // ---- Card scanner
-    const modal = $('scan-modal');
-    let camera = null;
-    $('scan').addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(modal).show());
-    modal.addEventListener('shown.bs.modal', async () => {
-        const status = $('scan-status');
-        status.textContent = text.camera;
+    // ---- Card scanner: the camera, or a photo of the card
+    const modal = $('scan-modal'), status = $('scan-status'), cameras = $('scan-camera');
+    let camera = null, session = 0;
+
+    const say = (message, bad = false) => { status.textContent = message; status.className = 'mb-0 mt-3' + (bad ? ' lf-bad' : ''); };
+    // The card carries the member number
+    function read(code) {
+        const number = plain(code).trim(), inside = (number.match(/mem-?\d+-?\d+/) || [])[0];
+        const member = members.find((m) => m.number && [number, inside].includes(plain(m.number)));
+        if (!member) return say(text.unknown, true);
+        choose(member);
+        bootstrap.Modal.getInstance(modal).hide();
+    }
+    function stop() { session++; if (camera) camera.stop(); camera = null; }
+    async function start(chosen = '') {
+        stop();
+        const mine = session;
+        $('scan-again').hidden = true;
+        say(text.wait);
         try {
-            if (!window.Html5Qrcode) {
-                await new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: 'https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js', onload: done, onerror: fail })));
-            }
-            const scanner = new Html5Qrcode('qr-reader');
-            await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 230 }, (code) => {
-                const number = plain(code).trim(), inside = (number.match(/mem-?\d+-?\d+/) || [])[0];
-                const member = members.find((m) => m.number && [number, inside].includes(plain(m.number)));
-                if (member) { choose(member); bootstrap.Modal.getInstance(modal).hide(); } else status.textContent = text.unknown;
-            }, () => {});
-            camera = scanner;
-            if (!modal.classList.contains('show')) stop(); // closed while the camera was starting
-        } catch (error) { status.textContent = text.cameraError; }
-    });
-    async function stop() { const running = camera; camera = null; if (running) { try { await running.stop(); running.clear(); } catch (error) { /* already stopped */ } } }
+            const opened = await CardScanner.start($('qr-reader'), read, chosen);
+            if (mine !== session) return opened.stop(); // closed in the meantime
+            camera = opened;
+            cameras.replaceChildren(...opened.cameras.map((device, i) => new Option(device.label || text.cameraName + ' ' + (i + 1), device.deviceId, false, device.deviceId === opened.deviceId)));
+            cameras.parentElement.hidden = opened.cameras.length < 2;
+            say(text.camera);
+        } catch (error) {
+            if (mine !== session) return;
+            say(text.cameraErrors[error && error.name] || text.cameraErrors.other, true);
+            $('scan-again').hidden = false;
+        }
+    }
+    $('scan').addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(modal).show());
+    modal.addEventListener('shown.bs.modal', () => start());
     modal.addEventListener('hidden.bs.modal', stop);
+    $('scan-again').addEventListener('click', () => start(cameras.value));
+    cameras.addEventListener('change', () => start(cameras.value));
+
+    $('scan-photo').addEventListener('change', async (event) => {
+        const photo = event.target.files[0];
+        event.target.value = '';
+        if (!photo) return;
+        stop();
+        $('scan-again').hidden = false;
+        say(text.reading);
+        let code = null;
+        try { code = await CardScanner.photo(photo); } catch (error) { /* not an image */ }
+        if (code) read(code); else say(text.photoError, true);
+    });
 
     // ---- Terms: the same rules as LoanApplication::calculateRepayment
     const method = $('amortization_method'), frequency = $('repayment_frequency'), duration = $('duration_value'), rate = $('interest_rate'), amount = $('amount_applied'), adjusted = $('adjusted_daily_amount');

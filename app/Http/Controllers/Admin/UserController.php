@@ -553,7 +553,7 @@ private function generateQrCodeSvg(string $data): string
     ]);
 
     $qrCode = new QRCode($qrOptions);
-    $matrix = $qrCode->getQRMatrix();
+    $matrix = $qrCode->addByteSegment($data)->getQRMatrix();
     $modules = $matrix->getMatrix();
     $size = $matrix->getSize();
 

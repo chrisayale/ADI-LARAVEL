@@ -956,6 +956,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/card-scanner.js') }}?v={{ filemtime(public_path('js/card-scanner.js')) }}"></script>
 <script>
 // ============================================
 // QR CODE / MANUAL MEMBER SELECTION HANDLERS
@@ -1173,7 +1174,7 @@ function startQrScanner() {
     if (typeof Html5QrcodeScanner === 'undefined') {
         // Load the library dynamically
         const script = document.createElement('script');
-        script.src = 'https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js';
+        script.src = '{{ asset('vendor/html5-qrcode/html5-qrcode-2.3.8.min.js') }}';
         script.onload = () => initQrScanner();
         script.onerror = () => {
             const statusDiv = document.getElementById('qr-scanner-status');
@@ -1237,23 +1238,7 @@ function initQrScanner() {
     }
 
     function initHtml5QrCodeScanner() {
-        html5QrCodeScanner = new Html5QrcodeScanner(
-            "qr-reader",
-            {
-                fps: 10,
-                qrbox: { width: 250, height: 250 },
-                aspectRatio: 1.0,
-                rememberLastUsedCamera: true,
-                showTorchButtonIfSupported: true,
-                showZoomSliderIfSupported: true
-            },
-            false
-        );
-
-        html5QrCodeScanner.render(
-            onQrScanSuccess,
-            onQrScanFailure
-        );
+        html5QrCodeScanner = CardScanner.mount('qr-reader', onQrScanSuccess, {{ Js::from(['photo' => __('lf_scan_photo'), 'photoError' => __('lf_scan_photo_error'), 'cameraError' => __('lf_scan_error')]) }});
 
         isScanning = true;
         if (statusDiv) statusDiv.style.display = 'none';
