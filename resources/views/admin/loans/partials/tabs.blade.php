@@ -1,7 +1,7 @@
 {{-- $tabs: [value => [text, count]]; $current; $action; $param; $keep --}}
-<nav class="la-tabs" aria-label="{{ __('sd_status') }}">
+<nav class="la-tabs" aria-label="{{ $tabsLabel ?? __('sd_status') }}">
     @foreach ($tabs as $value => [$text, $count])
-        <a href="{{ route($action, ($value === 'all' ? [] : [$param => $value]) + $keep) }}" @if ($current === $value) aria-current="page" @endif>{{ $text }} <b>{{ $count }}</b></a>
+        <a href="{{ route($action, ($value === 'all' ? [] : [$param => $value]) + $keep) . ($anchor ?? '') }}" @if ($current === $value) aria-current="page" @endif>{{ $text }} <b>{{ $count }}</b></a>
     @endforeach
 </nav>
 

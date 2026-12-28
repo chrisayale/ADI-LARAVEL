@@ -1,15 +1,15 @@
-{{-- Search and period of a loan list. $action: route; $hidden: values kept; $selects: more lists [name => [label, choices, value]] --}}
+{{-- Search and period of a loan list. $action: route; $hidden: values kept; $selects: more lists [name => [label, choices, value]]; $hint: example in the search box; $blanks: first choice of a list; $anchor: place of the list on the page --}}
 @php
     $selects ??= [];
 @endphp
 @php
     $hidden ??= [];
 @endphp
-<form class="la-filter" method="GET" action="{{ route($action) }}" role="search">
+<form class="la-filter" method="GET" action="{{ route($action) . ($anchor ?? '') }}" role="search">
     @foreach ($hidden as $name => $value) <input type="hidden" name="{{ $name }}" value="{{ $value }}"> @endforeach
     <div>
         <label for="search">{{ __('la_search') }}</label>
-        <input type="search" id="search" name="search" value="{{ $search }}" maxlength="100" placeholder="{{ __('la_search_hint') }}">
+        <input type="search" id="search" name="search" value="{{ $search }}" maxlength="100" placeholder="{{ $hint ?? __('la_search_hint') }}">
     </div>
     @isset($period)
         <div>
@@ -26,11 +26,11 @@
         <div>
             <label for="filter-{{ $name }}">{{ $label }}</label>
             <select id="filter-{{ $name }}" name="{{ $name }}" onchange="this.form.submit()">
-                <option value="">{{ __('la_all_choices') }}</option>
+                <option value="">{{ $blanks[$name] ?? __('la_all_choices') }}</option>
                 @foreach ($choices as $value => $text) <option value="{{ $value }}" @selected((string) $current === (string) $value)>{{ $text }}</option> @endforeach
             </select>
         </div>
     @endforeach
     <button type="submit" class="sd-btn"><i class="fas fa-search" aria-hidden="true"></i>{{ __('search') }}</button>
-    @if ($filtered) <a class="sd-btn light" href="{{ route($action, $hidden) }}">{{ __('la_clear') }}</a> @endif
+    @if ($filtered) <a class="sd-btn light" href="{{ route($action, $hidden) . ($anchor ?? '') }}">{{ __('la_clear') }}</a> @endif
 </form>

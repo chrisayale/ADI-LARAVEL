@@ -4,11 +4,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LoanApplication;
+use App\Models\LoanRepayment;
+use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\Sacco;
 use App\Models\Zone;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
@@ -20,35 +24,101 @@ use chillerlan\QRCode\Data\QRMatrix;
 
 class UserController extends Controller
 {
+    /** Roles of a SACCO, in the order of the tabs. */
+    private const ROLES = ['member', 'collector', 'treasurer', 'boss', 'admin'];
+
+    /** The people of the SACCO, with their savings, their loans and what is missing on their account. */
     public function index(Request $request)
     {
-        $query = User::inCurrentSacco()
-            ->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'super_admin'));
+        $choice = fn (string $name, array $allowed) => in_array($request->query($name), $allowed, true) ? $request->query($name) : '';
+        $search = is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
+        $role = $choice('role', self::ROLES) ?: 'all';
+        $status = $choice('status', ['active', 'inactive', 'pending', 'suspended']);
+        $need = $choice('need', ['phone', 'pin', 'loan', 'late']);
+        $sort = $choice('sort', ['recent', 'savings']);
+        $zones = Zone::withCount(['members' => fn ($members) => $this->havingRole($members, 'member')])->with('collectors')->orderBy('name')->get();
+        $zone = $choice('zone', ['none', ...$zones->pluck('id')->map(fn ($id) => (string) $id)]);
 
-        // Search functionality
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('membership_number', 'like', "%{$search}%")
-                  ->orWhere('phone_number', 'like', "%{$search}%");
+        $people = fn () => User::inCurrentSacco()->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'super_admin'));
+        $members = fn () => $this->havingRole($people(), 'member');
+
+        $matching = $this->searchPeople($people(), $search)
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($zone === 'none', fn ($query) => $this->havingRole($query, 'member')->whereNull('zone_id'))
+            // The members of the zone and its collectors
+            ->when($zone && $zone !== 'none', fn ($query) => $query->where(fn ($query) => $query
+                ->where(fn ($query) => $this->havingRole($query, 'member')->where('zone_id', $zone))
+                ->orWhereHas('zones', fn ($zones) => $zones->whereKey($zone))))
+            ->when($need, fn ($query) => $this->needing($query, $need));
+
+        $savings = SavingsTransaction::where('status', 'approved')
+            ->selectRaw("COALESCE(SUM(CASE transaction_type WHEN 'deposit' THEN amount WHEN 'withdrawal' THEN -amount ELSE 0 END), 0)");
+        $running = fn () => LoanApplication::whereIn('status', LoanApplication::RUNNING);
+
+        return view('admin.users.index', [
+            'users' => $matching->clone()
+                ->when($role !== 'all', fn ($query) => $this->havingRole($query, $role))
+                ->select('users.*')
+                ->selectSub($savings->clone()->whereColumn('user_id', 'users.id'), 'approved_savings')
+                ->with(['roles', 'zone.collectors', 'zones', 'loanApplications' => fn ($loans) => $loans->whereIn('status', LoanApplication::RUNNING)->withLateSince()->with('repayments')])
+                ->when($sort === 'recent', fn ($query) => $query->latest())
+                ->when($sort === 'savings', fn ($query) => $query->orderByDesc('approved_savings'))
+                ->orderBy('name')->orderBy('id')->paginate(20)->withQueryString()->fragment('list'),
+            // The tabs follow the search and the filters
+            'counts' => collect(['all' => $matching->clone()->count()])
+                ->merge(collect(self::ROLES)->mapWithKeys(fn ($name) => [$name => $this->havingRole($matching->clone(), $name)->count()])),
+            // The figures are always those of the whole SACCO
+            'memberCount' => $members()->count(),
+            'staffCount' => $people()->whereHas('roles', fn ($roles) => $roles->where('name', '!=', 'member'))->count(),
+            'savings' => (float) collect($savings->clone()->toBase()->first())->first(),
+            'left' => (float) LoanRepayment::whereIn('loan_application_id', $running()->select('id'))->whereIn('status', ['pending', 'partial'])
+                ->sum(DB::raw('COALESCE(adjusted_amount, amount_due) - amount_paid')),
+            'todo' => array_filter([
+                'pending' => $people()->where('status', 'pending')->count(),
+                'late' => $this->needing($people(), 'late')->count(),
+                'phone' => $this->needing($people(), 'phone')->count(),
+                'pin' => $this->needing($people(), 'pin')->count(),
+                'zone' => $members()->whereNull('zone_id')->count(),
+            ]),
+            'zones' => $zones,
+            'search' => $search, 'role' => $role, 'status' => $status, 'zone' => $zone, 'need' => $need, 'sort' => $sort,
+            'filtered' => $search !== '' || $status || $zone || $need,
+        ]);
+    }
+
+    private function havingRole($query, string $role)
+    {
+        return $query->whereHas('roles', fn ($roles) => $roles->where('name', $role));
+    }
+
+    /** People without a phone number, members without a PIN, or people with a running or late loan. */
+    private function needing($query, string $need)
+    {
+        return match ($need) {
+            'phone' => $this->havingRole($query, 'member')->where(fn ($query) => $query->whereNull('phone_number')->orWhere('phone_number', '')),
+            'pin' => $this->havingRole($query, 'member')->whereNull('pin_code'),
+            'loan' => $query->whereHas('loanApplications', fn ($loans) => $loans->whereIn('status', LoanApplication::RUNNING)),
+            'late' => $query->whereHas('loanApplications', fn ($loans) => $loans->late()),
+        };
+    }
+
+    /** Every word must be found; a phone number is found however it is written. */
+    private function searchPeople($query, string $search)
+    {
+        if (preg_match('/^[\d\s+().-]+$/', $search) && strlen($digits = preg_replace('/^(00243|243|0)/', '', preg_replace('/\D/', '', $search))) >= 4) {
+            return $query->where(fn ($query) => $query->where('phone_number', 'like', "%{$digits}%")->orWhere('membership_number', 'like', '%' . trim($search) . '%'));
+        }
+
+        foreach (preg_split('/\s+/u', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            // Lower case on both sides: PostgreSQL makes a difference between "ALINE" and "aline"
+            $query->where(function ($query) use ($word) {
+                foreach (['name', 'email', 'membership_number', 'phone_number'] as $column) {
+                    $query->orWhereRaw("LOWER({$column}) LIKE ?", ["%{$word}%"]);
+                }
             });
         }
 
-        // Filter by status
-        if ($request->has('status') && $request->status != 'all') {
-            $query->where('status', $request->status);
-        }
-
-        // Filter by role
-        if ($request->has('role') && $request->role != 'all') {
-            $query->role($request->role);
-        }
-
-        $users = $query->with('roles')->latest()->paginate(15);
-
-        return view('admin.users.index', compact('users'));
+        return $query;
     }
 
     public function create()
