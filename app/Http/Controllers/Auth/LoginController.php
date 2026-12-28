@@ -4,9 +4,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\LoginService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class LoginController extends Controller
 {
@@ -36,6 +39,8 @@ class LoginController extends Controller
         $user = $logins->attempt($data['email'], $data['password'], $request->filled('remember'));
         $request->session()->regenerate();
 
+        $this->forgetForbiddenPage($request, $user);
+
         // Redirect based on role using Spatie
         foreach (['admin', 'treasurer', 'collector', 'boss', 'member'] as $role) {
             if ($user->hasRole($role)) {
@@ -44,6 +49,25 @@ class LoginController extends Controller
         }
 
         return redirect()->intended(route('dashboard'));
+    }
+
+    /**
+     * The page asked for before signing in may belong to another role, when two people
+     * use the same computer: then everyone starts on their own dashboard.
+     */
+    private function forgetForbiddenPage(Request $request, User $user): void
+    {
+        try {
+            $rules = Route::getRoutes()->match(Request::create((string) $request->session()->get('url.intended')))->gatherMiddleware();
+        } catch (HttpExceptionInterface) {
+            $rules = []; // not a page of the site: it answers by itself
+        }
+
+        foreach ($rules as $rule) {
+            if (is_string($rule) && str_starts_with($rule, 'role:') && ! $user->hasAnyRole(explode('|', substr($rule, 5)))) {
+                $request->session()->forget('url.intended');
+            }
+        }
     }
 
     public function logout(Request $request)

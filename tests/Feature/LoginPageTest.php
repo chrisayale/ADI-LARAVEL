@@ -49,6 +49,19 @@ class LoginPageTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_the_page_asked_for_before_is_only_opened_with_the_right_role(): void
+    {
+        $user = $this->user();
+        $user->assignRole(Role::findOrCreate('collector', 'web'));
+        foreach (['/admin/dashboard' => '/collector/dashboard', '/admin/zones/10' => '/collector/dashboard', '/collector/transactions?page=2' => '/collector/transactions?page=2', '/notifications' => '/notifications'] as $asked => $opened) {
+            $this->get($asked)->assertRedirect('/login');
+            $this->tryLogin('secret-123')->assertRedirect($opened);
+            $this->get($opened)->assertOk();
+            $this->post('/logout');
+        }
+        $this->withSession(['url.intended' => url('/no-such-page')])->tryLogin('secret-123')->assertRedirect('/no-such-page');
+    }
+
     private function tryLogin(string $secret, string $email = 'test@example.test')
     {
         return $this->post('/login', ['email' => $email, 'password' => $secret]);
