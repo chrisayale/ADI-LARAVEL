@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\LoanApplication;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -64,6 +65,40 @@ class StoreLoanApplicationRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * Terms of a request, computed here and never taken from the page.
+     */
+    public function terms(): array
+    {
+        $terms = [
+            'apply_late_penalty' => $this->boolean('apply_late_penalty', true),
+            'late_penalty_amount' => $this->late_penalty_amount ?? 2000,
+            'adjusted_daily_amount' => null, 'theoretical_daily_amount' => null,
+            'total_surplus_amount' => 0, 'surplus_type' => 'none',
+        ];
+        [$method, $frequency, $duration] = [$this->amortization_method, $this->repayment_frequency, (int) $this->duration_value];
+
+        // 10% per month of 30 days
+        if ($frequency && $duration && ($method === 'pato_ndogo' || ($method === 'flat_rate' && $frequency === 'daily'))) {
+            $terms['interest_rate'] = round(LoanApplication::patoNdogoRate($frequency, $duration) * 100, 2);
+        }
+        if ($method !== 'pato_ndogo' || !$frequency || !$duration) {
+            return $terms;
+        }
+
+        $chosen = $this->adjusted_daily_amount;
+        $patoNdogo = LoanApplication::patoNdogoTerms((float) $this->amount_applied, $frequency, $duration, $chosen === null ? null : (float) $chosen);
+        $exact = $patoNdogo['theoretical_daily_amount'];
+        // One cent of tolerance: the page displays a rounded amount
+        if ($patoNdogo['adjusted_daily_amount'] < $exact - 0.01) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'adjusted_daily_amount' => __('lf_adjusted_low', ['amount' => number_format($exact, 2, ',', ' ')]),
+            ]);
+        }
+
+        return array_merge($terms, $patoNdogo);
     }
 
     /**

@@ -1,63 +1,49 @@
 <?php
-// app/Http/Controllers/Member/DashboardController.php
 
 namespace App\Http\Controllers\Member;
 
+use App\Http\Controllers\Concerns\CountsDebt;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use App\Models\LoanApplication;
+use App\Models\PaymentTransaction;
+use App\Support\MonthlyTotals;
 
 class DashboardController extends Controller
 {
+    use CountsDebt;
+
+    /** What the member has saved, what is left to pay and when, and the last movements. */
     public function index()
     {
-        $user = Auth::user();
+        $member = auth()->user()->load(['sacco', 'zone.collectors' => fn ($collectors) => $collectors->where('users.status', 'active')->orderBy('users.name')]);
+        $loans = $member->loanApplications()->collectable(LoanApplication::RUNNING)
+            ->with(['repayments' => fn ($repayments) => $repayments->orderBy('installment_number')])->oldest('id')->get()
+            ->each(fn ($loan) => $this->withPenalties($loan));
+        $unpaid = $loans->flatMap->repayments->filter(fn ($repayment) => $repayment->collectable_amount > 0)->sortBy('due_date')->values();
+        $savings = fn (string $type) => $member->savingsTransactions()->where('transaction_type', $type)->where('status', 'approved');
 
-        // Load relationships
-        $user->load([
-            'savingsTransactions' => function($query) {
-                $query->latest()->limit(5);
-            },
-            'loanApplications' => function($query) {
-                $query->latest()->limit(5);
-            }
+        return view('member.dashboard', [
+            'member' => $member,
+            'balance' => (float) $member->total_savings,
+            'waiting' => (float) $member->savingsTransactions()->where('transaction_type', 'deposit')->where('status', 'pending')->sum('amount'),
+            'loans' => $loans->each(fn ($loan) => $loan->owed = (object) $this->owed(collect([$loan]))),
+            'owed' => $this->owed($loans),
+            'lateRepayments' => $unpaid->filter(fn ($repayment) => $repayment->due_date < today())->values(),
+            'upcomingRepayments' => $unpaid->filter(fn ($repayment) => $repayment->due_date >= today())->take(5)->values(),
+            'requests' => $member->loanApplications()->whereIn('status', ['pending', 'under_verification', 'verified', 'approved'])->latest('id')->get(),
+            'months' => MonthlyTotals::lastSix(['deposits' => [$savings('deposit'), 'transaction_date'], 'withdrawals' => [$savings('withdrawal'), 'transaction_date']]),
+            'movements' => $this->movements($member),
         ]);
+    }
 
-        // Calculate statistics
-        $stats = [
-            'total_savings' => $user->total_savings,
-            'pending_savings' => $user->pending_savings,
-            'active_loans' => $user->loanApplications()
-                ->whereIn('status', ['approved', 'disbursed'])
-                ->count(),
-            'pending_loans' => $user->loanApplications()
-                ->whereIn('status', ['pending', 'under_verification'])
-                ->count(),
-            'total_loans' => $user->loanApplications()->count(),
-            'recent_transactions' => $user->savingsTransactions()->latest()->limit(5)->get(),
-            'recent_loans' => $user->loanApplications()->latest()->limit(5)->get(),
-        ];
+    /** The last savings operations and loan payments, together. */
+    private function movements($member)
+    {
+        $saved = $member->savingsTransactions()->latest('transaction_date')->latest('id')->limit(6)->get()
+            ->map(fn ($row) => (object) ['date' => $row->transaction_date, 'at' => $row->created_at, 'kind' => $row->transaction_type, 'out' => $row->transaction_type === 'withdrawal', 'amount' => $row->amount, 'status' => $row->status, 'number' => $row->transaction_number]);
+        $paid = PaymentTransaction::completed()->where('user_id', $member->id)->where('payment_type', 'loan_repayment')->latest('payment_date')->latest('id')->limit(6)->get()
+            ->map(fn ($row) => (object) ['date' => $row->payment_date, 'at' => $row->created_at, 'kind' => 'pn_repayment', 'out' => false, 'amount' => $row->amount, 'status' => 'approved', 'number' => $row->receipt_number]);
 
-        // Get upcoming repayments
-        $upcomingRepayments = [];
-        foreach ($user->loanApplications as $loan) {
-            foreach ($loan->repayments as $repayment) {
-                if ($repayment->status != 'paid' && $repayment->due_date >= today()) {
-                    $upcomingRepayments[] = [
-                        'loan' => $loan,
-                        'repayment' => $repayment
-                    ];
-                }
-            }
-        }
-
-        // Sort by due date
-        usort($upcomingRepayments, function($a, $b) {
-            return $a['repayment']->due_date <=> $b['repayment']->due_date;
-        });
-
-        $upcomingRepayments = array_slice($upcomingRepayments, 0, 5);
-
-        return view('member.dashboard', compact('user', 'stats', 'upcomingRepayments'));
+        return $saved->concat($paid)->sortByDesc(fn ($row) => [$row->date?->toDateString(), $row->at?->timestamp])->take(6)->values();
     }
 }

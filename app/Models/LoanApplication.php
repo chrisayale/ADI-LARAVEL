@@ -275,6 +275,24 @@ public static function incompleteFor(int $userId): ?self
     return self::allSaccos()->where('user_id', $userId)->where('status', 'pending')->where('incomplete', true)->latest('id')->first();
 }
 
+/** What the member already chose on WhatsApp, to finish the request with the form. */
+public function formValues(): array
+{
+    return [
+        'user_id' => $this->user_id,
+        'amount_applied' => (float) $this->amount_applied,
+        'amortization_method' => $this->amortization_method,
+        'repayment_frequency' => $this->repayment_frequency,
+        'duration_value' => $this->duration_value,
+        'interest_rate' => (float) $this->interest_rate,
+        'apply_late_penalty' => $this->apply_late_penalty ? '1' : '0',
+        'late_penalty_amount' => (float) $this->late_penalty_amount,
+        // The exact amount the member agreed to; the office rounds it by hand when needed
+        'adjusted_daily_amount' => (float) $this->theoretical_daily_amount,
+        'keep_exact' => '1',
+    ];
+}
+
 /**
  * Terms of a Pato Ndogo request. Without a chosen amount, the payment is rounded up.
  *

@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\SavesLoanPapers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreLoanApplicationRequest;
 use App\Models\LoanApplication;
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\Validator;
 
 class LoanController extends Controller
 {
+    use SavesLoanPapers;
+
     /** What the SACCO lent, what came back, and what needs a decision. */
     public function dashboard()
     {
@@ -318,19 +321,7 @@ class LoanController extends Controller
             return redirect()->route('admin.loans.show', $loan)->with('error', __('loan_action_not_allowed'));
         }
 
-        return redirect()->route('admin.loans.create')->withInput([
-            'user_id' => $loan->user_id,
-            'amount_applied' => (float) $loan->amount_applied,
-            'amortization_method' => $loan->amortization_method,
-            'repayment_frequency' => $loan->repayment_frequency,
-            'duration_value' => $loan->duration_value,
-            'interest_rate' => (float) $loan->interest_rate,
-            'apply_late_penalty' => $loan->apply_late_penalty ? '1' : '0',
-            'late_penalty_amount' => (float) $loan->late_penalty_amount,
-            // The exact amount the member agreed to; the office rounds it by hand when needed
-            'adjusted_daily_amount' => (float) $loan->theoretical_daily_amount,
-            'keep_exact' => '1',
-        ]);
+        return redirect()->route('admin.loans.create')->withInput($loan->formValues());
     }
 
     /**
@@ -389,7 +380,8 @@ class LoanController extends Controller
      */
     public function store(StoreLoanApplicationRequest $request)
     {
-        $terms = $this->requestedTerms($request);
+        $terms = $request->terms();
+        $stored = [];
 
         try {
             DB::beginTransaction();
@@ -438,67 +430,7 @@ class LoanController extends Controller
                 $loan = LoanApplication::create($data);
             }
 
-            // Add external guarantors
-            $guarantorIds = [];
-            foreach ($request->guarantors as $index => $guarantorData) {
-                $guarantor = $loan->guarantors()->create([
-                    'sacco_id' => $saccoId,
-                    'name' => $guarantorData['name'],
-                    'phone' => $guarantorData['phone'],
-                    'email' => $guarantorData['email'] ?? null,
-                    'id_number' => $guarantorData['id_number'],
-                    'occupation' => $guarantorData['occupation'] ?? null,
-                    'address' => $guarantorData['address'] ?? null,
-                    'relationship' => $guarantorData['relationship'] ?? null,
-                    'status' => 'pending'
-                ]);
-                $guarantorIds[$index] = $guarantor->id;
-            }
-
-            // Handle document uploads (15MB limit per file)
-            if ($request->hasFile('documents')) {
-                foreach ($request->file('documents') as $index => $document) {
-                    // Generate unique filename
-                    $originalName = $document->getClientOriginalName();
-                    $fileType = strtolower($document->getClientOriginalExtension());
-                    $fileName = time() . '_' . $index . '_' . uniqid() . '.' . $fileType;
-
-                    // Store file
-                    $path = $document->storeAs('loan-documents/' . $loan->id, $fileName, 'public');
-
-                    // Get category from form or determine from filename
-                    $category = $request->document_categories[$index] ?? $this->determineDocumentCategory($originalName, $index);
-
-                    // Link to guarantor if specified
-                    $guarantorId = null;
-                    if (isset($request->document_guarantor[$index]) && $request->document_guarantor[$index]) {
-                        $guarantorIndex = str_replace('guarantor_', '', $request->document_guarantor[$index]);
-                        if (isset($guarantorIds[$guarantorIndex])) {
-                            $guarantorId = $guarantorIds[$guarantorIndex];
-                        }
-                    }
-
-                    // Get description
-                    $description = $request->document_descriptions[$index] ?? null;
-
-                    // Create document record
-                    LoanDocument::create([
-                        'loan_application_id' => $loan->id,
-                        'sacco_id' => $saccoId,
-                        'uploaded_by' => auth()->id(),
-                        'document_name' => $originalName,
-                        'original_name' => $originalName,
-                        'file_path' => $path,
-                        'file_type' => $fileType,
-                        'file_size' => $document->getSize(),
-                        'mime_type' => $document->getMimeType(),
-                        'category' => $category,
-                        'guarantor_id' => $guarantorId,
-                        'description' => $description,
-                        'verification_status' => 'pending'
-                    ]);
-                }
-            }
+            $this->savePapers($loan, $request, $stored);
 
             DB::commit();
 
@@ -509,83 +441,12 @@ class LoanController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            // Delete uploaded files if any
-            if ($request->hasFile('documents')) {
-                foreach ($request->file('documents') as $document) {
-                    // Clean up any partially uploaded files
-                    if (isset($path)) {
-                        Storage::disk('public')->delete($path);
-                    }
-                }
-            }
+            Storage::disk('public')->delete($stored);
 
             return redirect()->back()
                 ->with('error', __('msg_error_creating_loan_application_error', ['error' => $e->getMessage()]))
                 ->withInput();
         }
-    }
-
-    /**
-     * Terms of a request, computed here and never taken from the page.
-     */
-    private function requestedTerms(StoreLoanApplicationRequest $request): array
-    {
-        $terms = [
-            'apply_late_penalty' => $request->boolean('apply_late_penalty', true),
-            'late_penalty_amount' => $request->late_penalty_amount ?? 2000,
-            'adjusted_daily_amount' => null, 'theoretical_daily_amount' => null,
-            'total_surplus_amount' => 0, 'surplus_type' => 'none',
-        ];
-        [$method, $frequency, $duration] = [$request->amortization_method, $request->repayment_frequency, (int) $request->duration_value];
-
-        // 10% per month of 30 days
-        if ($frequency && $duration && ($method === 'pato_ndogo' || ($method === 'flat_rate' && $frequency === 'daily'))) {
-            $terms['interest_rate'] = round(LoanApplication::patoNdogoRate($frequency, $duration) * 100, 2);
-        }
-        if ($method !== 'pato_ndogo' || !$frequency || !$duration) {
-            return $terms;
-        }
-
-        $chosen = $request->adjusted_daily_amount;
-        $patoNdogo = LoanApplication::patoNdogoTerms((float) $request->amount_applied, $frequency, $duration, $chosen === null ? null : (float) $chosen);
-        $exact = $patoNdogo['theoretical_daily_amount'];
-        // One cent of tolerance: the page displays a rounded amount
-        if ($patoNdogo['adjusted_daily_amount'] < $exact - 0.01) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'adjusted_daily_amount' => __('lf_adjusted_low', ['amount' => number_format($exact, 2, ',', ' ')]),
-            ]);
-        }
-
-        return array_merge($terms, $patoNdogo);
-    }
-
-    /**
-     * Helper method to determine document category based on filename
-     */
-    private function determineDocumentCategory($filename, $index)
-    {
-        $filename = strtolower($filename);
-
-        if (strpos($filename, 'guarantor') !== false || strpos($filename, 'id') !== false) {
-            return 'guarantor_id';
-        }
-        if (strpos($filename, 'collateral') !== false) {
-            if (strpos($filename, 'photo') !== false || in_array(pathinfo($filename, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png'])) {
-                return 'collateral_photo';
-            }
-            return 'collateral_document';
-        }
-        if (strpos($filename, 'income') !== false || strpos($filename, 'salary') !== false || strpos($filename, 'payslip') !== false) {
-            return 'proof_of_income';
-        }
-        if (strpos($filename, 'bank') !== false || strpos($filename, 'statement') !== false) {
-            return 'bank_statement';
-        }
-        if (strpos($filename, 'application') !== false || strpos($filename, 'form') !== false) {
-            return 'application_form';
-        }
-
-        return 'other';
     }
 
     /**

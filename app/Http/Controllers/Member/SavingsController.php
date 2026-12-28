@@ -1,85 +1,67 @@
 <?php
-// app/Http/Controllers/Member/SavingsController.php
 
 namespace App\Http\Controllers\Member;
 
+use App\Http\Controllers\Admin\Concerns\FindsMember;
 use App\Http\Controllers\Controller;
-use App\Models\SavingsTransaction;
+use App\Support\MonthlyTotals;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class SavingsController extends Controller
 {
-    /**
-     * Display member's savings overview
-     */
+    use FindsMember; // dates()
+
+    /** The balance, where it comes from, and the last operations. */
     public function index()
     {
-        $user = Auth::user();
+        $member = auth()->user();
+        $year = today()->startOfYear()->toDateString();
 
-        $totalSavings = $user->total_savings;
-        $pendingSavings = $user->pending_savings;
-
-        // Get recent transactions
-        $recentTransactions = $user->savingsTransactions()
-            ->with('recorder')
-            ->latest()
-            ->limit(10)
-            ->get();
-
-        // Monthly summary for chart
-        $monthlyData = $user->savingsTransactions()
-            ->select(
-                \App\Support\SqlDate::month('created_at'),
-                \App\Support\SqlDate::year('created_at'),
-                \DB::raw("SUM(CASE WHEN transaction_type = 'deposit' THEN amount ELSE 0 END) as deposits"),
-                \DB::raw("SUM(CASE WHEN transaction_type = 'withdrawal' THEN amount ELSE 0 END) as withdrawals")
-            )
-            ->whereYear('created_at', date('Y'))
-            ->where('status', 'approved')
-            ->groupBy('year', 'month')
-            ->orderBy('year', 'desc')
-            ->orderBy('month', 'desc')
-            ->get();
-
-        return view('member.savings.index', compact('totalSavings', 'pendingSavings', 'recentTransactions', 'monthlyData'));
+        return view('member.savings.index', [
+            'balance' => (float) $member->total_savings,
+            'all' => $this->totals(),
+            'year' => $this->totals(fn ($query) => $query->whereDate('transaction_date', '>=', $year)),
+            'pending' => $member->savingsTransactions()->where('status', 'pending')->latest('transaction_date')->latest('id')->get(),
+            'recent' => $member->savingsTransactions()->latest('transaction_date')->latest('id')->limit(8)->get(),
+            'count' => $member->savingsTransactions()->count(),
+            'months' => MonthlyTotals::lastSix(['deposits' => [$this->approved('deposit'), 'transaction_date'], 'withdrawals' => [$this->approved('withdrawal'), 'transaction_date']]),
+        ]);
     }
 
-    /**
-     * Display all savings transactions
-     */
+    /** Every operation; the totals follow the chosen period. */
     public function transactions(Request $request)
     {
-        $user = Auth::user();
+        [$from, $to] = $this->dates($request);
+        $type = in_array($request->query('type'), ['deposit', 'withdrawal'], true) ? $request->query('type') : 'all';
+        $search = is_string($request->query('search')) ? mb_substr(trim($request->query('search')), 0, 100) : '';
+        $word = '%' . mb_strtolower($search) . '%';
+        $period = fn ($query) => $query
+            ->when($from, fn ($query) => $query->whereDate('transaction_date', '>=', $from))
+            ->when($to, fn ($query) => $query->whereDate('transaction_date', '<=', $to))
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->whereRaw("LOWER(transaction_number) LIKE ?", [$word])->orWhereRaw("LOWER(receipt_number) LIKE ?", [$word])));
+        $list = fn () => $period(auth()->user()->savingsTransactions());
+        $counts = $list()->toBase()->selectRaw('transaction_type, COUNT(*) as total')->groupBy('transaction_type')->pluck('total', 'transaction_type');
 
-        $query = $user->savingsTransactions()->with('recorder');
+        return view('member.savings.transactions', [
+            'transactions' => $list()->with('recorder')->when($type !== 'all', fn ($query) => $query->where('transaction_type', $type))
+                ->latest('transaction_date')->latest('id')->paginate(15)->withQueryString(),
+            'counts' => ['all' => $counts->sum(), 'deposit' => $counts['deposit'] ?? 0, 'withdrawal' => $counts['withdrawal'] ?? 0],
+            'totals' => $this->totals($period),
+            'type' => $type, 'search' => $search, 'from' => $from, 'to' => $to,
+        ]);
+    }
 
-        // Filter by type
-        if ($request->has('type') && $request->type != 'all') {
-            $query->where('transaction_type', $request->type);
-        }
+    private function approved(string $type)
+    {
+        return auth()->user()->savingsTransactions()->where('transaction_type', $type)->where('status', 'approved');
+    }
 
-        // Filter by date range
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
+    /** @return array{deposits: float, withdrawals: float, net: float} approved operations only */
+    private function totals(?callable $of = null): array
+    {
+        [$deposits, $withdrawals] = array_map(fn ($type) => (float) ($of ? $of($this->approved($type)) : $this->approved($type))->sum('amount'), ['deposit', 'withdrawal']);
 
-        $transactions = $query->latest()->paginate(15)->withQueryString();
-
-        // Summary
-        $totalDeposits = $user->savingsTransactions()
-            ->where('transaction_type', 'deposit')
-            ->where('status', 'approved')
-            ->sum('amount');
-
-        $totalWithdrawals = $user->savingsTransactions()
-            ->where('transaction_type', 'withdrawal')
-            ->where('status', 'approved')
-            ->sum('amount');
-
-        return view('member.savings.transactions', compact('transactions', 'totalDeposits', 'totalWithdrawals'));
+        return ['deposits' => $deposits, 'withdrawals' => $withdrawals, 'net' => $deposits - $withdrawals];
     }
 }

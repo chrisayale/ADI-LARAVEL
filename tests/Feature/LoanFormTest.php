@@ -115,7 +115,7 @@ class LoanFormTest extends TestCase
     {
         $this->assertStringContainsString('Html5Qrcode', file_get_contents(public_path('vendor/html5-qrcode/html5-qrcode-2.3.8.min.js')));
         $this->assertStringContainsString('../vendor/html5-qrcode/html5-qrcode-2.3.8.min.js', file_get_contents(public_path('js/card-scanner.js')));
-        foreach (['admin/loans/create', 'admin/payments/collect', 'collector/collect', 'collector/savings/create'] as $view) {
+        foreach (['admin/loans/partials/request-form', 'admin/payments/collect', 'collector/collect', 'collector/savings/create'] as $view) {
             $source = file_get_contents(resource_path("views/{$view}.blade.php"));
             $this->assertStringContainsString('js/card-scanner.js', $source, $view);
             $this->assertStringNotContainsString('unpkg.com', $source, $view);

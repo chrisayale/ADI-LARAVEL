@@ -61,8 +61,12 @@ class DatabasePortabilityTest extends TestCase
             ->get("/admin/savings/member-summary?user_id={$this->member->id}")
             ->assertOk()->assertJsonFragment(['current_balance' => '7,000.00']);
 
-        $savings = $this->actingAs($this->member)->get('/member/savings')->assertOk()->viewData('monthlyData');
-        $this->assertMonthlyTotals($savings);
+        foreach (['/member/savings', '/member/dashboard'] as $page) {
+            $months = $this->actingAs($this->member)->get($page)->assertOk()->viewData('months');
+            $this->assertCount(6, $months);
+            $this->assertEquals([8000, 1000], [$months->last()['deposits'], $months->last()['withdrawals']]);
+            $this->assertEquals([8000, 1000], [$months->sum('deposits'), $months->sum('withdrawals')]);
+        }
     }
 
     public function test_loan_can_be_approved_without_late_penalty(): void
@@ -96,15 +100,6 @@ class DatabasePortabilityTest extends TestCase
 
         $this->assertSame($before, User::count());
         $this->assertTrue(Role::findByName('admin')->hasPermissionTo('approve loans'));
-    }
-
-    private function assertMonthlyTotals($months): void
-    {
-        $this->assertCount(1, $months);
-        $this->assertEquals(now()->month, $months[0]->month);
-        $this->assertEquals(now()->year, $months[0]->year);
-        $this->assertEquals(8000, $months[0]->deposits);
-        $this->assertEquals(1000, $months[0]->withdrawals);
     }
 
     private function makeUser(string $role): User

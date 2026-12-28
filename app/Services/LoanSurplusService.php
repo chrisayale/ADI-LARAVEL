@@ -17,7 +17,8 @@ class LoanSurplusService
     /** Surplus collected so far, counted on fully paid installments only. */
     public static function collected(LoanApplication $loan): float
     {
-        if (!$loan->uses_fixed_installments) {
+        // Without a duration, the exact installment is unknown
+        if (!$loan->uses_fixed_installments || !$loan->duration_value) {
             return 0;
         }
 

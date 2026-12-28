@@ -210,7 +210,7 @@ class PenaltyDisplayTest extends TestCase
                 ->assertJsonPath('overdue_count', $count);
 
             $pages = [
-                [$this->member, "/member/loans/{$this->loan->id}/schedule", 'table-danger'],
+                [$this->member, "/member/loans/{$this->loan->id}/schedule", 'ls-late'],
                 [$this->treasurer, route('treasurer.repayments.collect', ['search' => $this->member->membership_number]), 'table-danger'],
                 [$this->treasurer, route('treasurer.repayments.loan-repayments', $this->loan), 'table-danger'],
                 [$this->collector, "/collector/members/{$this->member->id}", 'ls-late'],
@@ -223,6 +223,7 @@ class PenaltyDisplayTest extends TestCase
             // An installment due today is still upcoming on the member dashboard.
             $upcoming = $this->actingAs($this->member)->get('/member/dashboard')->assertOk()->viewData('upcomingRepayments');
             $this->assertCount($overdue ? 0 : 1, $upcoming, $now);
+            $this->assertCount($count, $this->get('/member/dashboard')->viewData('lateRepayments'), $now);
         }
     }
 

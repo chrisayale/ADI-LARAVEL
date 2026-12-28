@@ -1,27 +1,44 @@
 <?php
-// app/Http/Controllers/Member/LoanApplicationController.php
 
 namespace App\Http\Controllers\Member;
 
+use App\Http\Controllers\Concerns\CountsDebt;
+use App\Http\Controllers\Concerns\SavesLoanPapers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreLoanApplicationRequest;
 use App\Models\LoanApplication;
-use App\Models\LoanGuarantor;
-use App\Models\LoanDocument;
+use App\Models\PaymentTransaction;
 use App\Models\Sacco;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class LoanApplicationController extends Controller
 {
-    /**
-     * Show loan application form
-     */
+    use CountsDebt, SavesLoanPapers;
+
+    /** The tabs of "my requests" */
+    private const STEPS = [
+        'waiting' => ['pending', 'under_verification', 'verified'],
+        'approved' => ['approved'],
+        'granted' => ['disbursed', 'completed', 'defaulted'],
+        'rejected' => ['rejected'],
+    ];
+
+    /** The request form; a request sent on WhatsApp is completed here. */
     public function create()
     {
-        return view('member.loans.apply');
+        $started = LoanApplication::incompleteFor(auth()->id());
+        if ($started && ! session()->hasOldInput()) {
+            session()->now('_old_input', $started->formValues());
+        }
+
+        return view('member.loans.apply', [
+            'started' => $started,
+            'open' => auth()->user()->loanApplications()->where('incomplete', false)->whereIn('status', self::STEPS['waiting'])->count(),
+        ]);
     }
 
     /**
@@ -29,11 +46,15 @@ class LoanApplicationController extends Controller
      */
     public function store(StoreLoanApplicationRequest $request)
     {
+        // The office decides the penalty when it approves
+        $office = ['apply_late_penalty', 'late_penalty_amount'];
+        $terms = Arr::except($request->terms(), $office);
+        $stored = [];
         DB::beginTransaction();
 
         try {
             // Ensure application_number is never passed from request - let model generate it
-            $data = $request->validated();
+            $data = Arr::except($request->validated(), $office);
             unset($data['application_number']);
 
             // Force l'ajout de l'utilisateur connecté (member crée pour lui-même)
@@ -55,8 +76,9 @@ class LoanApplicationController extends Controller
                 'collateral_type' => $collateralType,
                 'collateral_description' => $collateralDescription,
                 'collateral_value' => $collateralValue,
-                'status' => 'pending'
-            ]);
+                'status' => 'pending',
+                'created_by' => auth()->id(),
+            ], $terms);
 
             // Create loan application
             // A request sent on WhatsApp is completed, and keeps its number
@@ -66,45 +88,7 @@ class LoanApplicationController extends Controller
                 $loan = LoanApplication::create($data);
             }
 
-            // Add guarantors
-            foreach ($request->guarantors as $guarantorData) {
-                $loan->guarantors()->create([
-                    'sacco_id' => $saccoId,
-                    'name' => $guarantorData['name'],
-                    'phone' => $guarantorData['phone'],
-                    'email' => $guarantorData['email'] ?? null,
-                    'id_number' => $guarantorData['id_number'],
-                    'occupation' => $guarantorData['occupation'] ?? null,
-                    'address' => $guarantorData['address'] ?? null,
-                    'relationship' => $guarantorData['relationship'] ?? null,
-                    'status' => 'pending'
-                ]);
-            }
-
-            // Upload documents
-            if ($request->hasFile('documents')) {
-                foreach ($request->file('documents') as $index => $document) {
-                    $originalName = $document->getClientOriginalName();
-                    $fileType = strtolower($document->getClientOriginalExtension());
-                    $fileName = time() . '_' . $index . '_' . uniqid() . '.' . $fileType;
-
-                    $path = $document->storeAs('loan-documents/' . $loan->id, $fileName, 'public');
-
-                    LoanDocument::create([
-                        'loan_application_id' => $loan->id,
-                        'sacco_id' => $saccoId,
-                        'uploaded_by' => auth()->id(),
-                        'document_name' => $originalName,
-                        'original_name' => $originalName,
-                        'file_path' => $path,
-                        'file_type' => $fileType,
-                        'file_size' => $document->getSize(),
-                        'mime_type' => $document->getMimeType(),
-                        'category' => 'application_form',
-                        'verification_status' => 'pending'
-                    ]);
-                }
-            }
+            $this->savePapers($loan, $request, $stored);
 
             DB::commit();
 
@@ -113,6 +97,7 @@ class LoanApplicationController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            Storage::disk('public')->delete($stored);
             Log::error('Loan application error: ' . $e->getMessage());
 
             return redirect()->back()
@@ -121,92 +106,74 @@ class LoanApplicationController extends Controller
         }
     }
 
-    /**
-     * List member's loan applications
-     */
+    /** Every request of the member, and how far each one is. */
     public function index(Request $request)
     {
-        $user = auth()->user();
+        $status = is_string($request->query('status')) && isset(self::STEPS[$request->query('status')]) ? $request->query('status') : 'all';
+        $mine = fn () => auth()->user()->loanApplications();
+        $counts = $mine()->toBase()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
-        $query = $user->loanApplications()->with(['guarantors']);
-
-        // Filter by status
-        if ($request->has('status') && $request->status != 'all') {
-            $query->where('status', $request->status);
-        }
-
-        $applications = $query->latest()->paginate(15)->withQueryString();
-
-        // Summary counts
-        $counts = [
-            'pending' => $user->loanApplications()->where('status', 'pending')->count(),
-            'approved' => $user->loanApplications()->where('status', 'approved')->count(),
-            'disbursed' => $user->loanApplications()->where('status', 'disbursed')->count(),
-            'completed' => $user->loanApplications()->where('status', 'completed')->count(),
-        ];
-
-        return view('member.loans.applications', compact('applications', 'counts'));
+        return view('member.loans.applications', [
+            'applications' => $mine()->withCount(['guarantors', 'documents'])->when($status !== 'all', fn ($query) => $query->whereIn('status', self::STEPS[$status]))
+                ->latest()->latest('id')->paginate(10)->withQueryString(),
+            'counts' => ['all' => $counts->sum()] + array_map(fn ($statuses) => $counts->only($statuses)->sum(), self::STEPS),
+            'status' => $status,
+        ]);
     }
 
-    /**
-     * Show member's active loans
-     */
-    public function myLoans(Request $request)
+    /** The loans granted to the member: repaid, left to pay, next installment. */
+    public function myLoans()
     {
-        $user = auth()->user();
+        $granted = fn () => auth()->user()->loanApplications()->whereIn('status', LoanApplication::GRANTED);
+        $installments = ['repayments' => fn ($repayments) => $repayments->orderBy('installment_number')];
+        $received = $granted()->whereIn('status', self::STEPS['granted'])->with($installments)->get()->each(fn ($loan) => $this->withPenalties($loan));
+        $loans = $granted()->with($installments)
+            // The loans to repay first
+            ->orderByRaw("CASE WHEN status IN ('disbursed', 'defaulted') THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")
+            ->latest('id')->paginate(10);
+        $loans->each(function ($loan) {
+            $this->withPenalties($loan);
+            $loan->owed = (object) $this->debtOf($loan);
+        });
 
-        $query = $user->loanApplications()
-            ->whereIn('status', ['approved', 'disbursed', 'completed']);
-
-        $loans = $query->latest()->paginate(15);
-
-        return view('member.loans.my-loans', compact('loans'));
+        return view('member.loans.my-loans', ['loans' => $loans, 'owed' => $this->owed($received), 'lent' => (float) $received->sum('amount_approved')]);
     }
 
-    /**
-     * Show single loan application
-     */
     public function show(LoanApplication $loan)
     {
-        // Ensure this loan belongs to the authenticated user
-        if ($loan->user_id != auth()->id()) {
-            abort(403, __('msg_unauthorized_access_to_this_loan'));
-        }
+        $this->onlyMine($loan);
+        $loan->load(['guarantors', 'documents.guarantor']);
 
-        $loan->load([
-            'guarantors',
-            'repayments' => function($query) {
-                $query->orderBy('installment_number');
-            },
-            'documents'
+        return view('member.loans.show', $this->account($loan) + [
+            'payments' => PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->whereIn('loan_repayment_id', $loan->repayments->pluck('id'))
+                ->orderByDesc('payment_date')->orderByDesc('id')->get(),
         ]);
-
-        return view('member.loans.show', compact('loan'));
     }
 
-    /**
-     * Show repayment schedule
-     */
     public function repaymentSchedule(LoanApplication $loan)
     {
-        // Ensure this loan belongs to the authenticated user
-        if ($loan->user_id != auth()->id()) {
-            abort(403, __('msg_unauthorized_access_to_this_loan'));
-        }
+        $this->onlyMine($loan);
 
-        $loan->load([
-            'repayments' => function($query) {
-                $query->orderBy('installment_number');
-            }
-        ]);
+        return view('member.loans.repayment-schedule', $this->account($loan));
+    }
 
-        $totalPaid = $loan->repayments->sum('amount_paid');
-        $totalDue = $loan->repayments->sum('amount_due');
-        $nextPayment = $loan->repayments()
-            ->whereIn('status', ['pending', 'partial'])
-            ->orderBy('due_date')
-            ->first();
+    private function onlyMine(LoanApplication $loan): void
+    {
+        abort_if($loan->user_id != auth()->id(), 403, __('msg_unauthorized_access_to_this_loan'));
+    }
 
-        return view('member.loans.repayment-schedule', compact('loan', 'totalPaid', 'totalDue', 'nextPayment'));
+    /** The loan with today's penalties, and what is left to pay. */
+    private function account(LoanApplication $loan): array
+    {
+        $loan->load(['repayments' => fn ($repayments) => $repayments->orderBy('installment_number')]);
+        $this->withPenalties($loan);
+
+        return ['loan' => $loan, 'sums' => $loan->collectionSummary(), 'owed' => $this->debtOf($loan)];
+    }
+
+    /** Nothing is owed before the money is handed over, even if the installments are ready. */
+    private function debtOf(LoanApplication $loan): array
+    {
+        return $this->owed(collect(in_array($loan->status, self::STEPS['granted'], true) ? [$loan] : []));
     }
 }
