@@ -57,6 +57,9 @@ class DashboardController extends Controller
                 'savings' => $savings()->where('status', 'pending')->count(),
                 'follow' => $loans()->late()->whereDoesntHave('defaulterTracking', fn ($cases) => $cases->where('status', '!=', 'new'))->count(),
                 'accounts' => TenantContext::scope(User::query())->where('status', 'pending')->count(),
+                'cards' => $this->cards('to_print'),
+                'cards_soon' => $this->cards('soon'),
+                'cards_expired' => $this->cards('expired'),
             ]),
             'setup' => array_keys(array_filter([
                 'zone' => ! TenantContext::scope(Zone::query())->exists(),
@@ -87,6 +90,12 @@ class DashboardController extends Controller
     private function people(string $role)
     {
         return TenantContext::scope(User::query())->whereHas('roles', fn ($roles) => $roles->where('name', $role));
+    }
+
+    /** Active members whose card is in this state. */
+    private function cards(string $state): int
+    {
+        return $this->people('member')->where('status', 'active')->whereHas('card', fn ($cards) => $cards->inState($state, auth()->user()->sacco?->cardSettings()['warn'] ?? 30))->count();
     }
 
     private function installments(array $statuses)
@@ -155,7 +164,7 @@ class DashboardController extends Controller
     {
         $by = fn ($query, string $date, $from) => $query->whereDate($date, '>=', $from->toDateString())->selectRaw('recorded_by, SUM(amount) as total')->groupBy('recorded_by')->pluck('total', 'recorded_by');
         $received = function ($from) use ($by) {
-            $repaid = $by(PaymentTransaction::completed()->where('payment_type', 'loan_repayment'), 'payment_date', $from);
+            $repaid = $by(PaymentTransaction::completed()->whereIn('payment_type', ['loan_repayment', 'card_fee']), 'payment_date', $from);
             $saved = $by(SavingsTransaction::where('status', 'approved')->where('transaction_type', 'deposit'), 'transaction_date', $from);
 
             return $repaid->keys()->concat($saved->keys())->unique()->mapWithKeys(fn ($id) => [$id => (float) ($repaid[$id] ?? 0) + (float) ($saved[$id] ?? 0)]);

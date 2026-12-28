@@ -36,7 +36,7 @@ class CollectorPagesTest extends TestCase
         $this->pay('collector', '/collector/payments/process', 2000, [1])->assertSessionMissing('error');
 
         $page = $this->get('/collector/dashboard')->assertOk()->assertSee('Test member')->assertSee('3 000 CDF')->assertDontSee('Zone Ailleurs');
-        $this->assertSame(['repaid' => 2000.0, 'saved' => 9000.0, 'withdrawn' => 1500.0, 'net' => 9500.0], $page->viewData('today'));
+        $this->assertSame(['repaid' => 2000.0, 'saved' => 9000.0, 'withdrawn' => 1500.0, 'cards' => 0.0, 'net' => 9500.0], $page->viewData('today'));
         $this->assertSame([3, 3000.0], [$page->viewData('due')->sole()->late_days, $page->viewData('due')->sole()->due]);
         $this->assertSame([1, 1, 3000.0], [$page->viewData('zones')->sole()->members, $page->viewData('zones')->sole()->late, $page->viewData('zones')->sole()->due]);
         // The last recorded first, whatever the day written on it
@@ -121,7 +121,7 @@ class CollectorPagesTest extends TestCase
         $list = fn (string $query = '') => $this->get("/collector/transactions?$query")->assertOk()->assertDontSee('5 555');
 
         $this->assertSame(['repayment', 'withdrawal', 'deposit'], $list()->viewData('rows')->pluck('kind')->all());
-        $this->assertSame(['repaid' => 2500.0, 'saved' => 4000.0, 'withdrawn' => 1000.0, 'net' => 5500.0], $list()->viewData('sums'));
+        $this->assertSame(['repaid' => 2500.0, 'saved' => 4000.0, 'withdrawn' => 1000.0, 'cards' => 0.0, 'net' => 5500.0], $list()->viewData('sums'));
         $this->assertSame(0.0, $list('date_from=' . today()->toDateString())->viewData('sums')['saved']);
         $this->assertSame(['withdrawal'], $list('type=withdrawal')->viewData('rows')->pluck('kind')->all());
         $list('type[]=x&date_from=nope')->assertSee('2 500 CDF');

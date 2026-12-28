@@ -22,17 +22,18 @@ class DailyActivity
         $savings = SavingsTransaction::allSaccos()->with(['user', 'recorder'])->where('sacco_id', $sacco->id)
             ->whereIn('status', ['approved', 'pending'])->whereDate('created_at', $day)->get();
         $payments = PaymentTransaction::allSaccos()->with(['user', 'recorder'])->where('sacco_id', $sacco->id)->completed()
-            ->whereIn('payment_type', ['loan_repayment', 'loan_disbursement'])->whereDate('created_at', $day)->get();
+            ->whereIn('payment_type', ['loan_repayment', 'card_fee', 'loan_disbursement'])->whereDate('created_at', $day)->get();
 
         $lines = [
             'deposits' => $savings->where('transaction_type', 'deposit'),
             'repayments' => $payments->where('payment_type', 'loan_repayment'),
+            'cards' => $payments->where('payment_type', 'card_fee'),
             'withdrawals' => $savings->where('transaction_type', 'withdrawal'),
             'disbursements' => $payments->where('payment_type', 'loan_disbursement'),
         ];
         $sum = fn (Collection $items) => round((float) $items->sum('amount'), 2);
         // concat, not merge: a saving and a payment may have the same id
-        $received = $lines['deposits']->toBase()->concat($lines['repayments']);
+        $received = $lines['deposits']->toBase()->concat($lines['repayments'])->concat($lines['cards']);
         $in = $sum($received);
         $out = $sum($lines['withdrawals']) + $sum($lines['disbursements']);
 

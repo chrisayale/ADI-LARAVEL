@@ -122,17 +122,20 @@ class ReportController extends Controller
         $repaid = $byMonth(TenantContext::scope(PaymentTransaction::query())->completed()->where('payment_type', 'loan_repayment')->whereYear('payment_date', $year)
             ->select(SqlDate::month('payment_date'), DB::raw('SUM(amount) as repaid')));
 
+        $cards = $byMonth(TenantContext::scope(PaymentTransaction::query())->completed()->where('payment_type', 'card_fee')->whereYear('payment_date', $year)
+            ->select(SqlDate::month('payment_date'), DB::raw('SUM(amount) as cards')));
+
         $last = $year === now()->year ? now()->month : 12;
-        $months = collect(range(1, $last))->map(function (int $month) use ($year, $savings, $loans, $repaid) {
+        $months = collect(range(1, $last))->map(function (int $month) use ($year, $savings, $loans, $repaid, $cards) {
             $row = ['label' => Carbon::create($year, $month)->translatedFormat('F'), 'short' => Carbon::create($year, $month)->translatedFormat('M'),
                 'deposits' => (float) ($savings[$month]->deposits ?? 0), 'withdrawals' => (float) ($savings[$month]->withdrawals ?? 0),
-                'lent' => (float) ($loans[$month]->lent ?? 0), 'loans' => (int) ($loans[$month]->loans ?? 0), 'repaid' => (float) ($repaid[$month]->repaid ?? 0)];
+                'lent' => (float) ($loans[$month]->lent ?? 0), 'loans' => (int) ($loans[$month]->loans ?? 0), 'repaid' => (float) ($repaid[$month]->repaid ?? 0), 'cards' => (float) ($cards[$month]->cards ?? 0)];
 
-            return $row + ['net' => $row['deposits'] + $row['repaid'] - $row['withdrawals'] - $row['lent']];
+            return $row + ['net' => $row['deposits'] + $row['repaid'] + $row['cards'] - $row['withdrawals'] - $row['lent']];
         });
 
         if ($request->query('format') === 'csv') {
-            return $this->csv('resume-financier', $between[0], $between[1], ['rt_month', 'ad_deposits', 'ad_withdrawals', 'rt_lent', 'rt_received', 'rt_net'], $months->map(fn ($row) => [$row['label'], $row['deposits'], $row['withdrawals'], $row['lent'], $row['repaid'], $row['net']]));
+            return $this->csv('resume-financier', $between[0], $between[1], ['rt_month', 'ad_deposits', 'ad_withdrawals', 'rt_lent', 'rt_received', 'mk_title', 'rt_net'], $months->map(fn ($row) => [$row['label'], $row['deposits'], $row['withdrawals'], $row['lent'], $row['repaid'], $row['cards'], $row['net']]));
         }
 
         $running = fn () => TenantContext::scope(LoanApplication::query())->whereIn('status', LoanApplication::RUNNING);
@@ -141,7 +144,7 @@ class ReportController extends Controller
             'months' => $months, 'year' => $year,
             'totals' => [
                 'total_deposits' => $months->sum('deposits'), 'total_withdrawals' => $months->sum('withdrawals'),
-                'lent' => $months->sum('lent'), 'loans' => $months->sum('loans'), 'repaid' => $months->sum('repaid'), 'net' => $months->sum('net'),
+                'lent' => $months->sum('lent'), 'loans' => $months->sum('loans'), 'repaid' => $months->sum('repaid'), 'cards' => $months->sum('cards'), 'net' => $months->sum('net'),
                 'total_members' => $this->members()->count(), 'active_members' => $this->members()->where('status', 'active')->count(),
                 'running' => $running()->count(), 'late' => $running()->late()->count(),
                 'left' => (float) LoanRepayment::whereIn('loan_application_id', $running()->select('id'))->whereIn('status', ['pending', 'partial'])->sum(DB::raw('COALESCE(adjusted_amount, amount_due) - amount_paid')),

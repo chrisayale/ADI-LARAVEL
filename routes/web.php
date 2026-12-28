@@ -146,6 +146,16 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/users/{user}/pvc-card/download', [AdminUserController::class, 'downloadPvcCard'])->name('users.pvc-card.download');
     Route::post('/users/{user}/pvc-card/download', [AdminUserController::class, 'downloadPvcCard'])->name('users.download-pvc-card');
 
+    // Membership cards: paid, printed, renewed
+    Route::prefix('cards')->name('cards.')->controller(\App\Http\Controllers\Admin\CardController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/pay', 'create')->name('create');
+        Route::post('/pay', 'store')->name('store');
+        Route::put('/settings', 'settings')->name('settings');
+        Route::post('/{card}/printed', 'printed')->name('printed');
+        Route::delete('/{card}', 'cancel')->name('cancel');
+    });
+
     // Collector Management
     Route::resource('collectors', AdminCollectorController::class);
     Route::post('/collectors/{collector}/toggle-status', [AdminCollectorController::class, 'toggleStatus'])->name('collectors.toggle-status');

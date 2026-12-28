@@ -87,6 +87,15 @@
                     </div>
                 @empty<p class="sd-done">{{ __('mb_no_request') }}</p>@endforelse
             </section>
+            @if ($member->card || $member->sacco?->cardSettings()['price'])
+                @php $card = $member->card; $price = $member->sacco->cardSettings()['price']; @endphp
+                <section class="sd-box">
+                    <h2>{{ __('mk_my_card') }}</h2>
+                    <p style="margin: 10px 0 0">@include('admin.cards.state')</p>
+                    @if ($card)<p class="mb-muted mt-2">{{ __('mk_from_to', ['from' => $card->valid_from->format('d/m/Y'), 'to' => $card->expires_at->format('d/m/Y')]) }}</p>@endif
+                    <p class="mb-muted mt-2">{{ __('mk_my_' . ($card?->state() ?? 'none')) }}@if ($price && in_array($card?->state(), [null, 'soon', 'expired'], true)) {{ __('mk_my_price', ['amount' => format_amount($price) . ' CDF']) }}@endif</p>
+                </section>
+            @endif
             <section class="sd-box">
                 <h2>{{ __('mb_contact') }}</h2>
                 <dl class="cp-sum mb-contact">

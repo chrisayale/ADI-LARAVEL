@@ -108,6 +108,22 @@
                     </a>
                 </li>
 
+                <!-- Membership cards -->
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.cards.*') ? 'active' : '' }}"
+                       href="{{ route('admin.cards.index') }}">
+                        <i class="fas fa-id-card me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('mk_title') }}</span>
+                        @php
+                            $cardsToPrint = \App\Models\User::inCurrentSacco()->role('member')->where('status', 'active')
+                                ->whereHas('card', fn ($cards) => $cards->inState('to_print', 0))->count();
+                        @endphp
+                        @if($cardsToPrint > 0)
+                            <span class="sidebar-badge">{{ $cardsToPrint }}</span>
+                        @endif
+                    </a>
+                </li>
+
                 <!-- Collectors -->
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.collectors.*') ? 'active' : '' }}"

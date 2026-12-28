@@ -133,8 +133,11 @@
                                     <div class="dropdown-menu dropdown-menu-end">
                                         <a class="dropdown-item" href="{{ route('admin.users.edit', $user) }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ __('edit') }}</a>
                                         @if ($isMember && $user->membership_number)
+                                            @if ($user->card?->printable())
                                             <a class="dropdown-item" href="{{ route('admin.users.pvc-card', $user) }}" target="_blank" rel="noopener"><i class="fas fa-id-card" aria-hidden="true"></i>{{ __('ul_card') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.users.pvc-card.download', $user) }}"><i class="fas fa-download" aria-hidden="true"></i>{{ __('ul_card_download') }}</a>
+                                            @endif
+                                            <a class="dropdown-item" href="{{ route('admin.cards.create', ['user_id' => $user->id]) }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __($user->card ? 'mk_manage' : 'mk_pay') }}</a>
                                         @endif
                                         @if (! $user->is(auth()->user()) && ! $isRequest)
                                             <form method="POST" action="{{ route('admin.users.toggle-status', $user) }}" @if ($user->status === 'active') onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ul_sure_deactivate', ['name' => $user->name])) }})" @endif>

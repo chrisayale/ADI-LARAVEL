@@ -336,6 +336,18 @@ public function getLastTransactionAttribute()
         ->first();
 
 }
+    /** Every membership card paid by the member. */
+    public function cards()
+    {
+        return $this->hasMany(MemberCard::class);
+    }
+
+    /** The card in use: the last one paid. */
+    public function card()
+    {
+        return $this->hasOne(MemberCard::class)->ofMany(['id' => 'max'], fn ($query) => $query->whereNull('cancelled_at'));
+    }
+
   public function savingsTransactions()
     {
         return $this->hasMany(SavingsTransaction::class);

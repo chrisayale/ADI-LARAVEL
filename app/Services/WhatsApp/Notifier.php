@@ -69,6 +69,14 @@ class Notifier
             return;
         }
 
+        if ($payment->payment_type === 'card_fee') {
+            $this->queue($payment->user, "payment:{$payment->id}", $this->text('wa_card_paid', [
+                'amount' => self::money($payment->amount), 'receipt' => $payment->receipt_number, 'date' => $payment->memberCard->expires_at->format('d/m/Y'),
+            ]));
+
+            return;
+        }
+
         $loan = $payment->payment_type === 'loan_repayment' ? $payment->loanRepayment?->loanApplication : null;
         if (! $loan) {
             return;

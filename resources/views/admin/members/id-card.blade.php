@@ -52,12 +52,13 @@
         <div class="bar-in">
             <div>
                 <h1>{{ __('mc_of', ['name' => $user->name]) }}</h1>
-                <p>{{ $user->sacco?->name }}, {{ $user->membership_number }}</p>
+                <p>{{ $user->sacco?->name }}, {{ $user->membership_number }} · {{ __('mk_until', ['date' => $expiryDate]) }} · {{ trans_choice('mk_prints', $card->print_count, ['count' => $card->print_count]) }}</p>
             </div>
             <div class="set">
                 <button type="button" id="downloadPdf" class="btn main">{{ __('download_pdf') }}</button>
                 <button type="button" id="downloadPng" class="btn">{{ __('download_png_label') }}</button>
                 <button type="button" onclick="window.print()" class="btn">{{ __('mc_print') }}</button>
+                <a class="btn" href="{{ route('admin.cards.index') }}">{{ __('mk_title') }}</a>
                 <a class="btn" href="{{ route('admin.users.show', $user) }}">{{ __('mc_back') }}</a>
             </div>
         </div>
@@ -110,6 +111,12 @@
             // The whole card in the width of a phone
             zoom(Math.min(1.7, Math.floor((window.innerWidth - 40) / 20.4) / 10));
         })();
+
+        // The card becomes "printed" in the list, also with Ctrl+P (the PDF is counted by the server)
+        function markPrinted() {
+            fetch(@json(route('admin.cards.printed', $card)), { method: 'POST', keepalive: true, headers: { 'X-CSRF-TOKEN': @json(csrf_token()), 'Accept': 'application/json' } }).catch(function() {});
+        }
+        window.addEventListener('beforeprint', markPrinted);
 
         // Downloads: each side is captured on its own, so none is lost or stretched
         (function() {
@@ -165,6 +172,7 @@
                 link.download = @json('carte-membre-' . $user->membership_number . '.png');
                 link.href = sheet.toDataURL('image/png');
                 link.click();
+                markPrinted();
             });
 
             // One page per side, built by the server

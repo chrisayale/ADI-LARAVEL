@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PaymentTransaction;
 use App\Support\CardText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesLoanWithUsers;
@@ -16,6 +17,12 @@ class MemberCardTest extends TestCase
     {
         parent::setUp();
         $this->createSaccoWithLoan();
+
+        // The card of the member is paid (see CardManagementTest)
+        $member = $this->users['member'];
+        $payment = PaymentTransaction::forceCreate(['transaction_number' => 'TXN-1', 'receipt_number' => 'RCT-1', 'user_id' => $member->id, 'sacco_id' => $member->sacco_id, 'amount' => 5000,
+            'payment_type' => 'card_fee', 'payment_method' => 'cash', 'payment_date' => today(), 'recorded_by' => $this->users['admin']->id, 'status' => 'completed']);
+        $member->cards()->create(['sacco_id' => $member->sacco_id, 'payment_transaction_id' => $payment->id, 'reason' => 'new', 'price' => 5000, 'valid_from' => today(), 'expires_at' => today()->addYear()]);
     }
 
     public function test_the_card_shows_the_sacco_of_the_member(): void
@@ -25,7 +32,7 @@ class MemberCardTest extends TestCase
 
         $this->actingAs($this->users['admin'])->get(route('admin.users.pvc-card', $member))->assertOk()
             ->assertSeeInOrder(['class="fc-seal"', 'ÉC', 'class="fc-title"', 'ÉPARGNE', 'CRÉDIT', 'class="fc-holder"', 'class="fc-qr"', $member->membership_number], false)
-            ->assertSee('cards/fc-front.svg')->assertDontSee('mc_')->assertDontSee('card-background.png');
+            ->assertSee('cards/fc-front.svg')->assertSee(today()->addYear()->format('d/m/Y'))->assertDontSee('mc_')->assertDontSee('card-background.png');
 
         // The first model stays available
         $this->get(route('admin.users.pvc-card', ['user' => $member, 'model' => 'adi']))->assertOk()

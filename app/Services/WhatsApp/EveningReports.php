@@ -49,6 +49,7 @@ class EveningReports
             $this->text('wa_evening_in', [
                 'deposits' => $money($day['money']['deposits']['amount']), 'deposits_count' => $day['money']['deposits']['count'],
                 'repayments' => $money($day['money']['repayments']['amount']), 'repayments_count' => $day['money']['repayments']['count'],
+                'cards' => $money($day['money']['cards']['amount']), 'cards_count' => $day['money']['cards']['count'],
                 'total' => $money($day['in']),
             ]),
             $this->text('wa_evening_out', [

@@ -79,7 +79,7 @@ class TreasurerPagesTest extends TestCase
         $this->assertEquals(1500, $payments->viewData('sum'));
 
         $day = $this->page('dashboard')->viewData('today');
-        $this->assertEquals([1500, 7000, 1000, 7500], array_values($day));
+        $this->assertEquals([1500, 7000, 1000, 0, 7500], array_values($day));
 
         // The office still sees everything
         $this->assertSame(3, $this->actingAs($this->users['admin'])->get('/admin/savings')->assertOk()->viewData('transactions')->total());

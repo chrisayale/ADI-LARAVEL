@@ -63,7 +63,7 @@ class UserController extends Controller
                 ->when($role !== 'all', fn ($query) => $this->havingRole($query, $role))
                 ->select('users.*')
                 ->selectSub($savings->clone()->whereColumn('user_id', 'users.id'), 'approved_savings')
-                ->with(['roles', 'zone.collectors', 'zones', 'loanApplications' => fn ($loans) => $loans->whereIn('status', LoanApplication::RUNNING)->withLateSince()->with('repayments')])
+                ->with(['roles', 'card', 'zone.collectors', 'zones', 'loanApplications' => fn ($loans) => $loans->whereIn('status', LoanApplication::RUNNING)->withLateSince()->with('repayments')])
                 ->when($sort === 'recent', fn ($query) => $query->latest())
                 ->when($sort === 'savings', fn ($query) => $query->orderByDesc('approved_savings'))
                 ->orderBy('name')->orderBy('id')->paginate(20)->withQueryString()->fragment('list'),
@@ -330,18 +330,22 @@ public function showPvcCard(Request $request, User $user)
             ->with('error', __('card_generation_failed') . ': ' . __('no_membership_number'));
     }
 
-    // Calculate expiry date (1 year from membership date)
-    $membershipDate = $user->membership_date ?? $user->created_at;
-    $expiryDate = $membershipDate->copy()->addYear()->format('d/m/Y');
+    // A card is printed only once it is paid, and until it expires
+    $card = $user->card;
+    if (!$card?->printable()) {
+        return redirect()->route('admin.cards.create', ['user_id' => $user->id])->with('error', __($card ? 'mk_expired_no_print' : 'mk_unpaid_no_print'));
+    }
+
+    $expiryDate = $card->expires_at->format('d/m/Y');
 
     // Generate QR Code SVG as base64 data URI (no GD required)
     $qrCodeSvg = $this->generateQrCodeSvg($user->membership_number);
 
     // "fc" puts the name of the FC in large, "adi" is the first model
     $model = $request->query('model') === 'adi' ? 'adi' : 'fc';
-    $memberSince = $membershipDate->format('d/m/Y');
+    $memberSince = ($user->membership_date ?? $user->created_at)->format('d/m/Y');
 
-    return view('admin.members.id-card', compact('user', 'expiryDate', 'memberSince', 'qrCodeSvg', 'model'));
+    return view('admin.members.id-card', compact('user', 'card', 'expiryDate', 'memberSince', 'qrCodeSvg', 'model'));
 }
 
 /**
@@ -360,6 +364,12 @@ public function downloadPvcCard(Request $request, User $user)
     if (!$user->membership_number) {
         return redirect()->route('admin.users.show', $user)
             ->with('error', __('card_generation_failed') . ': ' . __('no_membership_number'));
+    }
+
+    // A card is printed only once it is paid, and until it expires
+    $card = $user->card;
+    if (!$card?->printable()) {
+        return redirect()->route('admin.cards.create', ['user_id' => $user->id])->with('error', __($card ? 'mk_expired_no_print' : 'mk_unpaid_no_print'));
     }
 
     // Both sides captured in the browser: one page per side, at the exact card size
@@ -384,6 +394,8 @@ public function downloadPvcCard(Request $request, User $user)
                 'isHtml5ParserEnabled' => true,
                 'isRemoteEnabled' => true,
             ]);
+
+        $card->markPrinted($request->user());
 
         return $pdf->download('carte-membre-' . $user->membership_number . '.pdf');
     }

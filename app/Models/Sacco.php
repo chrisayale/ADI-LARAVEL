@@ -39,6 +39,18 @@ class Sacco extends Model
         'settings' => 'array',
     ];
 
+    /**
+     * The membership card, as the administrator of the FC decided: nothing is printed before a price is set.
+     *
+     * @return array{price: ?float, months: int, warn: int} warn: days before the end when the member is told
+     */
+    public function cardSettings(): array
+    {
+        $price = (float) ($this->settings['card_price'] ?? 0);
+
+        return ['price' => $price > 0 ? $price : null, 'months' => (int) ($this->settings['card_months'] ?? 12), 'warn' => (int) ($this->settings['card_warn'] ?? 30)];
+    }
+
     /** The default SACCO: the first one, created with the database. */
     public static function default(): self
     {

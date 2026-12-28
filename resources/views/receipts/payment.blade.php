@@ -11,6 +11,7 @@
     $given = $transaction->payment_type === 'loan_disbursement';
     // Saved with the payment; receipts older than this have none
     $details = $transaction->details;
+    $card = $transaction->payment_type === 'card_fee' ? $transaction->memberCard : null;
     $installment = $transaction->loanRepayment;
     // The penalty has its own line below
     $notes = $details ? trim(str_replace(__('penalty_part_of_payment', ['amount' => number_format($details['penalty'], 2)]), '', (string) $transaction->notes)) : $transaction->notes;
@@ -20,7 +21,7 @@
 <div class="sd">
     <div class="rcp-bar">
         <button type="button" class="sd-btn" onclick="window.print()">{{ __('print_receipt') }}</button>
-        <a class="sd-btn light" href="{{ $back }}">{{ __('rp_collect_again') }}</a>
+        <a class="sd-btn light" href="{{ $back }}">{{ __($card ? 'mk_back_card' : 'rp_collect_again') }}</a>
     </div>
 
     <article class="rcp">
@@ -28,12 +29,16 @@
 
         <p class="rcp-paid"><span>{{ __($given ? 'rc_given' : 'rp_received') }}</span><strong>{{ $money($transaction->amount) }}</strong></p>
 
+        @if ($transaction->status === 'reversed')<p class="rcp-notes" style="margin: 0 0 16px; text-align: center; color: #b42318; font-weight: 700">{{ __('mk_receipt_cancelled') }}</p>@endif
+
         <dl>
             @foreach (array_filter([
                 'receipt_number' => $transaction->receipt_number,
                 'date' => $transaction->payment_date->format('d/m/Y') . ' ' . $transaction->created_at->format('H:i'),
                 'member' => $transaction->user?->name,
                 'membership_number' => $transaction->user?->membership_number,
+                'mk_what' => $card ? __("mk_reason_{$card->reason}") : null,
+                'mk_validity' => $card ? __('mk_from_to', ['from' => $card->valid_from->format('d/m/Y'), 'to' => $card->expires_at->format('d/m/Y')]) : null,
                 'rp_loan' => $installment?->loanApplication?->application_number,
                 'installment' => $details ? null : $installment?->installment_number,
                 'payment_method' => __($transaction->payment_method),

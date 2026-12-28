@@ -230,15 +230,20 @@
                     <p class="sd-done" style="padding: 0"><i class="fas fa-circle-check" aria-hidden="true"></i>{{ __('pn_full_text') }}</p>
                 @endif
             </section>
+            @if ($is('member') && $user->membership_number)
+                @php $card = $user->card; $reason = \App\Models\MemberCard::nextReason($card); @endphp
+                <section class="sd-box dt-side">
+                    <h2>{{ __('mk_card') }}</h2>
+                    <p style="margin: 8px 0 14px">@include('admin.cards.state')<span class="la-sub">{{ $card ? __('mk_until', ['date' => $card->expires_at->format('d/m/Y')]) : __('mk_unpaid_text') }}</span></p>
+                    @if ($card?->printable())<a class="sd-btn{{ $reason === null ? '' : ' light' }}" href="{{ route('admin.users.pvc-card', $user) }}" target="_blank" rel="noopener">{{ __($reason === null ? 'mk_print' : 'mk_see') }}</a>@endif
+                    <a class="sd-btn{{ in_array($reason, ['new', 'renewal'], true) ? '' : ' light' }}" href="{{ route('admin.cards.create', ['user_id' => $user->id]) }}">{{ __(['new' => 'mk_pay', 'renewal' => 'mk_renew'][$reason] ?? 'mk_manage') }}</a>
+                </section>
+            @endif
             <section class="sd-box dt-side">
                 <h2>{{ __('actions') }}</h2>
                 @if ($is('member') && $user->status === 'active')
                     @if ($loans->whereIn('status', \App\Models\LoanApplication::RUNNING)->isNotEmpty())<a class="sd-btn" href="{{ route('admin.payments.collect', ['user_id' => $user->id]) }}">{{ __('pn_collect') }}</a>@endif
                     <a class="sd-btn light" href="{{ route('admin.savings.create', ['user_id' => $user->id]) }}">{{ __('pn_saving') }}</a>
-                @endif
-                @if ($is('member') && $user->membership_number)
-                    <a class="sd-btn light" href="{{ route('admin.users.pvc-card', $user) }}" target="_blank" rel="noopener">{{ __('pn_card') }}</a>
-                    <a class="sd-btn light" href="{{ route('admin.users.pvc-card.download', $user) }}">{{ __('ul_card_download') }}</a>
                 @endif
                 @if (! $user->is(auth()->user()) && ! $isRequest)
                     <form method="POST" action="{{ route('admin.users.toggle-status', $user) }}" @if ($user->status === 'active') onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ul_sure_deactivate', ['name' => $user->name])) }})" @endif>

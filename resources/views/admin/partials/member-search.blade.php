@@ -31,6 +31,7 @@
             </div>
             <a class="sd-btn light" href="{{ route($action) }}">{{ __('ms_other') }}</a>
         </div>
+        @if ($action !== 'admin.cards.create' && $member->card?->state() === 'expired')<p class="ms-note ul-none" role="status">{{ __('mk_expired_since', ['date' => $member->card->expires_at->format('d/m/Y')]) }}</p>@endif
     @else
         <form class="ms-form" id="member-search" method="GET" action="{{ route($action) }}" role="search">
             <div><label for="search">{{ __('ms_label') }}</label><input type="search" id="search" name="search" value="{{ $search }}" maxlength="100" required autofocus autocomplete="off" placeholder="{{ __('ms_hint') }}"></div>

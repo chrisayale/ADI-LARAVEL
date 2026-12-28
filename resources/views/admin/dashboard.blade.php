@@ -10,6 +10,9 @@
         'approved' => ['fa-money-bill-wave', route('admin.loans.approved')],
         'savings' => ['fa-piggy-bank', route('admin.savings.index', ['status' => 'pending'])],
         'follow' => ['fa-clock', route('admin.loans.defaulters', ['status' => 'new'])],
+        'cards' => ['fa-id-card', route('admin.cards.index', ['status' => 'to_print'])],
+        'cards_soon' => ['fa-id-card', route('admin.cards.index', ['status' => 'soon'])],
+        'cards_expired' => ['fa-id-card', route('admin.cards.index', ['status' => 'expired'])],
         'accounts' => ['fa-user-check', route('admin.users.index', ['status' => 'pending'])],
     ];
     $setupLinks = [
@@ -140,7 +143,7 @@
             <table class="db-money mt-2">
                 <thead><tr><th>{{ __('sv_operation') }}</th><th class="num">{{ __('db_today') }}</th><th class="num">{{ __('db_month') }}</th><th class="num">{{ __('db_before') }}</th></tr></thead>
                 <tbody>
-                    @foreach (['saved', 'repaid', 'withdrawn', 'lent', 'net'] as $kind)
+                    @foreach (['saved', 'repaid', 'cards', 'withdrawn', 'lent', 'net'] as $kind)
                         <tr>
                             <td data-label="{{ __('sv_operation') }}">{{ __("db_{$kind}") }}</td>
                             @foreach (['today' => 'db_today', 'month' => 'db_month', 'before' => 'db_before'] as $period => $label)

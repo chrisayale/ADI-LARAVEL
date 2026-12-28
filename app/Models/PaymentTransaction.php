@@ -43,6 +43,12 @@ class PaymentTransaction extends Model
         return $this->belongsTo(LoanRepayment::class);
     }
 
+    /** The membership card paid with this money (card_fee). */
+    public function memberCard()
+    {
+        return $this->hasOne(MemberCard::class);
+    }
+
     /** The SACCO that received the money. */
     public function sacco()
     {
