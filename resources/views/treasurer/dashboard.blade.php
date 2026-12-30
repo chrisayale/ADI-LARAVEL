@@ -9,8 +9,8 @@
     <div class="sd-head">
         <div><h1>{{ __('sd_hello', ['name' => $treasurer->name]) }}</h1><p>{{ trans_choice('tz_hello', $toCheck, ['count' => $toCheck]) }}</p></div>
         <div class="sd-actions cp-buttons">
-            <a class="sd-btn" href="{{ route('treasurer.repayments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>
-            <a class="sd-btn light" href="{{ route('treasurer.savings.create') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('pc_savings') }}</a>
+            @if (offers('credit'))<a class="sd-btn" href="{{ route('treasurer.repayments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>@endif
+            @if (offers('savings'))<a class="sd-btn light" href="{{ route('treasurer.savings.create') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('pc_savings') }}</a>@endif
         </div>
     </div>
 
@@ -21,6 +21,9 @@
         __('cp_net_today') => [$today['net'], 'CDF'],
     ]])
 
+    @include('partials.group-services')
+
+    @if (offers('credit'))
     <section class="sd-box">
         <div class="sd-top"><h2>{{ __('tz_check_title') }} : {{ $toCheck }}</h2>@if ($toCheck > $requests->count())<a href="{{ route('treasurer.verifications.pending') }}">{{ __('tz_all_requests') }}</a>@endif</div>
         @if ($requests->isEmpty())<p class="sd-done"><i class="fas fa-circle-check" aria-hidden="true"></i>{{ __('tz_check_none') }}</p>
@@ -41,7 +44,9 @@
             </table>
         @endif
     </section>
+    @endif
 
+    @if (offers('credit'))
     <section class="sd-box">
         <div class="sd-top">
             <div><h2>{{ __('cp_due_title') }}</h2><span class="la-sub">@if ($due->isNotEmpty()){{ __('cp_due_total', ['amount' => format_amount($due->sum('owed.due'))]) }} · @endif{{ trans_choice('tz_running', $running, ['count' => $running]) }}@if ($late) · <b class="la-warn">{{ trans_choice('cl_late', $late, ['count' => $late]) }}</b>@endif</span></div>
@@ -65,6 +70,7 @@
             </table>
         @endif
     </section>
+    @endif
 
     @if ($followed->isNotEmpty())
         <section class="sd-box">

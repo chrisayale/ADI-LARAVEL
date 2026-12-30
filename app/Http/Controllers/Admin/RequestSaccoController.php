@@ -118,10 +118,15 @@ class RequestSaccoController extends Controller
         }
 
         $incomplete = $requestSacco->isIncomplete();
-        $validator = Validator::make($request->all(), ($incomplete ? RequestSacco::RULES : []) + [
+        $validator = Validator::make($request->all(), ($incomplete ? RequestSacco::rules(Sacco::SERVICES) : [
+            // Without the boxes, the choice of the group is kept
+            'services' => 'required_with:services_shown|array|min:1',
+            'services.*' => 'string|distinct|in:' . implode(',', Sacco::SERVICES),
+        ]) + [
             'latitude' => 'nullable|required_with:longitude|numeric|between:-90,90',
             'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
         ], [
+            'services.*' => __('fs_choose_one'),
             'required' => __('sr_required'),
             'email' => __('sr_bad_email'),
             'required_with' => __('rv_gps_both'),
@@ -142,6 +147,8 @@ class RequestSaccoController extends Controller
 
             if ($incomplete) {
                 $requestSacco->update($request->only(array_keys(array_diff_key(RequestSacco::RULES, ['description' => 1]))));
+            } elseif ($request->services) {
+                $requestSacco->update(['services' => $request->services]);
             }
 
             $code = $codeGenerator->generate();
@@ -154,7 +161,7 @@ class RequestSaccoController extends Controller
                 'primary_currency' => 'CDF', // Default values
                 'secondary_currency' => 'CDF', // Default values
                 'status' => 'active',
-                'settings' => array_filter(['contact_email' => $requestSacco->email]) + ($requestSacco->settings ?? []),
+                'settings' => array_filter(['contact_email' => $requestSacco->email]) + ($requestSacco->settings ?? []) + ['services' => Sacco::FORMER_SERVICES],
                 'province' => $requestSacco->province,
                 'territory' => $requestSacco->territory,
                 'city_quartier' => $requestSacco->city_village,

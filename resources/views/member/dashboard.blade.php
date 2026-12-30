@@ -20,18 +20,22 @@
                 @elseif ($owed['total'] > 0){{ __('mb_on_time') }}
                 @else{{ __('mb_no_debt') }}@endif</p></div>
         <div class="sd-actions cp-buttons">
-            <a class="sd-btn" href="{{ route('member.loans.apply') }}"><i class="fas fa-file-pen" aria-hidden="true"></i>{{ __('mb_ask') }}</a>
-            <a class="sd-btn light" href="{{ route('member.savings.my-savings') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('my_savings') }}</a>
+            @if (offers('credit'))<a class="sd-btn" href="{{ route('member.loans.apply') }}"><i class="fas fa-file-pen" aria-hidden="true"></i>{{ __('mb_ask') }}</a>@endif
+            @if (offers('savings'))<a class="sd-btn light" href="{{ route('member.savings.my-savings') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('my_savings') }}</a>@endif
         </div>
     </div>
 
-    @include('admin.loans.partials.figures', ['figures' => [
+    @include('admin.loans.partials.figures', ['figures' => (offers('savings') ? [
         __('mb_balance') => [$balance, 'CDF', 'exact' => true],
         __('mb_deposits_waiting') => [$waiting, 'CDF', 'exact' => true],
+    ] : []) + (offers('credit') ? [
         __('mb_left') => [$owed['total'], 'CDF', 'exact' => true],
         __('mb_due_today') => [$owed['due'], 'CDF', 'exact' => true],
-    ]])
+    ] : [])])
 
+    @include('partials.group-services')
+
+    @if (offers('credit'))
     <section @class(['sd-box', 'mb-box-late' => $lateRepayments->isNotEmpty()])>
         <div class="sd-top"><h2>{{ __('mb_to_pay') }}</h2>@if ($loans->isNotEmpty())<a href="{{ route('member.loans.my-loans') }}">{{ __('my_loans') }}</a>@endif</div>
         @if ($toPay->isEmpty())<p class="sd-done"><i class="fas fa-circle-check" aria-hidden="true"></i>{{ __('mb_nothing_to_pay') }}</p>
@@ -55,6 +59,7 @@
             @if ($lateRepayments->count() > 5)<p class="mb-muted mt-2">{{ trans_choice('mb_more_late', $lateRepayments->count() - 5, ['count' => $lateRepayments->count() - 5]) }}</p>@endif
         @endif
     </section>
+    @endif
 
     <div class="sd-two">
         <div>
@@ -69,14 +74,17 @@
                     @endforeach
                 </section>
             @endif
+            @if (offers('savings'))
             <section class="sd-box">
                 <h2>{{ __('mb_months') }}</h2>
                 @if ($months->sum('deposits') + $months->sum('withdrawals') > 0)
                     @include('admin.reports.partials.chart', ['id' => 'savings-chart', 'title' => __('mb_months'), 'labels' => $months->pluck('label'), 'series' => [[__('deposits'), $months->pluck('deposits')], [__('withdrawals'), $months->pluck('withdrawals')]]])
                 @else<p class="sd-done">{{ __('mb_no_savings') }}</p>@endif
             </section>
+            @endif
         </div>
         <div>
+            @if (offers('credit'))
             <section class="sd-box">
                 <div class="sd-top"><h2>{{ __('my_applications') }}</h2><a href="{{ route('member.loans.applications') }}">{{ __('view_all') }}</a></div>
                 @forelse ($requests as $loan)
@@ -87,6 +95,7 @@
                     </div>
                 @empty<p class="sd-done">{{ __('mb_no_request') }}</p>@endforelse
             </section>
+            @endif
             @if ($member->card || $member->sacco?->cardSettings()['price'])
                 @php $card = $member->card; $price = $member->sacco->cardSettings()['price']; @endphp
                 <section class="sd-box">
@@ -109,7 +118,7 @@
     </div>
 
     <section class="sd-box">
-        <div class="sd-top"><h2>{{ __('pn_operations') }}</h2>@if ($movements->isNotEmpty())<a href="{{ route('member.savings.transactions') }}">{{ __('transaction_history') }}</a>@endif</div>
+        <div class="sd-top"><h2>{{ __('pn_operations') }}</h2>@if (offers('savings') && $movements->isNotEmpty())<a href="{{ route('member.savings.transactions') }}">{{ __('transaction_history') }}</a>@endif</div>
         @if ($movements->isEmpty())<p class="sd-done">{{ __('pn_no_operations') }}</p>
         @else
             <table class="la-table">

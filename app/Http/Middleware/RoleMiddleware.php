@@ -18,8 +18,9 @@ class RoleMiddleware
             return redirect()->route('login');
         }
 
-        if (!$request->user()->hasRole($role)) {
-            abort(403, __('msg_this_page_is_reserved_for_another_role_role', ['role' => translate_status($role)]));
+        $roles = explode('|', $role);
+        if (!$request->user()->hasRole($roles)) {
+            abort(403, __('msg_this_page_is_reserved_for_another_role_role', ['role' => implode(', ', array_map(translate_status(...), $roles))]));
         }
 
         return $next($request);

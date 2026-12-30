@@ -680,7 +680,7 @@ class LoanController extends Controller
     public function settleSurplus(Request $request, LoanApplication $loan)
     {
         $validator = Validator::make($request->all(), [
-            'destination' => 'required|in:refund,savings',
+            'destination' => 'required|in:refund' . (offers('savings') ? ',savings' : ''),
             'pay_penalties' => 'nullable|boolean',
         ]);
 

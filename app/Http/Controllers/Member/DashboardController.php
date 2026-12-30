@@ -15,6 +15,10 @@ class DashboardController extends Controller
     /** What the member has saved, what is left to pay and when, and the last movements. */
     public function index()
     {
+        if (! offers('savings') && ! offers('credit')) {
+            return view('partials.group-dashboard');
+        }
+
         $member = auth()->user()->load(['sacco', 'zone.collectors' => fn ($collectors) => $collectors->where('users.status', 'active')->orderBy('users.name')]);
         $loans = $member->loanApplications()->collectable(LoanApplication::RUNNING)
             ->with(['repayments' => fn ($repayments) => $repayments->orderBy('installment_number')])->oldest('id')->get()

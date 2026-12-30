@@ -60,7 +60,8 @@ class SaccoController extends Controller
      */
     public function create()
     {
-        return view('admin.sacos.create');
+        // One form only: the one that asks what the FC wants to do
+        return redirect()->route('super-admin.sacos.create');
     }
 
     /**

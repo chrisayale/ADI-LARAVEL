@@ -8,6 +8,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Sacco extends Model
 {
     protected $table = 'sacos';
+
+    /** What an FC can work with; it chooses one or several when it is created. */
+    public const SERVICES = ['tontine', 'avec', 'credit', 'savings'];
+
+    /** Proposed to a new group. Individual savings are added by the super admin. */
+    public const REQUESTED_SERVICES = ['tontine', 'avec', 'credit'];
+
+    /** The FCs created before this choice existed. */
+    public const FORMER_SERVICES = ['savings', 'credit'];
+
     protected $fillable = [
         'name',
         'code',
@@ -49,6 +59,30 @@ class Sacco extends Model
         $price = (float) ($this->settings['card_price'] ?? 0);
 
         return ['price' => $price > 0 ? $price : null, 'months' => (int) ($this->settings['card_months'] ?? 12), 'warn' => (int) ($this->settings['card_warn'] ?? 30)];
+    }
+
+    /** @return string[] in the order of SERVICES */
+    public function services(): array
+    {
+        return array_values(array_intersect(self::SERVICES, $this->settings['services'] ?? self::FORMER_SERVICES));
+    }
+
+    public function offers(string $service): bool
+    {
+        return in_array($service, $this->services(), true);
+    }
+
+    /** A service with money or a file still running cannot be taken away. */
+    public function isUsing(string $service): bool
+    {
+        return match ($service) {
+            'tontine' => Tontine::allSaccos()->where('sacco_id', $this->id)->where('status', 'running')->exists(),
+            'avec' => AvecCycle::allSaccos()->where('sacco_id', $this->id)->where('status', 'open')->exists(),
+            'credit' => LoanApplication::allSaccos()->where('sacco_id', $this->id)->whereNotIn('status', ['completed', 'rejected', 'cancelled'])->exists(),
+            'savings' => SavingsTransaction::allSaccos()->where('sacco_id', $this->id)->where('status', 'pending')->exists()
+                || SavingsTransaction::allSaccos()->where('sacco_id', $this->id)->where('status', 'approved')->groupBy('user_id')
+                    ->havingRaw("ABS(SUM(CASE WHEN transaction_type = 'deposit' THEN amount ELSE -amount END)) > 0.001")->selectRaw('user_id')->toBase()->get()->isNotEmpty(),
+        };
     }
 
     /** The default SACCO: the first one, created with the database. */

@@ -26,6 +26,7 @@ class RequestSacco extends Model
         'applicant_email' => 'nullable|email|max:255',
         'applicant_phone' => 'required|string|max:20',
         'description' => 'nullable|string|max:5000',
+        'services' => 'required|array|min:1',
     ];
 
     protected $fillable = [
@@ -41,6 +42,7 @@ class RequestSacco extends Model
         'reviewed_at',
         'rejection_reason',
         'settings',
+        'services',
         'province',
         'territory',
         'city_village',
@@ -61,6 +63,23 @@ class RequestSacco extends Model
         'reviewed_at' => 'datetime',
     ];
 
+    /** @param string[] $services the ones that may be chosen */
+    public static function rules(array $services = Sacco::REQUESTED_SERVICES): array
+    {
+        return self::RULES + ['services.*' => 'string|distinct|in:' . implode(',', $services)];
+    }
+
+    /** Kept in the settings, which the FC receives when the request is approved. */
+    public function getServicesAttribute(): array
+    {
+        return array_values(array_intersect(Sacco::SERVICES, $this->settings['services'] ?? []));
+    }
+
+    public function setServicesAttribute(?array $services): void
+    {
+        $this->settings = ['services' => array_values(array_intersect(Sacco::SERVICES, $services ?? []))] + ($this->settings ?? []);
+    }
+
     /** Stores a new request with its code, and tells the super admins. */
     public static function submit(array $data): self
     {
@@ -70,9 +89,10 @@ class RequestSacco extends Model
 
         $request = self::create($data + ['status' => 'pending', 'code' => $code]);
 
+        $chosen = collect($request->services)->map(fn (string $service) => __("fs_{$service}", [], 'fr'))->implode(', ') ?: '-';
         $message = $request->requested_from
-            ? "Une demande de FC est arrivée par WhatsApp : {$request->name}, {$request->member_count} membres, {$request->city_village}. Demandeur : {$request->applicant_phone}. Elle est incomplète : appelez cette personne, puis complétez la demande en l'approuvant."
-            : "Une nouvelle demande de FC a été soumise : {$request->name} par {$request->applicant_name} ({$request->applicant_phone}).";
+            ? "Une demande de FC est arrivée par WhatsApp : {$request->name}, {$request->member_count} membres, {$request->city_village}. Services : {$chosen}. Demandeur : {$request->applicant_phone}. Elle est incomplète : appelez cette personne, puis complétez la demande en l'approuvant."
+            : "Une nouvelle demande de FC a été soumise : {$request->name} par {$request->applicant_name} ({$request->applicant_phone}). Services : {$chosen}.";
         // Notifications belong to a SACCO: the default one, as this one does not exist yet
         $saccoId = Sacco::default()->id;
         foreach (User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get() as $superAdmin) {

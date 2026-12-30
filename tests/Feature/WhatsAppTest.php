@@ -840,4 +840,39 @@ class WhatsAppTest extends TestCase
         $this->assertStringStartsWith('data:image/svg+xml;base64,', $this->get('/super-admin/whatsapp/status')->json('qr'));
         $this->post('/super-admin/whatsapp/link')->assertRedirect('/super-admin/whatsapp');
     }
+
+    public function test_the_menu_follows_the_services_of_the_fc(): void
+    {
+        $sacco = $this->users['member']->sacco;
+        $this->assertStringNotContainsString('9️⃣', $this->write('menu'));
+
+        $sacco->update(['settings' => ['services' => ['avec', 'tontine']]]);
+        $menu = $this->write('menu');
+        $this->assertStringContainsString('9️⃣ Mon AVEC et mes tontines', $menu);
+        foreach (['1️⃣', '2️⃣', '3️⃣', '6️⃣'] as $closed) {
+            $this->assertStringNotContainsString($closed, $menu);
+        }
+        $this->assertStringContainsString('9️⃣', $this->write('1')); // closed: the menu again
+        $this->assertStringContainsString('aucune AVEC', $this->write('9'));
+
+        $this->actingAs($this->users['admin']);
+        $people = [$this->users['member']->id, $this->users['admin']->id];
+        \App\Support\TenantContext::set($sacco);
+        $book = new \App\Services\AvecBook($this->users['admin']->id);
+        $cycle = $book->open(['sacco_id' => $sacco->id, 'name' => 'Tujenge', 'currency' => 'CDF', 'starts_on' => today(), 'ends_on' => today()->addYear(), 'meeting_days' => 7, 'share_price' => 1000, 'max_shares' => 5, 'social_contribution' => 0,
+            'loan_multiple' => 3, 'max_loan_months' => 3, 'first_loan_meeting' => 1, 'monthly_fee' => 5, 'late_fee' => 5], $people);
+        $meeting = $book->startMeeting($cycle, today());
+        $place = $cycle->members()->where('user_id', $people[0])->first();
+        $book->saveSheet($meeting, [$place->id => ['presence' => 'present', 'social' => 0, 'shares' => 4]]);
+        $book->lend($meeting, $place, 2000, 1, null);
+        $tontines = new \App\Services\TontineBook($this->users['admin']->id);
+        $tontine = $tontines->create(['sacco_id' => $sacco->id, 'name' => 'Likelemba', 'currency' => 'CDF', 'amount' => 500, 'late_fine' => 0, 'frequency' => 'weekly', 'starts_on' => today()], [...$people, $people[0]]);
+        $tontines->prepare($tontine, $tontine->members()->get()->mapWithKeys(fn ($member) => [$member->id => ['position' => $member->position]])->all(), 'agreement', 'start');
+
+        $answer = $this->write('mon avec');
+        foreach (['Tujenge', '4 (4 000 CDF)', '2 100 CDF', 'Likelemba (main 1)', 'Likelemba (main 2)', '500 CDF'] as $text) {
+            $this->assertStringContainsString($text, $answer);
+        }
+        $this->assertDoesNotMatchRegularExpression('/wa_|:[a-z]+\b/', $answer);
+    }
 }

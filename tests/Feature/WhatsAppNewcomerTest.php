@@ -70,7 +70,9 @@ class WhatsAppNewcomerTest extends TestCase
         $this->assertStringContainsString('en chiffres', $this->write('beaucoup'));
         $this->assertStringContainsString('ville ou quel territoire', $this->write('1 200 membres'));
         $this->assertSame(0, RequestSacco::count());
-        $sent = $this->write('Bukavu');
+        $this->assertStringContainsString('Que voulez-vous faire', $this->write('Bukavu'));
+        $this->assertStringContainsString('de 1 à 3', $this->write('4'));
+        $sent = $this->write('2, 3');
 
         $request = RequestSacco::sole();
         $this->assertStringContainsString($request->code, $sent);
@@ -81,14 +83,15 @@ class WhatsAppNewcomerTest extends TestCase
         $url = "/admin/request-sacco/{$request->id}";
         $this->actingAs($this->boss)->get('/admin/request-sacco')->assertOk()->assertSee('Incomplète (WhatsApp)');
         $this->get($url)->assertOk()->assertSee('1200')->assertDontSee('rv_');
-        $this->get("{$url}/approve")->assertOk()->assertSee('Compléter la demande')->assertSee('value="Umoja Kivu"', false)->assertSee('value="Bukavu"', false);
+        $this->get("{$url}/approve")->assertOk()->assertSee('Compléter la demande')->assertSee('value="avec" checked', false)->assertSee('value="Umoja Kivu"', false)->assertSee('value="Bukavu"', false);
 
         $saccos = Sacco::count();
         $this->post("{$url}/approve", ['name' => 'Umoja Kivu'])->assertSessionHasErrors(['province', 'territory', 'applicant_name', 'phone_number']);
         $this->assertSame($saccos, Sacco::count());
 
-        $this->post("{$url}/approve", ['name' => 'Umoja du Kivu', 'phone_number' => '+243990000000', 'province' => 'Sud-Kivu', 'territory' => 'Kabare', 'city_village' => 'Bukavu',
+        $this->post("{$url}/approve", ['name' => 'Umoja du Kivu', 'phone_number' => '+243990000000', 'province' => 'Sud-Kivu', 'territory' => 'Kabare', 'city_village' => 'Bukavu', 'services' => ['avec', 'credit'],
             'applicant_name' => 'Jean Bahati', 'applicant_role' => 'Président', 'applicant_phone' => self::PHONE])->assertSessionHasNoErrors()->assertRedirect($url);
+        $this->assertSame(['avec', 'credit'], Sacco::latest('id')->first()->services());
         $password = session('official_credentials')['password'];
         $sacco = Sacco::latest('id')->first();
         $this->assertSame(['Umoja du Kivu', 'Sud-Kivu', 'Jean Bahati'], [$sacco->name, $sacco->province, $sacco->applicant_name]);
@@ -105,7 +108,7 @@ class WhatsAppNewcomerTest extends TestCase
 
     public function test_a_refused_sacco_is_explained(): void
     {
-        $this->say(['créer un sacco', 'Umoja', '30', 'Goma']);
+        $this->say(['créer un sacco', 'Umoja', '30', 'Goma', '1']);
         $request = RequestSacco::sole();
         $this->actingAs($this->boss)->post("/admin/request-sacco/{$request->id}/reject", ['rejection_reason' => 'Doublon'])->assertSessionHasNoErrors();
 

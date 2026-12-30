@@ -26,6 +26,8 @@
         <svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path fill="#4fae12" d="M0 8c320 24 780 26 1200-8v34H0z"/><path fill="#8ed60a" d="M0 18c320 18 780 18 1200-8v24H0z"/></svg>
     </dl>
 
+    @include('partials.group-services')
+
     <div class="sd-box">
         <h2>{{ __('bs_money') }}</h2>
         <table>

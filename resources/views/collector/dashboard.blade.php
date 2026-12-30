@@ -9,8 +9,8 @@
     <div class="sd-head">
         <div><h1>{{ __('sd_hello', ['name' => $collector->name]) }}</h1><p>{{ trans_choice('cp_hello_text', $due->count(), ['count' => $due->count()]) }}</p></div>
         <div class="sd-actions cp-buttons">
-            <a class="sd-btn" href="{{ route('collector.payments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>
-            <a class="sd-btn light" href="{{ route('collector.savings.create') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('pc_savings') }}</a>
+            @if (offers('credit'))<a class="sd-btn" href="{{ route('collector.payments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>@endif
+            @if (offers('savings'))<a class="sd-btn light" href="{{ route('collector.savings.create') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('pc_savings') }}</a>@endif
         </div>
     </div>
 
@@ -21,9 +21,12 @@
         __('cp_net_today') => [$today['net'], 'CDF'],
     ]])
 
+    @include('partials.group-services')
+
     @if ($zones->isEmpty())
         @include('collector.partials.no-zone')
     @else
+        @if (offers('credit'))
         <section class="sd-box">
             <div class="sd-top">
                 <div><h2>{{ __('cp_due_title') }}</h2>@if ($due->isNotEmpty())<span class="la-sub">{{ __('cp_due_total', ['amount' => format_amount($due->sum('due'))]) }}</span>@endif</div>
@@ -47,6 +50,7 @@
                 </table>
             @endif
         </section>
+        @endif
 
         <section class="sd-box">
             <h2>{{ __('cp_zones') }}</h2>

@@ -117,7 +117,10 @@ class SaccoController extends Controller
             'applicant_email' => 'nullable|email|max:255',
             'applicant_phone' => ['required', 'string', self::PHONE],
             'description' => 'nullable|string|max:5000',
+            'services' => 'required|array|min:1',
+            'services.*' => ['string', 'distinct', Rule::in(Sacco::SERVICES)],
         ], [
+            'services.*' => __('fs_choose_one'),
             'required' => __('sr_required'),
             'email' => __('sr_bad_email'),
             'regex' => __('sr_bad_phone'),
@@ -139,7 +142,7 @@ class SaccoController extends Controller
                 'applicant_email' => $data['applicant_email'] ?? null,
                 'applicant_phone' => $data['applicant_phone'],
                 'description' => $data['description'] ?? null,
-                'settings' => array_filter(['contact_email' => $data['email'] ?? null]),
+                'settings' => array_filter(['contact_email' => $data['email'] ?? null]) + ['services' => array_values($data['services'])],
             ]);
             [$user, $password] = SaccoOfficialAccountService::create($sacco);
             $sacco->update(['official_email' => $user->email]);
@@ -231,7 +234,17 @@ class SaccoController extends Controller
             'primary_currency' => ['required', Rule::in($this->currencies($sacco))],
             'secondary_currency' => ['required', Rule::in($this->currencies($sacco))],
             'status' => 'required|in:active,inactive,suspended',
+            'services' => ['required', 'array', 'min:1', function ($attribute, $value, $fail) use ($sacco) {
+                foreach (array_diff($sacco->services(), (array) $value) as $removed) {
+                    if ($sacco->isUsing($removed)) {
+                        $fail(__('fs_in_use', ['service' => __("fs_{$removed}")]));
+                    }
+                }
+            }],
+            'services.*' => ['string', 'distinct', Rule::in(Sacco::SERVICES)],
         ], [
+            'services.required' => __('fs_choose_one'),
+            'services.*.in' => __('fs_choose_one'),
             'required' => __('sr_required'),
             'email' => __('sr_bad_email'),
             'regex' => __('sr_bad_phone'),
@@ -242,7 +255,8 @@ class SaccoController extends Controller
         $settings = array_diff_key($sacco->settings ?? [], array_flip(['contact_email', 'province', 'territory', 'city_village',
             'applicant_name', 'applicant_role', 'applicant_email', 'applicant_phone', 'description']));
         $data['settings'] = $settings + array_filter(['contact_email' => $data['contact_email'] ?? null]);
-        unset($data['contact_email']);
+        $data['settings']['services'] = array_values($data['services']);
+        unset($data['contact_email'], $data['services']);
         $sacco->update($data);
 
         return Redirect::route('super-admin.sacos.show', $sacco)

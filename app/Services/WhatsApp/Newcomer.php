@@ -56,7 +56,8 @@ class Newcomer
         [$answer, $next, $data] = match ($step) {
             'new_sacco_name' => $this->saccoName($text, $data),
             'new_sacco_members' => $this->saccoMembers($word, $data),
-            'new_sacco_place' => $this->saccoPlace($phone, $text, $data),
+            'new_sacco_place' => $this->saccoPlace($text, $data),
+            'new_sacco_services' => $this->saccoServices($phone, $word, $data),
             'new_join_sacco' => $this->joinSacco($word, $data),
             'new_join_name' => $this->joinName($text, $data),
             'new_join_gender' => $this->joinGender($word, $data),
@@ -121,10 +122,22 @@ class Newcomer
             : $this->wrong('new_sacco_bad_members', $data);
     }
 
-    private function saccoPlace(string $phone, string $text, array $data): array
+    private function saccoPlace(string $text, array $data): array
     {
         if (mb_strlen($text) < 2 || mb_strlen($text) > 100 || ! preg_match('/\p{L}/u', $text)) {
             return $this->wrong('new_sacco_bad_place', $data);
+        }
+
+        return $this->ask('new_sacco_services', 'new_sacco_services', $data + ['place' => $text]);
+    }
+
+    /** "2", "1 3", "1, 2 et 3", "123" */
+    private function saccoServices(string $phone, string $word, array $data): array
+    {
+        $numbers = array_unique(preg_split('/ (?:et )?|(?<=\d)(?=\d)/', $word, -1, PREG_SPLIT_NO_EMPTY));
+        $services = array_map(fn (string $number) => ctype_digit($number) ? Sacco::REQUESTED_SERVICES[(int) $number - 1] ?? null : null, $numbers);
+        if (! $services || in_array(null, $services, true)) {
+            return $this->wrong('new_sacco_bad_services', $data);
         }
         if (! $this->allowed($phone)) {
             return [$this->text('new_limit'), null, []];
@@ -133,12 +146,14 @@ class Newcomer
         $request = DB::transaction(fn () => RequestSacco::submit([
             'name' => $data['name'],
             'member_count' => $data['members'],
-            'city_village' => $text,
+            'city_village' => $data['place'],
+            'services' => $services,
             'applicant_phone' => $phone,
             'requested_from' => $phone,
         ]));
 
-        return [$this->text('new_sacco_sent', ['name' => $request->name, 'members' => $request->member_count, 'place' => $text, 'code' => $request->code]), null, []];
+        return [$this->text('new_sacco_sent', ['name' => $request->name, 'members' => $request->member_count, 'place' => $data['place'], 'code' => $request->code,
+            'services' => collect($request->services)->map(fn (string $service) => __("fs_{$service}", [], Notifier::LOCALE))->implode(', ')]), null, []];
     }
 
     // ---------- join a SACCO

@@ -26,6 +26,7 @@ class SaccoRequestTest extends TestCase
         'applicant_name' => 'Demandeur Test',
         'applicant_role' => 'Président',
         'applicant_phone' => '+243990000001',
+        'services' => ['avec', 'credit'],
         'description' => "Ligne une\nLigne <b>deux</b>",
     ];
 
@@ -201,7 +202,7 @@ class SaccoRequestTest extends TestCase
             ->assertSee('action="' . route('request-sacco.store') . '"', false);
 
         foreach ([...array_keys(self::FORM), 'email', 'address', 'applicant_email'] as $field) {
-            $page->assertSee("name=\"{$field}\"", false);
+            $page->assertSee($field === 'services' ? 'name="services[]"' : "name=\"{$field}\"", false);
         }
     }
 

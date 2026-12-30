@@ -25,7 +25,7 @@
             <select class="fm-input" name="destination" id="surplus_destination" required>
                 <option value=""></option>
                 <option value="refund">{{ __('surplus_refund') }}</option>
-                <option value="savings">{{ __('surplus_to_savings_option') }}</option>
+                @if (offers('savings'))<option value="savings">{{ __('surplus_to_savings_option') }}</option>@endif
             </select>
             <button type="submit" class="sd-btn" style="margin-top: 16px">{{ __('surplus_settle') }}</button>
         </form>

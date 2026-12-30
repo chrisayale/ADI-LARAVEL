@@ -57,16 +57,16 @@ class SuperAdminDetailPagesTest extends TestCase
         $new = ['name' => 'Umoja Virunga', 'mobile_money' => '+243970000009', 'registration_number' => 'RC-77', 'description' => 'Texte', 'province' => 'Ituri',
             'territory' => 'Bunia', 'city_quartier' => 'Centre', 'physical_address' => 'Avenue 4', 'applicant_name' => 'Nom', 'applicant_role' => 'Gestion',
             'applicant_email' => 'nom@example.test', 'applicant_phone' => '+243970000008', 'primary_currency' => 'USD', 'secondary_currency' => 'CDF', 'status' => 'suspended'];
-        $this->put($url, $new + ['contact_email' => 'neuf@example.test', 'code' => 'PIRATE', 'official_email' => 'x@example.test'])
+        $this->put($url, $new + ['services' => ['savings', 'credit'], 'contact_email' => 'neuf@example.test', 'code' => 'PIRATE', 'official_email' => 'x@example.test'])
             ->assertSessionHasNoErrors()->assertRedirect($url);
 
         $sacco = $this->sacco->fresh();
         $this->assertEquals($new, $sacco->only(array_keys($new)));
         $this->assertSame(['091111', 'umoja@adi.com'], [$sacco->code, $sacco->official_email]);
-        $this->assertEquals(['autre' => 5, 'contact_email' => 'neuf@example.test'], $sacco->settings);
+        $this->assertEquals(['autre' => 5, 'contact_email' => 'neuf@example.test', 'services' => ['savings', 'credit']], $sacco->settings);
 
         // A cleared value stays cleared
-        $this->put($url, ['province' => '', 'contact_email' => ''] + $new)->assertSessionHasNoErrors();
+        $this->put($url, ['province' => '', 'contact_email' => '', 'services' => ['savings', 'credit']] + $new)->assertSessionHasNoErrors();
         $this->get($url)->assertOk()->assertDontSee('Ituri')->assertDontSee('Nord-Kivu')->assertDontSee('neuf@example.test');
     }
 
@@ -74,7 +74,7 @@ class SuperAdminDetailPagesTest extends TestCase
     {
         Sacco::create(['name' => 'Faida', 'code' => '092222', 'status' => 'active', 'registration_number' => 'RC-1']);
         $url = "/super-admin/sacos/{$this->sacco->id}";
-        $good = ['name' => 'Umoja Goma', 'primary_currency' => 'CDF', 'secondary_currency' => 'CDF', 'status' => 'active'];
+        $good = ['name' => 'Umoja Goma', 'primary_currency' => 'CDF', 'secondary_currency' => 'CDF', 'status' => 'active', 'services' => ['savings', 'credit']];
 
         $this->put($url, $good)->assertSessionHasNoErrors();
         $this->put($url, ['name' => 'FAIDA', 'mobile_money' => 'abc', 'registration_number' => 'RC-1', 'primary_currency' => 'ZZZ', 'province' => 'Paris'] + $good)

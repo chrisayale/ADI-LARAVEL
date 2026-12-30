@@ -108,6 +108,7 @@
             @endif
 
             @if ($is('member') || $loans->isNotEmpty())
+                @if (offers('credit'))
                 <section class="sd-box">
                     <div class="sd-top"><h2>{{ __('pn_loans') }}</h2>@if ($loans->count() > 5 && $code)<a href="{{ route('admin.loans.index', ['search' => $code]) }}">{{ __('view_all') }}</a>@endif</div>
                     @if ($loans->isEmpty())<p class="sd-done">{{ __('pn_no_loans') }}</p>
@@ -129,9 +130,11 @@
                         </table>
                     @endif
                 </section>
+                @endif
             @endif
 
             @if ($is('member') || $savings->isNotEmpty())
+                @if (offers('savings'))
                 <section class="sd-box">
                     <div class="sd-top"><h2>{{ __('recent_savings_transactions') }}</h2>@if ($savings->isNotEmpty() && $code)<a href="{{ route('admin.savings.index', ['search' => $code]) }}">{{ __('view_all') }}</a>@endif</div>
                     @if ($savings->isEmpty())<p class="sd-done">{{ __('pn_no_savings') }}</p>
@@ -152,6 +155,7 @@
                         </table>
                     @endif
                 </section>
+                @endif
             @endif
 
             @if ($payments->isNotEmpty())
@@ -242,8 +246,8 @@
             <section class="sd-box dt-side">
                 <h2>{{ __('actions') }}</h2>
                 @if ($is('member') && $user->status === 'active')
-                    @if ($loans->whereIn('status', \App\Models\LoanApplication::RUNNING)->isNotEmpty())<a class="sd-btn" href="{{ route('admin.payments.collect', ['user_id' => $user->id]) }}">{{ __('pn_collect') }}</a>@endif
-                    <a class="sd-btn light" href="{{ route('admin.savings.create', ['user_id' => $user->id]) }}">{{ __('pn_saving') }}</a>
+                    @if (offers('credit'))@if ($loans->whereIn('status', \App\Models\LoanApplication::RUNNING)->isNotEmpty())<a class="sd-btn" href="{{ route('admin.payments.collect', ['user_id' => $user->id]) }}">{{ __('pn_collect') }}</a>@endif @endif
+                    @if (offers('savings'))<a class="sd-btn light" href="{{ route('admin.savings.create', ['user_id' => $user->id]) }}">{{ __('pn_saving') }}</a>@endif
                 @endif
                 @if (! $user->is(auth()->user()) && ! $isRequest)
                     <form method="POST" action="{{ route('admin.users.toggle-status', $user) }}" @if ($user->status === 'active') onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ul_sure_deactivate', ['name' => $user->name])) }})" @endif>

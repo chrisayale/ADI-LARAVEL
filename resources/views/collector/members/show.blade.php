@@ -36,8 +36,8 @@
                 <p>@include('collector.partials.tel', ['person' => $member])</p>
             </div>
             <div class="sd-actions cp-buttons">
-                @if ($active && $owed['total'] > 0)<a class="sd-btn" href="{{ route('collector.payments.collect', ['user_id' => $member->id]) }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>@endif
-                @if ($active)<a class="sd-btn" href="{{ route('collector.savings.create', ['user_id' => $member->id]) }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('pc_savings') }}</a>@endif
+                @if (offers('credit'))@if ($active && $owed['total'] > 0)<a class="sd-btn" href="{{ route('collector.payments.collect', ['user_id' => $member->id]) }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('pc_collect') }}</a>@endif @endif
+                @if (offers('savings'))@if ($active)<a class="sd-btn" href="{{ route('collector.savings.create', ['user_id' => $member->id]) }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('pc_savings') }}</a>@endif @endif
                 <a class="sd-btn light" href="{{ route('collector.members.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ __('back_to_list') }}</a>
             </div>
         </div>

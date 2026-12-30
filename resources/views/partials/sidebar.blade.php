@@ -156,6 +156,7 @@
                     </a>
                 </li>
 
+                @if(offers('credit'))
                 <!-- Loan Management - Flat structure -->
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.loans.index') ? 'active' : '' }}"
@@ -256,11 +257,14 @@
                     </a>
                 </li>
 
+                @endif
+
                 <!-- Payments - Flat structure -->
                 <li class="nav-section mt-3 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('payments') }}</small>
                 </li>
 
+                @if(offers('credit'))
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.payments.collect') ? 'active' : '' }}"
                        href="{{ route('admin.payments.collect') }}">
@@ -268,6 +272,7 @@
                         <span style="font-size: 13px;">{{ __('collect_payment') }}</span>
                     </a>
                 </li>
+                @endif
 
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.payments.history') ? 'active' : '' }}"
@@ -277,6 +282,7 @@
                     </a>
                 </li>
 
+                @if(offers('savings'))
                 <!-- Savings - Flat structure -->
                 <li class="nav-section mt-3 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('savings') }}</small>
@@ -313,6 +319,8 @@
                         <span style="font-size: 13px;">{{ __('add_transaction') }}</span>
                     </a>
                 </li>
+
+                @endif
 
                 @if(auth()->check() && auth()->user()->hasRole('super_admin'))
                 <!-- SACCO Requests (Super Admin only) -->
@@ -351,11 +359,38 @@
                 </li>
                 @endif
 
+                @if(offers('avec') || offers('tontine'))
+                <!-- AVEC and tontines -->
+                <li class="nav-section mt-3 mb-1 px-3">
+                    <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('gr_menu') }}</small>
+                </li>
+                @endif
+                @if(offers('avec'))
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('avec.*') ? 'active' : '' }}"
+                       href="{{ route('avec.index') }}">
+                        <i class="fas fa-people-group me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('av_title') }}</span>
+                    </a>
+                </li>
+                @endif
+                @if(offers('tontine'))
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('tontines.*') ? 'active' : '' }}"
+                       href="{{ route('tontines.index') }}">
+                        <i class="fas fa-rotate me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('tn_title') }}</span>
+                    </a>
+                </li>
+                @endif
+
+                @if(offers('savings') || offers('credit'))
                 <!-- Reports -->
                 <li class="nav-section mt-3 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('reports_analytics') }}</small>
                 </li>
 
+                @if(offers('savings'))
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.reports.savings') ? 'active' : '' }}"
                        href="{{ route('admin.reports.savings') }}">
@@ -363,7 +398,9 @@
                         <span style="font-size: 13px;">{{ __('savings_report') }}</span>
                     </a>
                 </li>
+                @endif
 
+                @if(offers('credit'))
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.reports.loans') ? 'active' : '' }}"
                        href="{{ route('admin.reports.loans') }}">
@@ -371,6 +408,7 @@
                         <span style="font-size: 13px;">{{ __('loans_report') }}</span>
                     </a>
                 </li>
+                @endif
 
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.reports.financial-summary') ? 'active' : '' }}"
@@ -380,7 +418,9 @@
                     </a>
                 </li>
 
+                @endif
             @elseif(auth()->check() && auth()->user()->hasRole('treasurer'))
+                @if(offers('credit'))
                 <!-- TREASURER MENU - Flat structure -->
                 <li class="nav-section mt-3 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('loan_operations') }}</small>
@@ -451,6 +491,9 @@
                     </a>
                 </li>
 
+                @endif
+
+                @if(offers('savings'))
                 <!-- Savings Section -->
                 <li class="nav-section mt-2 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('savings') }}</small>
@@ -488,12 +531,40 @@
                     </a>
                 </li>
 
+@endif
+
+                                @if(offers('avec') || offers('tontine'))
+                <!-- AVEC and tontines -->
+                <li class="nav-section mt-3 mb-1 px-3">
+                    <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('gr_menu') }}</small>
+                </li>
+                @endif
+                @if(offers('avec'))
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('avec.*') ? 'active' : '' }}"
+                       href="{{ route('avec.index') }}">
+                        <i class="fas fa-people-group me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('av_title') }}</span>
+                    </a>
+                </li>
+                @endif
+                @if(offers('tontine'))
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('tontines.*') ? 'active' : '' }}"
+                       href="{{ route('tontines.index') }}">
+                        <i class="fas fa-rotate me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('tn_title') }}</span>
+                    </a>
+                </li>
+                @endif
+
             @elseif(auth()->check() && auth()->user()->hasRole('collector'))
                 <!-- COLLECTOR MENU - Restricted to essential functions -->
                 <li class="nav-section mt-3 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('collection_operations') }}</small>
                 </li>
 
+                @if(offers('credit'))
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.payments.collect') ? 'active' : '' }}"
                        href="{{ route('collector.payments.collect') }}">
@@ -501,6 +572,7 @@
                         <span style="font-size: 13px;">{{ __('collect_payment') }}</span>
                     </a>
                 </li>
+                @endif
 
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.members.*') ? 'active' : '' }}"
@@ -522,6 +594,7 @@
                     </a>
                 </li>
 
+                @if(offers('savings'))
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('collector.savings.create') ? 'active' : '' }}"
                        href="{{ route('collector.savings.create') }}">
@@ -529,6 +602,7 @@
                         <span style="font-size: 13px;">{{ __('cp_saving') }}</span>
                     </a>
                 </li>
+                @endif
 
                 <li class="nav-section mt-2 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('my_activity') }}</small>
@@ -576,8 +650,9 @@
                     </a>
                 </li>
 
-            @else
+            @elseif(auth()->user()?->hasRole('member'))
                 <!-- MEMBER MENU - Flat structure -->
+                @if(offers('savings'))
                 <li class="nav-section mt-3 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('my_savings') }}</small>
                 </li>
@@ -598,6 +673,8 @@
                     </a>
                 </li>
 
+                @endif
+                @if(offers('credit'))
                 <li class="nav-section mt-2 mb-1 px-3">
                     <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('my_loans') }}</small>
                 </li>
@@ -625,6 +702,32 @@
                         <span style="font-size: 13px;">{{ __('my_applications') }}</span>
                     </a>
                 </li>
+                @endif
+                @if(offers('avec') || offers('tontine'))
+                <!-- AVEC and tontines -->
+                <li class="nav-section mt-3 mb-1 px-3">
+                    <small class="text-uppercase text-white-50 fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">{{ __('gr_menu') }}</small>
+                </li>
+                @endif
+                @if(offers('avec'))
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('member.avec') ? 'active' : '' }}"
+                       href="{{ route('member.avec') }}">
+                        <i class="fas fa-people-group me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('av_mine') }}</span>
+                    </a>
+                </li>
+                @endif
+                @if(offers('tontine'))
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('member.tontines') ? 'active' : '' }}"
+                       href="{{ route('member.tontines') }}">
+                        <i class="fas fa-rotate me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('tn_mine') }}</span>
+                    </a>
+                </li>
+                @endif
+
             @endif
 
             <!-- PROFILE - Common for all -->

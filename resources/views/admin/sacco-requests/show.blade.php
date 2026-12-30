@@ -33,6 +33,7 @@
                 @include('partials.details', ['facts' => [
                     __('official_mobile_money_number') => $phone($requestSacco->phone_number),
                     __('sv_contact_email') => $mail($requestSacco->email),
+                    __('fs_title') => collect($requestSacco->services)->map(fn ($service) => __("fs_{$service}"))->implode(' · '),
                 ] + ($requestSacco->member_count ? [__('rv_member_count') => $requestSacco->member_count] : [])])
                 @if ($requestSacco->description)<p class="dt-text">{!! nl2br(e($requestSacco->description)) !!}</p>@endif
             </section>

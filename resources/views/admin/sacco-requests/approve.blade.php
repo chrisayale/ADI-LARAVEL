@@ -4,6 +4,7 @@
 
 @include('partials.dashboard-styles')
 @include('partials.form-styles')
+@include('partials.group-styles')
 @include('partials.detail-styles')
 
 @section('content')
@@ -22,6 +23,7 @@
         @csrf
         <div>
             @include($requestSacco->isIncomplete() ? 'admin.sacco-requests.complete' : 'admin.sacco-requests.summary')
+            @include('partials.services-choice', ['services' => \App\Models\Sacco::SERVICES, 'current' => $requestSacco->services ?: ($requestSacco->requested_from ? [] : \App\Models\Sacco::FORMER_SERVICES)])
             <section class="sd-box">
                 <h2>{{ __('rv_gps_title') }}</h2>
                 <p class="fm-intro">{{ __('rv_gps_intro') }}</p>

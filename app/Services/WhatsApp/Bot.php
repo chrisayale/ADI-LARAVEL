@@ -3,11 +3,13 @@
 namespace App\Services\WhatsApp;
 
 use App\Models\AppSetting;
+use App\Models\AvecMember;
 use App\Models\LoanApplication;
 use App\Models\LoanGuarantor;
 use App\Models\MemberNotification;
 use App\Models\PaymentTransaction;
 use App\Models\SavingsTransaction;
+use App\Models\Tontine;
 use App\Models\User;
 use App\Models\WhatsAppMessage;
 use Illuminate\Support\Collection;
@@ -24,6 +26,9 @@ class Bot
 {
     private const STAFF = ['super_admin', 'admin', 'boss', 'treasurer', 'collector'];
 
+    /** The answers that need a service of the FC; one of them is enough. */
+    private const NEEDS = ['savings' => ['savings'], 'loan' => ['credit'], 'next' => ['credit'], 'request' => ['credit'], 'groups' => ['avec', 'tontine']];
+
     private const MINUTES = 30; // a conversation is forgotten after this
 
     private const WORDS = [
@@ -36,6 +41,7 @@ class Bot
         'request' => ['6', 'demande', 'demande de credit', 'demander un credit', 'nouveau credit', 'demander credit'],
         'accounts' => ['7', 'compte', 'changer de compte'],
         'newcomer' => ['8'],
+        'groups' => ['9', 'avec', 'mon avec', 'tontine', 'ma tontine', 'likelemba', 'moziki', 'kitemo', 'parts', 'mes parts'],
         'stop' => ['stop', 'arret', 'arreter'],
         'resume' => ['reprendre'],
     ];
@@ -144,6 +150,10 @@ class Bot
             return $this->request($phone, $member, $chat, $text, $word);
         }
 
+        if (! $this->has($member, $action)) {
+            $action = 'menu';
+        }
+
         return match ($action) {
             'menu' => $this->remember($phone, $member, null, $this->menu($member, $members)),
             'savings' => $this->remember($phone, $member, null, $this->savings($member)),
@@ -152,6 +162,7 @@ class Bot
             'history' => $this->remember($phone, $member, null, $this->history($member)),
             'contact' => $this->remember($phone, $member, 'message', $this->contact($member)),
             'request' => $this->startRequest($phone, $member),
+            'groups' => $this->remember($phone, $member, null, $this->groups($member)),
             'newcomer' => $this->remember($phone, $member, 'new_menu', $this->back($this->text('new_menu'))),
             default => $this->remember($phone, $member, null, ($text === '' ? $this->text('text_only') : $this->text('not_understood')) . "\n\n" . $this->menu($member, $members)),
         };
@@ -267,9 +278,46 @@ class Bot
         return "{$answer}\n\n" . $this->text('back');
     }
 
+    private function has(User $member, ?string $action): bool
+    {
+        return ! isset(self::NEEDS[$action]) || array_intersect(self::NEEDS[$action], $member->sacco->services()) !== [];
+    }
+
+    /** The shares and the loan of the AVEC, the turns of the tontines. */
+    private function groups(User $member): string
+    {
+        $avec = AvecMember::where('user_id', $member->id)->whereNull('left_on')->whereHas('cycle', fn ($cycles) => $cycles->withoutGlobalScopes()->where('status', 'open')->where('sacco_id', $member->sacco_id))
+            ->with(['cycle' => fn ($cycles) => $cycles->withoutGlobalScopes()])->orderBy('id')->get()
+            ->map(function (AvecMember $place) {
+                $shares = $place->shares();
+                $loan = $place->openLoan();
+
+                return $this->text('avec', ['name' => $place->cycle->name, 'shares' => $shares, 'amount' => $place->cycle->money($shares * $place->cycle->share_price)])
+                    . ($loan ? "\n" . $this->text('avec_loan', ['amount' => $place->cycle->money($loan->balance()), 'date' => $loan->due_on->format('d/m/Y')]) : '');
+            });
+        $tontines = Tontine::allSaccos()->where('sacco_id', $member->sacco_id)->where('status', 'running')->whereHas('members', fn ($members) => $members->where('user_id', $member->id))->orderBy('id')->get()
+            ->flatMap(fn (Tontine $tontine) => $tontine->hands()->where('user_id', $member->id)->map(function ($place) use ($tontine) {
+                $paid = $place->entries()->where('type', 'payment')->pluck('round');
+                $next = collect(range(1, $tontine->members()->count()))->first(fn (int $round) => ! $paid->contains($round) && $tontine->owes($place->position, $round));
+
+                return $this->text('tontine', ['name' => $tontine->name . ($place->hands > 1 ? ' (' . $this->text('hand', ['number' => $place->hand]) . ')' : ''), 'number' => $place->position, 'date' => $tontine->dateOf($place->position)->format('d/m/Y')])
+                    . ($next ? "\n" . $this->text('tontine_next', ['amount' => $tontine->money($tontine->amount), 'date' => $tontine->dateOf($next)->format('d/m/Y')]) : '');
+            }));
+
+        return $this->back($avec->concat($tontines)->implode("\n\n") ?: $this->text('no_group'));
+    }
+
     private function menu(User $member, Collection $members): string
     {
-        return $this->text('menu', ['name' => strtok($member->name, ' '), 'sacco' => $member->sacco->name])
+        // Only the lines of what the FC works with
+        $menu = $this->text('menu', ['name' => strtok($member->name, ' '), 'sacco' => $member->sacco->name]);
+        foreach (self::NEEDS as $action => $services) {
+            if (! $this->has($member, $action)) {
+                $menu = preg_replace('/\n' . self::WORDS[$action][0] . '\x{FE0F}[^\n]*/u', '', $menu);
+            }
+        }
+
+        return $menu . ($this->has($member, 'groups') ? "\n" . $this->text('menu_groups') : '')
             . ($members->count() > 1 ? "\n" . $this->text('menu_accounts') : '') . "\n" . $this->text('menu_newcomer') . "\n\n" . $this->text('menu_stop');
     }
 

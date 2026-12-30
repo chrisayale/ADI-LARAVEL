@@ -43,8 +43,8 @@
                                 <td data-label="{{ __('cp_left') }}" @class(['num', 'cp-none' => $owed->total <= 0])><div>@if ($owed->total > 0)<span class="money">{{ format_amount($owed->remaining) }} CDF</span>@if ($owed->penalties > 0)<span class="la-sub la-warn">{{ __('la_penalties', ['amount' => format_amount($owed->penalties)]) }}</span>@endif @else<span class="la-sub">{{ __('ul_loan_none') }}</span>@endif</div></td>
                                 <td data-label="{{ __('cp_due_now') }}" @class(['num', 'cp-none' => $owed->total <= 0])><div>@if ($owed->due > 0)<strong class="money">{{ format_amount($owed->due) }} CDF</strong>@if ($owed->late_days)<br><span class="ul-late">{{ __('lo_late_since', ['count' => $owed->late_days]) }}</span>@endif @elseif ($owed->next)<span class="la-sub">{{ __('cp_next', ['date' => $owed->next->format('d/m/Y')]) }}</span>@else - @endif</div></td>
                                 <td><div class="la-acts">
-                                    @if ($owed->total > 0)<a class="sd-btn light" href="{{ route('collector.payments.collect', ['user_id' => $member->id]) }}" aria-label="{{ __('pc_collect') }} {{ $member->name }}">{{ __('pc_collect') }}</a>@endif
-                                    <a class="sd-btn light" href="{{ route('collector.savings.create', ['user_id' => $member->id]) }}" aria-label="{{ __('pc_savings') }} {{ $member->name }}">{{ __('pc_savings') }}</a>
+                                    @if (offers('credit'))@if ($owed->total > 0)<a class="sd-btn light" href="{{ route('collector.payments.collect', ['user_id' => $member->id]) }}" aria-label="{{ __('pc_collect') }} {{ $member->name }}">{{ __('pc_collect') }}</a>@endif @endif
+                                    @if (offers('savings'))<a class="sd-btn light" href="{{ route('collector.savings.create', ['user_id' => $member->id]) }}" aria-label="{{ __('pc_savings') }} {{ $member->name }}">{{ __('pc_savings') }}</a>@endif
                                 </div></td>
                             </tr>
                         @endforeach

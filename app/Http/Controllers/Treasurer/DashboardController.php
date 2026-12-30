@@ -15,6 +15,10 @@ class DashboardController extends Controller
     /** The day of the treasurer: money received, requests to check, who has to pay and who to follow. */
     public function index()
     {
+        if (! offers('savings') && ! offers('credit')) {
+            return view('partials.group-dashboard');
+        }
+
         $treasurer = auth()->user();
         $mine = fn (...$statuses) => LoanApplication::where('treasurer_id', $treasurer->id)->whereIn('status', $statuses);
         $money = new CollectedMoney($treasurer);

@@ -52,7 +52,7 @@
     .sr-top { text-align: right; font-size: .94rem; color: var(--muted); margin-bottom: clamp(20px, 4vh, 44px); }
     .sr a.sr-link, .sr-edit { color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
-    .sr-steps { list-style: none; padding: 0; margin: 0 0 36px; display: none; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .sr-steps { list-style: none; padding: 0; margin: 0 0 36px; display: none; grid-template-columns: repeat(5, 1fr); gap: 10px; }
     .js .sr-steps { display: grid; }
     .sr-steps button { width: 100%; min-height: 44px; padding: 10px 0 0; border: 0; border-top: 4px solid var(--line); background: none; text-align: left; font-size: .92rem; color: var(--muted); }
     .sr-steps .done button { border-color: var(--green); color: var(--green); }
@@ -64,6 +64,11 @@
     .sr h2 { font-size: 1.5rem; margin: 0 0 4px; outline: 0; }
     .sr-intro { color: var(--muted); margin: 0 0 26px; }
     .sr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 20px; align-items: start; }
+    .sr-services { display: grid; gap: 12px; }
+    .sr label.sr-service, label.sr-service { display: flex; gap: 14px; padding: 16px; border: 1px solid #a9b8af; border-radius: 12px; cursor: pointer; }
+    .sr-service:has(:checked) { border-color: var(--green); background: #eff6e4; }
+    .sr-service input { flex: none; width: 22px; height: 22px; margin-top: 2px; accent-color: var(--green); }
+    .sr-service strong { display: block; } .sr-service span span { color: var(--muted); }
     .sr-wide { grid-column: 1 / -1; }
     .sr label { display: block; font-weight: 500; margin-bottom: 6px; }
     .sr label b { color: var(--bad); font-weight: 600; }
@@ -119,8 +124,8 @@
     @media (max-width: 600px) {
         .sr-grid { grid-template-columns: 1fr; }
         .sr-steps li:not(.now) button { font-size: 0; }
-        .sr-steps { grid-template-columns: repeat(4, auto); margin-bottom: 26px; }
-        .sr-steps .now { min-width: 38vw; }
+        .sr-steps { grid-template-columns: repeat(5, auto); margin-bottom: 26px; }
+        .sr-steps .now { min-width: 34vw; }
         .sr-btn { padding-inline: 18px; }
         .sr-forward, .sr-send { flex: 1; }
         .sr-sum dl { grid-template-columns: 1fr; gap: 0; }
@@ -169,7 +174,7 @@
                 <form method="POST" action="{{ route('request-sacco.store') }}" id="sr-form">
                     @csrf
                     <ol class="sr-steps">
-                        @foreach ([...array_column($steps, 'title'), __('sr_step_review')] as $title)
+                        @foreach ([__('fs_step'), ...array_column($steps, 'title'), __('sr_step_review')] as $title)
                             <li><button type="button" aria-label="{{ $title }}">{{ $title }}</button></li>
                         @endforeach
                     </ol>
@@ -177,6 +182,17 @@
                     @if ($errors->any())
                         <div class="sr-alert" role="alert">{{ __('sr_fix_errors') }}</div>
                     @endif
+
+                    <fieldset data-step id="sr-services">
+                        <h2 tabindex="-1">{{ __('fs_title') }}</h2>
+                        <p class="sr-intro">{{ __('fs_intro') }}</p>
+                        <div class="sr-services">
+                            @foreach (\App\Models\Sacco::REQUESTED_SERVICES as $service)
+                                <label class="sr-service"><input type="checkbox" name="services[]" value="{{ $service }}" @checked(in_array($service, (array) old('services', []), true))><span><strong>{{ __("fs_{$service}") }}</strong><span>{{ __("fs_{$service}_text") }}</span></span></label>
+                            @endforeach
+                        </div>
+                        <p @class(['sr-err', 'bad' => $errors->has('services') || $errors->has('services.*')]) id="services-error" role="alert">{{ $errors->first('services') ?: $errors->first('services.*') }}</p>
+                    </fieldset>
 
                     @foreach ($steps as $step)
                         <fieldset data-step>
@@ -244,7 +260,7 @@
     // Without this script the form still works: every section is shown on one page.
     const form = document.getElementById('sr-form');
     if (form) {
-        const text = {{ Illuminate\Support\Js::from(['required' => __('sr_required'), 'email' => __('sr_bad_email'), 'phone' => __('sr_bad_phone'), 'edit' => __('sr_edit'), 'sending' => __('sr_sending')]) }};
+        const text = {{ Illuminate\Support\Js::from(['required' => __('sr_required'), 'email' => __('sr_bad_email'), 'phone' => __('sr_bad_phone'), 'edit' => __('sr_edit'), 'sending' => __('sr_sending'), 'services' => __('fs_choose_one')]) }};
         const steps = [...form.querySelectorAll('[data-step]')], tabs = [...form.querySelectorAll('.sr-steps li')];
         const back = form.querySelector('.sr-back'), forward = form.querySelector('.sr-forward'), send = form.querySelector('.sr-send');
         const same = document.getElementById('sr-same'), last = steps.length - 1;
@@ -266,7 +282,15 @@
             message ? field.setAttribute('aria-invalid', 'true') : field.removeAttribute('aria-invalid');
             return !message;
         };
+        const boxes = [...form.querySelectorAll('[name="services[]"]')];
+        const servicesOk = () => boxes.some((box) => box.checked);
+        const checkServices = () => {
+            document.getElementById('services-error').textContent = servicesOk() ? '' : text.services;
+            return servicesOk();
+        };
+        boxes.forEach((box) => box.addEventListener('change', checkServices));
         const checkStep = (step) => {
+            if (step.id === 'sr-services' && !checkServices()) { boxes[0].focus(); return false; }
             const wrong = fields(step).filter((field) => !check(field));
             if (wrong.length) wrong[0].focus();
             return !wrong.length;
@@ -281,6 +305,13 @@
                 edit.setAttribute('aria-label', `${text.edit} : ${title.textContent}`);
                 edit.onclick = () => show(index);
                 header.append(title, edit);
+                if (step.id === 'sr-services') for (const box of boxes) {
+                    if (!box.checked) continue;
+                    const value = document.createElement('dd');
+                    value.style.gridColumn = '1 / -1';
+                    value.textContent = box.parentElement.querySelector('strong').textContent;
+                    list.append(value);
+                }
                 for (const field of fields(step)) {
                     if (!field.value.trim()) continue;
                     const label = document.createElement('dt'), value = document.createElement('dd');
@@ -331,7 +362,7 @@
             if (event.key === 'Enter' && event.target.matches('input') && current !== last) { event.preventDefault(); go(current + 1); }
         });
         form.addEventListener('submit', (event) => {
-            const wrong = steps.slice(0, last).findIndex((step) => fields(step).some((field) => problem(field)));
+            const wrong = steps.slice(0, last).findIndex((step) => (step.id === 'sr-services' && !servicesOk()) || fields(step).some((field) => problem(field)));
             if (wrong >= 0) { event.preventDefault(); show(wrong); checkStep(steps[wrong]); return; }
             send.disabled = true; send.textContent = text.sending;
         });

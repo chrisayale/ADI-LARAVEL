@@ -12,6 +12,10 @@ class CollectorDashboardController extends Controller
     /** The day of the collector: the money received, who has to pay today, and each zone. */
     public function index()
     {
+        if (! offers('savings') && ! offers('credit')) {
+            return view('partials.group-dashboard');
+        }
+
         $collector = auth()->user();
         $money = new CollectedMoney($collector);
         $clients = $this->clients();

@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Register middleware aliases (these replace $routeMiddleware in Kernel.php)
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
+            'service' => \App\Http\Middleware\ServiceMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
         ]);

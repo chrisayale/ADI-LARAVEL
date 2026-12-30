@@ -4,6 +4,7 @@
 
 @include('partials.dashboard-styles')
 @include('partials.form-styles')
+@include('partials.group-styles')
 
 @php
     $value = fn (string $column, ?string $setting = null) => $sacco->$column ?? $sacco->settings[$setting ?? $column] ?? null;
@@ -58,6 +59,7 @@
         @csrf
         @method('PUT')
         <div>
+            @include('partials.services-choice', ['services' => \App\Models\Sacco::SERVICES, 'current' => $sacco->services()])
             @foreach ($sections as [$title, $fields])
                 <section class="sd-box">
                     <h2 style="margin-bottom: 20px">{{ $title }}</h2>

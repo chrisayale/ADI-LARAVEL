@@ -67,3 +67,11 @@ if (!function_exists('format_amount')) {
         return number_format($amount, $amount == round($amount) ? 0 : 2, ',', ' ');
     }
 }
+
+if (!function_exists('offers')) {
+    /** Does the FC of the user work with this service? See Sacco::SERVICES. */
+    function offers(string $service): bool
+    {
+        return auth()->user()?->sacco?->offers($service) ?? in_array($service, \App\Models\Sacco::FORMER_SERVICES, true);
+    }
+}

@@ -13,7 +13,7 @@ class SuperAdminSaccoAccountTest extends TestCase
     use RefreshDatabase;
 
     private const FORM = ['name' => 'Épargne Virunga', 'phone_number' => '+243970000001', 'province' => 'Mai-Ndombe', 'territory' => 'Inongo',
-        'city_village' => 'Inongo', 'applicant_name' => 'Personne Contact', 'applicant_role' => 'Gestion', 'applicant_phone' => '+243970000002'];
+        'city_village' => 'Inongo', 'applicant_name' => 'Personne Contact', 'applicant_role' => 'Gestion', 'applicant_phone' => '+243970000002', 'services' => ['savings', 'credit']];
 
     protected function setUp(): void
     {

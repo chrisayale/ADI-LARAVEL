@@ -56,7 +56,7 @@
         ], 'errors' => new \Illuminate\Support\ViewErrorBag])
         <div class="sd-actions cp-buttons" style="margin-bottom: 24px">
             <a class="sd-btn light" href="{{ route('collector.members.show', $member) }}">{{ __('cp_see_member') }}</a>
-            <a class="sd-btn light" href="{{ route('collector.savings.create', ['user_id' => $member->id]) }}">{{ __('pn_saving') }}</a>
+            @if (offers('savings'))<a class="sd-btn light" href="{{ route('collector.savings.create', ['user_id' => $member->id]) }}">{{ __('pn_saving') }}</a>@endif
         </div>
 
         @if ($loans->isEmpty())

@@ -32,6 +32,10 @@ class DashboardController extends Controller
 
     public function index()
     {
+        if (! offers('savings') && ! offers('credit')) {
+            return view('partials.group-dashboard');
+        }
+
         $savings = fn () => TenantContext::scope(SavingsTransaction::query());
         $loans = fn () => TenantContext::scope(LoanApplication::query());
 

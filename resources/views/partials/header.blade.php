@@ -85,10 +85,12 @@
                     <strong class="d-block fs-6 fw-semibold lh-1">{{ \App\Models\User::inCurrentSacco()->whereHas('roles', fn ($roles) => $roles->where('name', 'member'))->count() }}</strong>
                 </div>
                 <div class="vr text-white opacity-25 mx-2 d-none d-xl-block" style="height: 1.5rem;"></div>
+                @if (offers('credit'))
                 <div class="text-white text-center">
                     <small class="d-block opacity-75" style="font-size: 0.75rem;">{{ __('pending_loans') }}</small>
                     <strong class="d-block fs-6 fw-semibold lh-1">{{ \App\Models\LoanApplication::where('status', 'pending')->count() }}</strong>
                 </div>
+                @endif
                 @elseif(auth()->check() && auth()->user()->hasRole('treasurer'))
                 <div class="text-white text-center me-3 me-xl-4">
                     <small class="d-block opacity-75" style="font-size: 0.75rem;">{{ __('assigned_loans') }}</small>

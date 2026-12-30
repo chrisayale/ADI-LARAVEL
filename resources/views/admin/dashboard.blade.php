@@ -74,22 +74,24 @@
             <p>{{ auth()->user()->sacco?->name ?? __('ad_your_sacco') }} · {{ now()->translatedFormat('l j F Y') }}</p>
         </div>
         <div class="sd-actions">
-            <a class="sd-btn" href="{{ route('admin.payments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('ad_collect') }}</a>
-            <a class="sd-btn light" href="{{ route('admin.savings.create') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('db_saving') }}</a>
+            @if (offers('credit'))<a class="sd-btn" href="{{ route('admin.payments.collect') }}"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i>{{ __('ad_collect') }}</a>@endif
+            @if (offers('savings'))<a class="sd-btn light" href="{{ route('admin.savings.create') }}"><i class="fas fa-piggy-bank" aria-hidden="true"></i>{{ __('db_saving') }}</a>@endif
             <a class="sd-btn light" href="{{ route('admin.reports.financial-summary') }}"><i class="fas fa-chart-column" aria-hidden="true"></i>{{ __('ad_report') }}</a>
         </div>
     </div>
 
     <dl class="sd-figures four">
-        <div><dt>{{ __('ad_savings') }}<span>{{ __('db_saved_month', ['amount' => $money($flows['month']['saved'])]) }}</span></dt><dd class="money">{{ $money($totalSavings) }}<small>CDF</small></dd></div>
-        <div><dt>{{ __('ad_outstanding') }}<span>{{ trans_choice('db_running', $running, ['count' => $running]) }}</span></dt><dd class="money">{{ $money($outstanding) }}<small>CDF</small></dd></div>
+        @if (offers('savings'))<div><dt>{{ __('ad_savings') }}<span>{{ __('db_saved_month', ['amount' => $money($flows['month']['saved'])]) }}</span></dt><dd class="money">{{ $money($totalSavings) }}<small>CDF</small></dd></div>@endif
+        @if (offers('credit'))<div><dt>{{ __('ad_outstanding') }}<span>{{ trans_choice('db_running', $running, ['count' => $running]) }}</span></dt><dd class="money">{{ $money($outstanding) }}<small>CDF</small></dd></div>@endif
         <div><dt>{{ __('ad_members') }}<span>{{ trans_choice('db_new', $newMembers, ['count' => $newMembers]) }}</span></dt><dd>{{ $money($memberCount) }}</dd></div>
-        <div><dt>{{ __('ad_late') }}<span>{{ $lateCount ? __('db_late_left', ['amount' => $money($lateLeft)]) : __('db_late_zero') }}</span></dt><dd>{{ $money($lateCount) }}</dd></div>
+        @if (offers('credit'))<div><dt>{{ __('ad_late') }}<span>{{ $lateCount ? __('db_late_left', ['amount' => $money($lateLeft)]) : __('db_late_zero') }}</span></dt><dd>{{ $money($lateCount) }}</dd></div>@endif
         <svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path fill="#4fae12" d="M0 8c320 24 780 26 1200-8v34H0z"/><path fill="#8ed60a" d="M0 18c320 18 780 18 1200-8v24H0z"/></svg>
     </dl>
 
+    @include('partials.group-services')
+
     <nav class="db-nav" aria-label="{{ __('db_nav') }}">
-        @foreach (['todo', 'money', 'loans', 'zones', 'latest'] as $part)<a href="#{{ $part }}">{{ __("db_nav_{$part}") }}</a>@endforeach
+        @foreach (offers('credit') ? ['todo', 'money', 'loans', 'zones', 'latest'] : ['todo', 'money', 'zones', 'latest'] as $part)<a href="#{{ $part }}">{{ __("db_nav_{$part}") }}</a>@endforeach
     </nav>
 
     @if ($setup)
@@ -125,6 +127,7 @@
             @endif
         </section>
 
+        @if (offers('credit'))
         <section class="sd-box">
             <h2>{{ __('db_week') }}</h2>
             @if ($week->isEmpty())<p class="sd-done">{{ __('db_week_none') }}</p>
@@ -135,6 +138,7 @@
                 </ul>
             @endif
         </section>
+        @endif
     </div>
 
     <div class="sd-two" id="money">
@@ -144,6 +148,7 @@
                 <thead><tr><th>{{ __('sv_operation') }}</th><th class="num">{{ __('db_today') }}</th><th class="num">{{ __('db_month') }}</th><th class="num">{{ __('db_before') }}</th></tr></thead>
                 <tbody>
                     @foreach (['saved', 'repaid', 'cards', 'withdrawn', 'lent', 'net'] as $kind)
+                        @continue((in_array($kind, ['saved', 'withdrawn'], true) && ! offers('savings')) || (in_array($kind, ['repaid', 'lent'], true) && ! offers('credit')))
                         <tr>
                             <td data-label="{{ __('sv_operation') }}">{{ __("db_{$kind}") }}</td>
                             @foreach (['today' => 'db_today', 'month' => 'db_month', 'before' => 'db_before'] as $period => $label)
@@ -175,6 +180,7 @@
 
     <div class="db-half">
         @foreach (['savings' => ['db_chart_savings', ['ad_deposits' => 'deposits', 'ad_withdrawals' => 'withdrawals'], 'db_chart_savings_none'], 'loans' => ['db_chart_loans', ['db_given' => 'lent', 'db_repaid_short' => 'repaid'], 'db_chart_loans_none']] as $chart => [$title, $series, $none])
+            @continue(! offers($chart === 'loans' ? 'credit' : 'savings'))
             <section class="sd-box">
                 <h2>{{ __($title) }}</h2>
                 @if ($months->sum(fn ($row) => $row[array_values($series)[0]] + $row[array_values($series)[1]]) > 0)
@@ -194,6 +200,7 @@
     </div>
 
     <div class="db-half" id="loans">
+        @if (offers('credit'))
         <section class="sd-box">
             <div class="sd-top"><h2>{{ __('ad_loans_title') }}</h2><a href="{{ route('admin.loans.index') }}">{{ __('ad_all_loans') }}</a></div>
             @if ($used->isNotEmpty())
@@ -205,7 +212,9 @@
                 </ul>
             @else<p class="sd-done">{{ __('ad_loans_empty') }}</p>@endif
         </section>
+        @endif
 
+        @if (offers('credit'))
         <section class="sd-box">
             <h2>{{ __('db_health') }}</h2>
             @if (! $running && ! $month->asked)<p class="sd-done">{{ __('db_health_none') }}</p>
@@ -225,9 +234,10 @@
                 @else<p class="sd-done"><i class="fas fa-circle-check" aria-hidden="true"></i>{{ __('ad_late_none') }}</p>@endif
             @endif
         </section>
+        @endif
     </div>
 
-    @if ($lateLoans->isNotEmpty())
+    @if (offers('credit') && $lateLoans->isNotEmpty())
         <section class="sd-box">
             <div class="sd-top"><h2>{{ __('db_late_title') }}</h2><a href="{{ route('admin.loans.defaulters') }}">{{ __('db_late_all') }}</a></div>
             <table class="la-table">
@@ -287,7 +297,7 @@
     </div>
 
     <section class="sd-box" id="latest">
-        <div class="sd-top"><h2>{{ __('db_operations') }}</h2>@if ($operations->isNotEmpty())<span class="sd-actions"><a href="{{ route('admin.payments.history') }}">{{ __('db_all_payments') }}</a><a href="{{ route('admin.savings.index') }}">{{ __('db_all_savings') }}</a></span>@endif</div>
+        <div class="sd-top"><h2>{{ __('db_operations') }}</h2>@if ($operations->isNotEmpty())<span class="sd-actions"><a href="{{ route('admin.payments.history') }}">{{ __('db_all_payments') }}</a>@if (offers('savings'))<a href="{{ route('admin.savings.index') }}">{{ __('db_all_savings') }}</a>@endif </span>@endif</div>
         @if ($operations->isEmpty())<p class="sd-done">{{ __('db_operations_none') }}</p>
         @else
             <table class="la-table">
@@ -308,6 +318,7 @@
     </section>
 
     <div class="sd-two">
+        @if (offers('credit'))
         <section class="sd-box">
             <div class="sd-top"><h2>{{ __('ad_recent_loans') }}</h2><a href="{{ route('admin.loans.applications') }}">{{ __('sd_all_requests') }}</a></div>
             @if ($recentLoans->isNotEmpty())
@@ -326,6 +337,7 @@
                 </table>
             @else<p class="sd-done">{{ __('ad_loans_empty') }}</p>@endif
         </section>
+        @endif
 
         <section class="sd-box">
             <h2>{{ __('ad_recent_members') }}</h2>

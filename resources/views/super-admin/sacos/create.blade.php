@@ -4,6 +4,7 @@
 
 @include('partials.dashboard-styles')
 @include('partials.form-styles')
+@include('partials.group-styles')
 
 @php
     // Field: [label, type, required, placeholder, max length, wide]
@@ -47,6 +48,7 @@
     <form class="fm" id="sacco-form" method="POST" action="{{ route('super-admin.sacos.store') }}">
         @csrf
         <div>
+            @include('partials.services-choice', ['services' => \App\Models\Sacco::SERVICES])
             @foreach ($sections as [$title, $intro, $fields])
                 <section class="sd-box">
                     <h2>{{ $title }}</h2>

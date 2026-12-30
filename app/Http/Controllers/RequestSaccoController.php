@@ -28,7 +28,7 @@ class RequestSaccoController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), RequestSacco::RULES);
+        $validator = Validator::make($request->all(), RequestSacco::rules(), ['services.*' => __('fs_choose_one')]);
 
         if ($validator->fails()) {
             return Redirect::back()->withErrors($validator)->withInput();
@@ -56,6 +56,7 @@ class RequestSaccoController extends Controller
             'applicant_email' => $request->applicant_email,
             'applicant_phone' => $request->applicant_phone,
             'description' => $request->description,
+            'services' => $request->services,
             'requested_by' => Auth::id(),
         ]);
         $code = $requestSacco->code;

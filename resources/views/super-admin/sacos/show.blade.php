@@ -38,6 +38,7 @@
                 @include('partials.details', ['facts' => [
                     __('official_mobile_money_number') => $phone($sacco->mobile_money),
                     __('sv_contact_email') => $mail($sacco->settings['contact_email'] ?? null),
+                    __('fs_title') => collect($sacco->services())->map(fn ($service) => __("fs_{$service}"))->implode(' · '),
                     __('sv_registration') => $sacco->registration_number,
                     __('sv_currencies') => implode(' · ', array_unique([$sacco->primary_currency, $sacco->secondary_currency])),
                     __('sv_created') => $sacco->created_at?->format('d/m/Y'),

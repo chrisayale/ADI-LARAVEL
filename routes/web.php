@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 // An id is a number: anything else is an unknown page, not a database error
-foreach (['loan', 'document', 'defaulter', 'transaction', 'member', 'collector', 'zone', 'user', 'saving', 'sacco', 'requestSacco', 'repayment', 'guarantor', 'id', 'userId'] as $parameter) {
+foreach (['loan', 'document', 'defaulter', 'transaction', 'member', 'collector', 'zone', 'user', 'saving', 'sacco', 'requestSacco', 'repayment', 'guarantor', 'id', 'userId', 'cycle', 'meeting', 'entry', 'tontine'] as $parameter) {
     Route::pattern($parameter, '[0-9]{1,18}');
 }
 
@@ -169,8 +169,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // ========== ADMIN PAYMENT MANAGEMENT ==========
     Route::prefix('payments')->name('payments.')->group(function () {
         // Payment collection
-        Route::get('/collect', [App\Http\Controllers\Admin\PaymentController::class, 'collect'])->name('collect');
-        Route::post('/process', [App\Http\Controllers\Admin\PaymentController::class, 'process'])->name('process');
+        Route::get('/collect', [App\Http\Controllers\Admin\PaymentController::class, 'collect'])->middleware('service:credit')->name('collect');
+        Route::post('/process', [App\Http\Controllers\Admin\PaymentController::class, 'process'])->middleware('service:credit')->name('process');
 
         // AJAX endpoints
         Route::get('/loan-repayments', [App\Http\Controllers\Admin\PaymentController::class, 'getLoanRepayments'])->name('get-loan-repayments');
@@ -182,7 +182,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     });
 
     // ========== ADMIN LOAN MANAGEMENT ==========
-    Route::prefix('loans')->name('loans.')->group(function () {
+    Route::prefix('loans')->middleware('service:credit')->name('loans.')->group(function () {
         // Dashboard and Statistics
         Route::get('/dashboard', [AdminLoanController::class, 'dashboard'])->name('dashboard');
         Route::get('/statistics', [AdminLoanController::class, 'getStatistics'])->name('statistics');
@@ -236,14 +236,14 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     // Reports
     Route::prefix('reports')->name('reports.')->group(function () {
-        Route::get('/savings', [AdminReportController::class, 'savings'])->name('savings');
-        Route::get('/loans', [AdminReportController::class, 'loans'])->name('loans');
-        Route::get('/financial-summary', [AdminReportController::class, 'financialSummary'])->name('financial-summary');
+        Route::get('/savings', [AdminReportController::class, 'savings'])->middleware('service:savings')->name('savings');
+        Route::get('/loans', [AdminReportController::class, 'loans'])->middleware('service:credit')->name('loans');
+        Route::get('/financial-summary', [AdminReportController::class, 'financialSummary'])->middleware('service:savings,credit')->name('financial-summary');
     });
 
 
     // ========== ADMIN SAVINGS MANAGEMENT ==========
-    Route::prefix('savings')->name('savings.')->group(function () {
+    Route::prefix('savings')->middleware('service:savings')->name('savings.')->group(function () {
         // ===== STATIC ROUTES (NO PARAMETERS) - These must come first =====
 
         // Main listing and create forms
@@ -293,7 +293,7 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
     Route::get('/dashboard', [TreasurerDashboardController::class, 'index'])->name('dashboard');
 
       // Loan Repayments - ADD THE MISSING COLLECT ROUTE HERE
-    Route::prefix('repayments')->name('repayments.')->group(function () {
+    Route::prefix('repayments')->middleware('service:credit')->name('repayments.')->group(function () {
         // Add this route for collecting payments
         Route::get('/collect', [TreasurerRepaymentController::class, 'collect'])->name('collect');
 
@@ -313,14 +313,14 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
     });
 
     // Alternative loans prefix routes
-    Route::prefix('loans')->name('loans.')->group(function () {
+    Route::prefix('loans')->middleware('service:credit')->name('loans.')->group(function () {
         Route::get('/repayments', [TreasurerRepaymentController::class, 'index'])->name('repayments');
         Route::get('/assigned', [TreasurerRepaymentController::class, 'assignedLoans'])->name('assigned');
         Route::get('/{loan}/repayments', [TreasurerRepaymentController::class, 'loanRepayments'])->name('loan-repayments');
         Route::get('/receipt/{transaction}', [TreasurerRepaymentController::class, 'printReceipt'])->name('print-receipt');
     });
 
-    Route::prefix('savings')->name('savings.')->group(function () {
+    Route::prefix('savings')->middleware('service:savings')->name('savings.')->group(function () {
     // ===== STATIC ROUTES (NO PARAMETERS) - These must come first =====
     Route::get('/transactions', [TreasurerSavingsController::class, 'index'])->name('transactions');
     Route::get('/deposits', [TreasurerSavingsController::class, 'deposits'])->name('deposits');
@@ -337,7 +337,7 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
 });
 
     // Loan Verification
-    Route::prefix('verifications')->name('verifications.')->group(function () {
+    Route::prefix('verifications')->middleware('service:credit')->name('verifications.')->group(function () {
         Route::get('/pending', [TreasurerLoanVerificationController::class, 'pending'])->name('pending');
         Route::get('/verified', [TreasurerLoanVerificationController::class, 'verified'])->name('verified');
         Route::get('/{loan}', [TreasurerLoanVerificationController::class, 'show'])->name('show');
@@ -350,6 +350,53 @@ Route::middleware(['auth', 'role:treasurer'])->prefix('treasurer')->name('treasu
     });
 
 
+});
+
+// ==================== AVEC AND TONTINES ====================
+// The administrator decides (rules, committee, share-out); the treasurer may also hold the meetings
+Route::middleware(['auth', 'role:admin|treasurer', 'service:avec'])->prefix('avec')->name('avec.')->scopeBindings()->group(function () {
+    Route::controller(\App\Http\Controllers\AvecController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::middleware('role:admin')->group(function () {
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::post('/{cycle}/members', 'addMember')->name('members');
+            Route::put('/{cycle}/roles', 'roles')->name('roles');
+            Route::get('/{cycle}/closing', 'closing')->name('closing');
+            Route::post('/{cycle}/closing', 'close')->name('close');
+        });
+        Route::get('/{cycle}', 'show')->name('show');
+        Route::post('/{cycle}/meetings', 'startMeeting')->name('meetings.store');
+    });
+    Route::controller(\App\Http\Controllers\AvecMeetingController::class)->prefix('{cycle}/meetings/{meeting}')->name('meetings.')->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::put('/sheet', 'sheet')->name('sheet');
+        Route::post('/fine', 'fine')->name('fine');
+        Route::post('/grant', 'grant')->name('grant');
+        Route::post('/withdraw', 'withdraw')->name('withdraw');
+        Route::post('/lend', 'lend')->name('lend');
+        Route::post('/repay', 'repay')->name('repay');
+        Route::post('/leave', 'leave')->name('leave');
+        Route::post('/close', 'close')->name('close');
+        Route::delete('/entries/{entry}', 'undo')->name('undo');
+    });
+});
+
+Route::middleware(['auth', 'role:admin|treasurer', 'service:tontine'])->prefix('tontines')->name('tontines.')->scopeBindings()->controller(\App\Http\Controllers\TontineController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{tontine}', 'prepare')->name('prepare');
+        Route::put('/{tontine}/members', 'members')->name('members');
+        Route::post('/{tontine}/renew', 'renew')->name('renew');
+        Route::delete('/{tontine}', 'destroy')->name('destroy');
+    });
+    Route::get('/{tontine}', 'show')->name('show');
+    Route::put('/{tontine}/projects', 'projects')->name('projects');
+    Route::post('/{tontine}/pay', 'pay')->name('pay');
+    Route::post('/{tontine}/payout', 'payOut')->name('payout');
+    Route::delete('/{tontine}/entries/{entry}', 'cancelPayment')->name('cancel');
 });
 
 // ==================== SUPER ADMIN ROUTES ====================
@@ -400,13 +447,13 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
     Route::get('/dashboard', [MemberDashboardController::class, 'index'])->name('dashboard');
 
     // Savings
-    Route::prefix('savings')->name('savings.')->group(function () {
+    Route::prefix('savings')->middleware('service:savings')->name('savings.')->group(function () {
         Route::get('/', [MemberSavingsController::class, 'index'])->name('my-savings');
         Route::get('/transactions', [MemberSavingsController::class, 'transactions'])->name('transactions');
     });
 
     // Member Loan Management
-    Route::prefix('loans')->name('loans.')->group(function () {
+    Route::prefix('loans')->middleware('service:credit')->name('loans.')->group(function () {
         // Member loan applications
         Route::get('/apply', [MemberLoanApplicationController::class, 'create'])->name('apply');
         Route::post('/store', [MemberLoanApplicationController::class, 'store'])->name('store');
@@ -415,6 +462,10 @@ Route::middleware(['auth', 'role:member'])->prefix('member')->name('member.')->g
         Route::get('/{loan}/schedule', [MemberLoanApplicationController::class, 'repaymentSchedule'])->name('repayment-schedule');
         Route::get('/{loan}', [MemberLoanApplicationController::class, 'show'])->name('show');
     });
+
+    // AVEC and tontines: the member only reads their own passbook
+    Route::get('/avec', [\App\Http\Controllers\Member\GroupController::class, 'avec'])->middleware('service:avec')->name('avec');
+    Route::get('/tontines', [\App\Http\Controllers\Member\GroupController::class, 'tontines'])->middleware('service:tontine')->name('tontines');
 
     // Profile
     Route::prefix('profile')->name('profile.')->group(function () {
@@ -441,8 +492,8 @@ Route::middleware(['auth', 'role:collector'])->prefix('collector')->name('collec
 
     // Payment Collection
     Route::prefix('payments')->name('payments.')->group(function () {
-        Route::get('/collect', [\App\Http\Controllers\Collector\CollectorController::class, 'collect'])->name('collect');
-        Route::post('/process', [\App\Http\Controllers\Collector\CollectorController::class, 'processCollection'])->name('process');
+        Route::get('/collect', [\App\Http\Controllers\Collector\CollectorController::class, 'collect'])->middleware('service:credit')->name('collect');
+        Route::post('/process', [\App\Http\Controllers\Collector\CollectorController::class, 'processCollection'])->middleware('service:credit')->name('process');
 
         // QR Code / Member Search
         Route::post('/find-member-qr', [\App\Http\Controllers\Collector\CollectorController::class, 'findMemberByQrCode'])->name('find-member-qr');
@@ -458,7 +509,7 @@ Route::middleware(['auth', 'role:collector'])->prefix('collector')->name('collec
     });
 
     // Savings Management
-    Route::prefix('savings')->name('savings.')->group(function () {
+    Route::prefix('savings')->middleware('service:savings')->name('savings.')->group(function () {
         Route::get('/create', [\App\Http\Controllers\Collector\CollectorController::class, 'savingsCreate'])->name('create');
         Route::post('/store', [\App\Http\Controllers\Collector\CollectorController::class, 'storeSavings'])->name('store');
 
