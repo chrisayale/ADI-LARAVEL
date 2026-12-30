@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\LoginService;
+use App\Services\MyAccounts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -29,7 +30,7 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
-    public function login(Request $request, LoginService $logins)
+    public function login(Request $request, LoginService $logins, MyAccounts $accounts)
     {
         $data = $request->validate([
             'email' => 'required|string|max:255', // e-mail address or phone number
@@ -38,6 +39,10 @@ class LoginController extends Controller
 
         $user = $logins->attempt($data['email'], $data['password'], $request->filled('remember'));
         $request->session()->regenerate();
+
+        if ($accounts->all()->count() > 1) {
+            return redirect()->route('accounts.index');
+        }
 
         $this->forgetForbiddenPage($request, $user);
 

@@ -81,6 +81,12 @@ Route::middleware('guest')->group(function () {
     });
 });
 
+// Someone in several SACCOs goes from one to another
+Route::middleware('auth')->controller(\App\Http\Controllers\Auth\MyAccountsController::class)->prefix('my-accounts')->name('accounts.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/{id}', 'open')->name('open');
+});
+
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
 
 // ==================== PROFILE ROUTES (Common for all authenticated users) ====================
@@ -96,6 +102,7 @@ Route::middleware('auth')->prefix('profile')->name('profile.')->group(function (
 
 // Dashboard redirect based on role
 Route::middleware('auth')->get('/dashboard', function () {
+    session()->reflash(); // a message for the next page is still there after this redirect
     $user = Auth::user();
 
     if ($user->hasRole('admin')) {

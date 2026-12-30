@@ -18,6 +18,8 @@ use Illuminate\Validation\ValidationException;
  */
 class LoginService
 {
+    public function __construct(private MyAccounts $accounts) {}
+
     private const MAX_PER_MINUTE = 5;
 
     // A PIN has only 10,000 values, so accounts with one get a longer block too
@@ -29,7 +31,7 @@ class LoginService
      */
     public function attempt(string $login, string $secret, bool $remember): User
     {
-        // Several members of a family may share one phone number
+        // One person has an account in each SACCO, and a family may share one phone number
         $users = str_contains($login, '@')
             ? User::where('email', $login)->get()
             : User::withPhone($login)->orderBy('id')->get();
@@ -84,25 +86,26 @@ class LoginService
 
         // The secret was also tried on the other accounts with this phone number. Without
         // counting it, putting someone's number in one's own profile would let one guess their PIN.
-        $signedIn = $matches->count() === 1 ? $matches->first() : null;
-        $tried = $open->reject(fn (User $user) => $user->is($signedIn))->map(fn (User $user) => $this->key($user->email))->all();
+        $tried = $open->reject(fn (User $user) => $matches->contains($user))->map(fn (User $user) => $this->key($user->email))->all();
         foreach ($users->isEmpty() ? $keys : $tried as $key) {
             RateLimiter::hit("{$key}:minute", 60);
             RateLimiter::hit("{$key}:hour", 3600);
         }
 
-        // Same phone number and same PIN: only the e-mail address tells them apart
-        if (! $signedIn) {
-            $this->refuse(__($matches->isEmpty() ? 'lg_bad_credentials' : 'lg_shared_phone'));
+        if ($matches->isEmpty()) {
+            $this->refuse(__('lg_bad_credentials'));
         }
+        $matches->each(fn (User $user) => $this->unblock($user));
 
-        $user = $signedIn;
-        $this->unblock($user);
-
-        if ($user->status !== 'active') {
+        $active = $matches->where('status', 'active');
+        if ($active->isEmpty()) {
             $this->refuse(__('lg_inactive'));
         }
 
+        // Same number and same code in several SACCOs: the person then chooses one of them
+        $usable = $active->filter(fn (User $user) => MyAccounts::isOpen($user));
+        $user = $usable->first() ?? $active->first();
+        $this->accounts->remember($usable);
         Auth::login($user, $remember);
 
         return $user;

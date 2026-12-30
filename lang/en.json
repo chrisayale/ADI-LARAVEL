@@ -810,7 +810,6 @@
     "request_sacco_id": "Request number",
     "request_sacco_name": "FC name",
     "lg_login": "Email address or phone number",
-    "lg_shared_phone": "Several accounts have this number and the same code. Sign in with your email address.",
     "msg_guarantor_approved": "Guarantor approved.",
     "msg_guarantor_rejected": "Guarantor rejected.",
     "msg_document_verified": "Document verified.",
@@ -4022,5 +4021,9 @@
     "tn_hands": "Number of hands",
     "tn_my_hands": "You have :count hands: you pay :amount per round and receive :count times.",
     "wa_bot_hand": "hand :number",
-    "tn_hands_short": "Hands"
+    "tn_hands_short": "Hands",
+    "ma_title": "Which FC do you want to open?",
+    "ma_intro": "Your number and your code open several accounts. Each FC keeps its own savings, loans and groups.",
+    "ma_sign_in_again": "To open this other account, sign out, then enter its code.",
+    "pn_email_taken": "This email is already used. If the person is also in another FC, leave the email empty: they sign in with their phone."
 }

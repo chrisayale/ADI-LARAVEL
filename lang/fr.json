@@ -811,7 +811,6 @@
     "request_sacco_id": "Numéro de la demande",
     "request_sacco_name": "Nom de la FC",
     "lg_login": "Adresse e-mail ou téléphone",
-    "lg_shared_phone": "Plusieurs comptes ont ce numéro et le même code. Connectez-vous avec votre adresse e-mail.",
     "msg_guarantor_approved": "Garant approuvé.",
     "msg_guarantor_rejected": "Garant rejeté.",
     "msg_document_verified": "Document vérifié.",
@@ -4023,5 +4022,9 @@
     "tn_hands": "Nombre de mains",
     "tn_my_hands": "Vous avez :count mains : vous cotisez :amount par tour et recevez :count fois.",
     "wa_bot_hand": "main :number",
-    "tn_hands_short": "Mains"
+    "tn_hands_short": "Mains",
+    "ma_title": "Dans quelle FC voulez-vous entrer ?",
+    "ma_intro": "Votre numéro et votre code ouvrent plusieurs comptes. Chaque FC garde son épargne, ses crédits et ses groupes à part.",
+    "ma_sign_in_again": "Pour ouvrir cet autre compte, déconnectez-vous puis entrez son code.",
+    "pn_email_taken": "Cet e-mail est déjà utilisé. Si la personne est aussi dans une autre FC, laissez l’e-mail vide : elle se connecte avec son téléphone."
 }

@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -59,7 +60,7 @@ class ProfileController extends Controller
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
             'phone_number' => 'nullable|string|max:20',
             'address' => 'nullable|string',
-            'national_id' => 'nullable|string|unique:users,national_id,' . $user->id,
+            'national_id' => ['nullable', 'string', Rule::unique('users', 'national_id')->ignore($user->id)->where('sacco_id', $user->sacco_id)],
             'next_of_kin_name' => 'nullable|string|max:255',
             'next_of_kin_phone' => 'nullable|string|max:20',
             'next_of_kin_relationship' => 'nullable|string|max:100',

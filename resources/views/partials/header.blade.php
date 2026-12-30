@@ -208,6 +208,8 @@
                                             <i class="fas fa-building me-1"></i>{{ __('no_sacco_assigned') }}
                                         </small>
                                         @endif
+                                        @elseif(auth()->user()?->sacco)
+                                        <small class="text-primary fw-medium d-block mt-1"><i class="fas fa-building me-1"></i>{{ auth()->user()->sacco->name }}</small>
                                         @endif
                                     </div>
                                 </div>
@@ -219,6 +221,11 @@
     <i class="fas fa-user me-2 text-muted"></i>{{ __('my_profile') }}
 </a>
                         </li>
+                        @if (auth()->check() && app(\App\Services\MyAccounts::class)->all()->count() > 1)
+                        <li>
+                            <a class="dropdown-item py-2" href="{{ route('accounts.index') }}"><i class="fas fa-exchange-alt me-2 text-muted"></i>{{ __('switch_sacco') }}</a>
+                        </li>
+                        @endif
                         <li data-install-box>
                             <button type="button" class="dropdown-item py-2" data-install><i class="fas fa-mobile-screen me-2 text-muted"></i>{{ __('ap_install') }}</button>
                         </li>

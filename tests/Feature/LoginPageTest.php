@@ -190,9 +190,8 @@ class LoginPageTest extends TestCase
         $this->assertAuthenticatedAs($second);
         $this->post('/logout');
 
-        // The password is the same for both: only the e-mail address can tell
-        $this->tryLogin('secret-123', '0970000001')->assertSessionHasErrors(['email' => __('lg_shared_phone')]);
-        $this->assertGuest();
+        // The password is the same for both: the person chooses
+        $this->tryLogin('secret-123', '0970000001')->assertRedirect(route('accounts.index'));
     }
 
     public function test_errors_by_phone_and_by_email_are_counted_together(): void

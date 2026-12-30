@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class CollectorMemberController extends Controller
 {
@@ -74,7 +75,8 @@ class CollectorMemberController extends Controller
             'phone_number' => [
                 'required',
                 'regex:/^\+[0-9]{12}$/',
-                'unique:users,phone_number',
+                // The same person may be a member of another SACCO
+                Rule::unique('users', 'phone_number')->where('sacco_id', $saccoId),
             ],
             'email' => 'nullable|email|max:255|unique:users,email',
             'zone_id' => [
@@ -93,12 +95,12 @@ class CollectorMemberController extends Controller
             'birth_date' => 'nullable|date|before:today',
             'gender' => 'nullable|in:male,female,other',
             'id_document_type' => 'nullable|in:cnip,passport,permit',
-            'id_document_number' => 'nullable|string|max:50|unique:users,id_document_number',
+            'id_document_number' => ['nullable', 'string', 'max:50', Rule::unique('users', 'id_document_number')->where('sacco_id', $saccoId)],
         ], [
             'phone_number.required' => 'Le numéro de téléphone est obligatoire.',
             'phone_number.regex' => __('pn_phone_wrong'),
             'phone_number.unique' => 'Ce numéro de téléphone est déjà utilisé.',
-            'email.unique' => 'Cet email est déjà utilisé.',
+            'email.unique' => __('pn_email_taken'),
             'email.email' => 'Format d\'email invalide.',
             'zone_id.required' => 'La zone est obligatoire.',
             'zone_id.exists' => 'Zone invalide.',

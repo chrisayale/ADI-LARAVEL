@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Admin\Concerns;
 
+use App\Models\Sacco;
 use App\Models\User;
+use App\Support\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -24,6 +26,8 @@ trait SavesPeople
         }
 
         $unique = fn (string $column) => Rule::unique('users', $column)->ignore($user?->id);
+        // The same person may be in another SACCO, with the same identity document
+        $saccoId = $user ? $user->sacco_id : (TenantContext::id() ?? $request->user()->sacco_id ?? Sacco::default()->id);
         $phone = ['required', 'string', 'regex:/^\+[0-9]{12}$/'];
         $byPin = $request->input('auth_method') === 'pin';
         // Choosing the other way to sign in without giving its code would lock the person out
@@ -34,7 +38,7 @@ trait SavesPeople
             'email' => ['nullable', 'string', 'email', 'max:255', $unique('email')],
             'phone_number' => $phone,
             'address' => 'required|string',
-            'national_id' => ['required', 'string', $unique('national_id')],
+            'national_id' => ['required', 'string', $unique('national_id')->where('sacco_id', $saccoId)],
             'gender' => 'nullable|in:male,female,other',
             'membership_number' => ['nullable', 'string', $unique('membership_number')],
             'membership_date' => 'nullable|date',
@@ -50,7 +54,7 @@ trait SavesPeople
         ] + ($byPin
             ? ['pin' => [$needed ? 'required' : 'nullable', 'string', 'digits:4', 'confirmed']]
             : ['password' => [$needed ? 'required' : 'nullable', 'string', 'min:8', 'confirmed']]),
-            ['phone_number.regex' => __('pn_phone_wrong'), 'next_of_kin_phone.regex' => __('pn_phone_wrong')]);
+            ['email.unique' => __('pn_email_taken'), 'phone_number.regex' => __('pn_phone_wrong'), 'next_of_kin_phone.regex' => __('pn_phone_wrong')]);
 
         if ($validator->fails()) {
             throw new HttpResponseException(redirect()->back()->withErrors($validator)
