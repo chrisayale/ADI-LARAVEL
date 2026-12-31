@@ -503,6 +503,45 @@ class WhatsAppTest extends TestCase
         $this->assertSame(2, $told($second));
     }
 
+    public function test_a_treasurer_who_writes_situation_gets_the_loans_of_the_fc(): void
+    {
+        $this->staffWithPhones();
+        $treasurer = $this->users['treasurer'];
+        $phone = $treasurer->phone_number;
+        $this->loan->repayments()->where('installment_number', 1)->update(['due_date' => today()->subDays(2)->toDateString()]);
+        $asked = $this->createLoan();
+        DB::table('loan_applications')->where('id', $asked->id)->update(['status' => 'under_verification']);
+        $far = Sacco::forceCreate(['name' => 'SACCO Z', 'code' => 'TZ0001', 'status' => 'active']);
+        DB::table('loan_applications')->where('id', $this->createLoan()->id)->update(['sacco_id' => $far->id, 'user_id' => $this->member('Voisin Ailleurs', '+243970000064', $far)->id]);
+
+        $this->assertStringContainsString('Écrivez *SITUATION*', $this->write('Bonjour', $phone));
+        $answer = $this->write('Situation de crédit !', $phone);
+        foreach (['SACCO A', 'Crédits en cours : *1*', 'Reste à payer : *12 100 CDF*', 'Pénalités : 1 000 CDF', 'Demandes à vérifier : 1', $asked->application_number, 'Amina Kabuya',
+            'En retard : 1 échéance(s), 3 700 CDF, depuis le ' . today()->subDays(2)->format('d/m/Y'), 'Prochaine échéance : le ' . today()->addDays(2)->format('d/m/Y')] as $text) {
+            $this->assertStringContainsString($text, $answer);
+        }
+        $this->assertStringNotContainsString('Voisin', $answer);
+        $this->assertStringNotContainsString('wa_', $answer);
+
+        // Nobody else gets it, nor a treasurer whose account is closed
+        $this->assertStringNotContainsString('Crédits en cours', $this->write('situation') . $this->write('situation', $this->users['collector']->phone_number) . $this->write('situation', '+243970000099'));
+        $treasurer->forceFill(['status' => 'inactive'])->save();
+        $this->assertStringNotContainsString('Crédits en cours', $this->write('situation', $phone));
+    }
+
+    public function test_a_long_situation_counts_the_loans_that_do_not_fit(): void
+    {
+        $this->staffWithPhones();
+        foreach (range(1, 70) as $i) {
+            $this->createLoan();
+        }
+        $answer = $this->write('SITUATION', $this->users['treasurer']->phone_number);
+        $this->assertLessThan(7300, mb_strlen($answer));
+        $this->assertStringContainsString('Crédits en cours : *71*', $answer);
+        preg_match('/et (\d+) autres crédits/', $answer, $more);
+        $this->assertSame(71, (int) $more[1] + preg_match_all('/^\*\d+\. /m', $answer));
+    }
+
     public function test_the_last_payment_announces_the_end_of_the_loan(): void
     {
         $this->pay('treasurer', '/treasurer/repayments/process', 11100, [1, 2, 3])->assertSessionMissing('error');

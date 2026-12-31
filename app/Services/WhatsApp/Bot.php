@@ -46,6 +46,8 @@ class Bot
         'resume' => ['reprendre'],
     ];
 
+    private const SITUATION = ['situation', 'situation credit', 'situation credits', 'situation de credit', 'situation des credits'];
+
     /** On until the super admin turns it off. Notifications and codes do not depend on it. */
     public static function enabled(): bool
     {
@@ -100,7 +102,12 @@ class Bot
         if (! $enabled) {
             return ''; // STOP from someone we never wrote to
         }
-        $bosses = User::withPhone($phone)->role('boss')->where('status', 'active')->whereHas('sacco', fn ($sacco) => $sacco->where('status', 'active'))->with('sacco')->orderBy('id')->get();
+        $working = fn (string $role) => User::withPhone($phone)->role($role)->where('status', 'active')->whereHas('sacco', fn ($sacco) => $sacco->where('status', 'active'))->with('sacco')->orderBy('id')->get();
+        $bosses = $working('boss');
+        $treasurers = $working('treasurer');
+        if (in_array($word, self::SITUATION, true) && $treasurers->isNotEmpty()) {
+            return $treasurers->map(fn (User $treasurer) => app(LoanSituation::class)->now($treasurer))->implode("\n\n");
+        }
         if ($word === 'rapport' && $bosses->isNotEmpty()) {
             // Whatever the conversation was about, it goes on afterwards
             return $bosses->map(fn (User $boss) => app(EveningReports::class)->now($boss))->implode("\n\n");
@@ -121,6 +128,7 @@ class Bot
                 return $this->keep($phone, null, null, implode("\n\n", array_filter([
                     $this->employee($employees),
                     $bosses->isNotEmpty() ? $this->text('boss') : null,
+                    $treasurers->isNotEmpty() ? $this->text('treasurer') : null,
                     $isGuarantor ? $this->guarantees($phone) : null,
                 ])));
             }
