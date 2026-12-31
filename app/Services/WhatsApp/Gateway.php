@@ -57,14 +57,36 @@ class Gateway
     /** Set when WhatsApp refuses a message, until the super admin resumes. */
     public static function pausedSince(): ?Carbon
     {
-        $since = AppSetting::whereKey('whatsapp_paused')->value('value');
+        return self::since('whatsapp_paused');
+    }
+
+    /** Set when WhatsApp refuses that we write first to someone. The people who wrote to us still get their messages. */
+    public static function firstPausedSince(): ?Carbon
+    {
+        return self::since('whatsapp_first_paused');
+    }
+
+    private static function since(string $key): ?Carbon
+    {
+        $since = AppSetting::whereKey($key)->value('value');
 
         return $since ? Carbon::parse($since) : null;
     }
 
+    /** Whether we may write to people who never wrote to ADI. */
+    public function mayWriteFirst(): bool
+    {
+        if (self::firstPausedSince()) {
+            return false;
+        }
+        $limited = $this->status()['limited'] ?? null; // WhatsApp itself says until when
+
+        return ! $limited || Carbon::parse($limited)->isPast();
+    }
+
     public static function resume(): void
     {
-        AppSetting::whereKey('whatsapp_paused')->delete();
+        AppSetting::whereKey(['whatsapp_paused', 'whatsapp_first_paused'])->delete();
     }
 
     private static function pause(): SendResult
@@ -74,6 +96,15 @@ class Gateway
 
         return SendResult::Refused;
     }
+
+    private static function pauseFirst(): SendResult
+    {
+        AppSetting::updateOrCreate(['key' => 'whatsapp_first_paused'], ['value' => now()->toIso8601String()]);
+        Log::warning('WhatsApp refused a first message: only people who wrote to ADI get messages');
+
+        return SendResult::Held;
+    }
+
     public function link(): bool
     {
         return (bool) $this->post('/link')?->successful();
@@ -88,11 +119,12 @@ class Gateway
     public function send(string $phone, string $text, string $id): SendResult
     {
         // Every message we start goes through here, so the two rules have no exception
-        if (! Contacts::wrote($phone)) {
-            return SendResult::NeverWrote;
-        }
         if (self::pausedSince()) {
             return SendResult::Offline;
+        }
+        $first = ! Contacts::wrote($phone);
+        if ($first && ! $this->mayWriteFirst()) {
+            return SendResult::Held;
         }
 
         $response = $this->post('/send', ['to' => $phone, 'text' => $text, 'id' => $id]);
@@ -100,7 +132,7 @@ class Gateway
         return match ($response?->status()) {
             200 => SendResult::Sent,
             404 => SendResult::NoWhatsApp,
-            423 => self::pause(),
+            423 => $first ? self::pauseFirst() : self::pause(),
             null, 503 => SendResult::Offline,
             default => SendResult::Failed,
         };

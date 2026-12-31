@@ -11,6 +11,9 @@ class Outbox
 {
     private const MAX_ATTEMPTS = 5;
 
+    /** Messages per run (every minute) to people who never wrote to ADI: a burst of them gets the number cut off. */
+    private const FIRST_PER_RUN = 1;
+
     public function __construct(private Gateway $gateway) {}
 
     /** @return int messages sent */
@@ -22,9 +25,14 @@ class Outbox
             ->where(fn ($query) => $query->where('event_key', 'not like', 'welcome:%')->orWhere('created_at', '<', now()->subHours(StaffAccess::HOURS)))
             ->update(['status' => 'expired']);
 
-        // The others wait until the person writes to us
-        $ready = fn () => WhatsAppMessage::where('status', 'pending')->where('available_at', '<=', now())
-            ->whereIn('phone', DB::table('whatsapp_contacts')->select('phone'));
+        $first = 0; // how many more people who never wrote to us may get a message in this run
+        $ready = function () use (&$first) {
+            return WhatsAppMessage::where('status', 'pending')->where('available_at', '<=', now())
+                ->when($first <= 0, fn ($query) => $query->whereIn('phone', DB::table('whatsapp_contacts')->select('phone')));
+        };
+        if (WhatsAppMessage::where('status', 'pending')->where('available_at', '<=', now())->exists() && $this->gateway->mayWriteFirst()) {
+            $first = self::FIRST_PER_RUN;
+        }
         if (! $ready()->exists() || ! $this->gateway->connected()) {
             return 0;
         }
@@ -36,6 +44,12 @@ class Outbox
             if ($result === SendResult::Offline) {
                 break;
             }
+            if ($result === SendResult::Held) {
+                $first = 0; // it waits until sending resumes or the person writes; the others go on
+
+                continue;
+            }
+            $first -= Contacts::wrote($message->phone) ? 0 : 1;
 
             $attempts = $message->attempts + 1;
             $message->update(match (true) {

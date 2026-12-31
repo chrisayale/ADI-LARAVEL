@@ -1026,11 +1026,14 @@ public function disburse(Request $request, LoanApplication $loan)
         $updated = LoanApplication::whereIn('id', $request->loan_ids)
             ->where('status', 'pending')
             ->where('incomplete', false)
-            ->update([
+            ->get()
+            // One by one: each member is told that the request is being checked
+            ->each(fn (LoanApplication $loan) => $loan->update([
                 'treasurer_id' => $request->treasurer_id,
                 'status' => 'under_verification',
                 'assigned_at' => now()
-            ]);
+            ]))
+            ->count();
 
         return response()->json([
             'success' => true,

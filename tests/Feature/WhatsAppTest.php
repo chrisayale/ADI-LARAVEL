@@ -448,6 +448,40 @@ class WhatsAppTest extends TestCase
 
     // ---------- chatbot
 
+    public function test_the_borrower_hears_about_every_step_of_the_loan(): void
+    {
+        $loan = LoanApplication::allSaccos()->where('user_id', $this->users['member']->id)->sole();
+        $last = fn () => WhatsAppMessage::where('user_id', $loan->user_id)->latest('id')->first();
+        DB::table('loan_applications')->where('id', $loan->id)->update(['status' => 'pending', 'incomplete' => false]);
+
+        // Several requests given at once to a treasurer
+        $this->actingAs($this->users['admin'])->postJson(route('admin.loans.bulk-assign-treasurer'), ['loan_ids' => [$loan->id], 'treasurer_id' => $this->users['treasurer']->id])->assertOk();
+        $this->assertSame('under_verification', $loan->fresh()->status);
+        $this->assertStringContainsString('en cours de vérification', $last()->body);
+
+        foreach (['verified' => 'a été vérifiée', 'approved' => 'est approuvée'] as $status => $text) {
+            $loan->fresh()->update(['status' => $status]);
+            $this->assertStringContainsString($text, $last()->body);
+        }
+
+        DB::table('loan_applications')->where('id', $loan->id)->update(['status' => 'disbursed']);
+        // Every installment is paid, but not the penalty of the first one
+        $loan->repayments()->update(['amount_paid' => 3700, 'total_paid' => 3700, 'status' => 'paid']);
+        $loan->repayments()->where('installment_number', 1)->update(['penalty_amount' => 500]);
+        $loan->fresh()->update(['status' => 'completed']);
+        $this->assertStringContainsString('Il reste des pénalités', $last()->body);
+        $this->assertSame("loan:{$loan->id}:completed", $last()->event_key);
+    }
+
+    public function test_the_last_payment_announces_the_end_of_the_loan(): void
+    {
+        $this->pay('treasurer', '/treasurer/repayments/process', 11100, [1, 2, 3])->assertSessionMissing('error');
+        $loan = LoanApplication::allSaccos()->where('user_id', $this->users['member']->id)->sole();
+        $this->assertSame('completed', $loan->status);
+        $body = WhatsAppMessage::where('event_key', "loan:{$loan->id}:completed")->sole()->body;
+        $this->assertStringContainsString('Vous ne devez plus rien', $body);
+    }
+
     public function test_the_webhook_needs_the_secret(): void
     {
         $body = ['id' => '1', 'from' => self::PHONE, 'text' => '1'];

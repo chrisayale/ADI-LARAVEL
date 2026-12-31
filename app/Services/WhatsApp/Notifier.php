@@ -117,6 +117,17 @@ class Notifier
                 'amount' => self::money($loan->amount_approved ?? $loan->amount_applied),
             ]));
         }
+        if (in_array($loan->status, ['under_verification', 'verified'], true)) {
+            $this->queue($loan->user, "loan:{$loan->id}:{$loan->status}", $this->text("wa_loan_{$loan->status}", ['number' => $loan->application_number]));
+        }
+        if ($loan->status === 'completed') {
+            // Late penalties may still be owed once the installments are paid
+            $left = $loan->load('repayments')->collectionSummary()['total'];
+            $this->queue($loan->user, "loan:{$loan->id}:completed", $this->text($left > 0 ? 'wa_loan_completed_left' : 'wa_loan_completed', [
+                'number' => $loan->application_number,
+                'left' => self::money($left),
+            ]));
+        }
         if (in_array($loan->status, ['pending', 'approved', 'rejected', 'disbursed'], true)) {
             $this->guarantors($loan, "loan:{$loan->id}:{$loan->status}", "wa_g_{$loan->status}", ['amount' => self::money($loan->amount_approved ?? $loan->amount_applied)]);
         }

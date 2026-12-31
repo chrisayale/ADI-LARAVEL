@@ -34,6 +34,7 @@ class WhatsAppController extends Controller
             'messages' => $messages,
             'contacts' => DB::table('whatsapp_contacts')->whereIn('phone', $messages->pluck('phone'))->pluck('phone')->all(),
             'paused' => Gateway::pausedSince(),
+            'firstPaused' => Gateway::firstPausedSince(),
             'invite' => Contacts::link(),
         ]);
     }
@@ -86,7 +87,7 @@ class WhatsAppController extends Controller
             ? back()->with('success', __('wp_test_sent', ['phone' => $phone]))
             : back()->withErrors(['phone' => __(match ($result) {
                 SendResult::NoWhatsApp => 'wp_no_whatsapp',
-                SendResult::NeverWrote => 'wp_never_wrote',
+                SendResult::Held => 'wp_first_held',
                 SendResult::Refused => 'wp_paused_text',
                 default => 'wp_failed',
             })])->withInput();

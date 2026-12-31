@@ -31,10 +31,10 @@
 
     @error('phone') <p class="wp-error" role="alert">{{ $message }}</p> @enderror
 
-    @if ($paused)
+    @if ($paused || $firstPaused)
         <div class="sd-box" role="alert" style="border-color: #b42318">
-            <h2 style="color: #b42318">{{ __('wp_paused', ['date' => $paused->timezone(config('app.timezone'))->format('d/m/Y H:i')]) }}</h2>
-            <p style="margin: 8px 0 14px; max-width: 70ch">{{ __('wp_paused_text') }}</p>
+            <h2 style="color: #b42318">{{ __($paused ? 'wp_paused' : 'wp_first_paused', ['date' => ($paused ?? $firstPaused)->timezone(config('app.timezone'))->format('d/m/Y H:i')]) }}</h2>
+            <p style="margin: 8px 0 14px; max-width: 70ch">{{ __($paused ? 'wp_paused_text' : 'wp_first_paused_text') }}</p>
             <form method="POST" action="{{ route('super-admin.whatsapp.resume') }}" onsubmit="return confirm(@js(__('wp_resume_sure')))">@csrf<button type="submit" class="sd-btn light">{{ __('wp_resume') }}</button></form>
         </div>
     @endif
@@ -104,7 +104,7 @@
                             <td data-label="{{ __('wp_member') }}">{{ $message->user?->name ?? $message->guarantor?->name }}@if ($message->guarantor) ({{ __('guarantor') }}) @endif</td>
                             <td data-label="FC">{{ ($message->user ?? $message->guarantor?->loanApplication?->user)?->sacco?->name ?? '-' }}</td>
                             <td data-label="{{ __('wp_phone') }}">{{ $message->phone }}</td>
-                            <td data-label="{{ __('wp_result') }}"><span @class(['sd-state', 'off' => ! in_array($message->status, ['sent', 'pending'])])>{{ __($message->status === 'pending' && ! in_array($message->phone, $contacts, true) ? 'wp_msg_first' : "wp_msg_{$message->status}") }}</span></td>
+                            <td data-label="{{ __('wp_result') }}"><span @class(['sd-state', 'off' => ! in_array($message->status, ['sent', 'pending'])])>{{ __($firstPaused && $message->status === 'pending' && ! in_array($message->phone, $contacts, true) ? 'wp_msg_first' : "wp_msg_{$message->status}") }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>

@@ -7,8 +7,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The numbers that wrote to ADI. We only write to them: WhatsApp cuts off a number
- * that writes first to people who do not know it.
+ * The numbers that wrote to ADI. We also write first to the others, but slowly, and no longer
+ * once WhatsApp refuses it: it cuts off a number that insists (see Gateway::send).
  */
 class Contacts
 {
@@ -34,12 +34,12 @@ class Contacts
         return ($ours = self::ours()) ? 'https://wa.me/' . ltrim($ours, '+') . '?text=Bonjour' : null;
     }
 
-    /** @return array{link: string, share: string}|null what to pass on to someone who never wrote to ADI */
+    /** @return array{link: string, share: string}|null what to pass on to someone we cannot write to first at the moment */
     public static function invitation(?User $user): ?array
     {
         $phone = Gateway::number($user?->phone_number);
         $link = self::link();
-        if (! $phone || ! $link || ! Gateway::enabled() || self::wrote($phone)) {
+        if (! $phone || ! $link || ! Gateway::enabled() || ! Gateway::firstPausedSince() || self::wrote($phone)) {
             return null;
         }
         $text = __('wa_invite', ['name' => $user->name, 'sacco' => $user->sacco?->name ?? 'ADI', 'link' => $link], Notifier::LOCALE);
