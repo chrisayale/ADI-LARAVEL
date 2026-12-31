@@ -1113,6 +1113,8 @@
     "wp_first_held": "WhatsApp does not let ADI write first to this number at the moment. Send \"Bonjour\" from that phone first, then try again.",
     "wp_first_paused": "First messages stopped on :date",
     "wp_first_paused_text": "WhatsApp refused that ADI writes first to someone. People who already wrote to ADI still get their messages. For the others, wait at least 24 hours before resuming, or ask them to send \"Bonjour\".",
+    "wa_entrusted_title": "New loan request to check",
+    "wa_entrusted": "A loan request is entrusted to you.\n\nRequest: :loan\nMember: :name (:number)\nPhone: :phone\nAmount asked: :amount\n\nTo check it: :url",
     "wa_loan_pending": "We received your loan request :number of *:amount*. We will write to you once it is reviewed.",
     "wa_deposit_pending": "Your deposit of *:amount* is received and waits for the approval of your FC.",
     "wa_withdrawal_pending": "Your withdrawal request of *:amount* waits for the approval of your FC.",

@@ -475,9 +475,6 @@ class LoanController extends Controller
             'assigned_at' => now()
         ]);
 
-        // Create notification for treasurer
-        // You can implement notification system here
-
         return redirect()->route('admin.loans.show', $loan)
             ->with('success', __('msg_treasurer_assigned_successfully_for_verification'));
     }

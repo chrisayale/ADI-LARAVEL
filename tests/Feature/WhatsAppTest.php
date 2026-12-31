@@ -473,6 +473,36 @@ class WhatsAppTest extends TestCase
         $this->assertSame("loan:{$loan->id}:completed", $last()->event_key);
     }
 
+    public function test_the_treasurer_is_told_about_each_request_to_check(): void
+    {
+        $first = $this->users['treasurer'];
+        $first->forceFill(['phone_number' => '+243970000061'])->save();
+        $second = User::forceCreate(['name' => 'Second', 'email' => 'second@example.test', 'password' => bcrypt('x'), 'phone_number' => '+243970000062', 'status' => 'active', 'sacco_id' => $first->sacco_id])->assignRole('treasurer');
+        $loan = LoanApplication::allSaccos()->sole();
+        DB::table('loan_applications')->where('id', $loan->id)->update(['status' => 'pending', 'treasurer_id' => null, 'incomplete' => false]);
+        $told = fn (User $user) => MemberNotification::where('user_id', $user->id)->count();
+        $assign = fn (User $user) => $this->actingAs($this->users['admin'])->post("/admin/loans/{$loan->id}/assign-treasurer", ['treasurer_id' => $user->id])->assertSessionHas('success');
+
+        $assign($first);
+        $assign($first); // nothing new
+        $this->assertSame([1, 0], [$told($first), $told($second)]);
+        $body = WhatsAppMessage::where('phone', '+243970000061')->sole()->body;
+        foreach (['Nouvelle demande de crédit à vérifier', $loan->application_number, 'Amina Kabuya', '10 000 CDF', "/treasurer/verifications/{$loan->id}"] as $text) {
+            $this->assertStringContainsString($text, $body);
+        }
+        $this->assertStringNotContainsString('wa_', $body);
+        preg_match('~https?://\S+~', $body, $link);
+        $this->actingAs($first)->get($link[0])->assertOk();
+
+        $assign($second);
+        $this->actingAs($second)->post("/treasurer/verifications/{$loan->id}/reject", ['rejection_reason' => 'Dossier incomplet']);
+        $this->assertSame('pending', $loan->fresh()->status);
+        $this->assertSame([1, 1], [$told($first), $told($second)], 'sending it back tells no treasurer');
+        // Given again, several at once
+        $this->actingAs($this->users['admin'])->postJson(route('admin.loans.bulk-assign-treasurer'), ['loan_ids' => [$loan->id], 'treasurer_id' => $second->id])->assertOk();
+        $this->assertSame(2, $told($second));
+    }
+
     public function test_the_last_payment_announces_the_end_of_the_loan(): void
     {
         $this->pay('treasurer', '/treasurer/repayments/process', 11100, [1, 2, 3])->assertSessionMissing('error');

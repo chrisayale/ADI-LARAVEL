@@ -1114,6 +1114,8 @@
     "wp_first_held": "WhatsApp refuse pour le moment qu'ADI écrive en premier à ce numéro. Envoyez d'abord « Bonjour » depuis ce téléphone, puis refaites l'essai.",
     "wp_first_paused": "Premiers messages arrêtés le :date",
     "wp_first_paused_text": "WhatsApp a refusé qu'ADI écrive en premier à une personne. Celles qui ont déjà écrit à ADI reçoivent toujours leurs messages. Pour les autres, attendez au moins 24 heures avant de reprendre, ou demandez-leur d'envoyer « Bonjour ».",
+    "wa_entrusted_title": "Nouvelle demande de crédit à vérifier",
+    "wa_entrusted": "Une demande de crédit vous est confiée.\n\nDemande : :loan\nMembre : :name (:number)\nTéléphone : :phone\nMontant demandé : :amount\n\nPour la vérifier : :url",
     "wa_loan_pending": "Votre demande de crédit :number de *:amount* est bien reçue. Nous vous écrirons dès qu'elle sera étudiée.",
     "wa_deposit_pending": "Votre dépôt de *:amount* est reçu et attend la validation de votre FC.",
     "wa_withdrawal_pending": "Votre demande de retrait de *:amount* attend la validation de votre FC.",

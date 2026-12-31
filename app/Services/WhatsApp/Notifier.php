@@ -43,6 +43,7 @@ class Notifier
         SavingsTransaction::updated(fn ($model) => $model->wasChanged('status') ? $announce('savings', $model) : null);
         LoanApplication::created(fn ($model) => $announce('loan', $model));
         LoanApplication::updated(fn ($model) => $model->wasChanged(['status', 'incomplete']) ? $announce('loan', $model) : null);
+        LoanApplication::updated(fn ($model) => $model->wasChanged('treasurer_id') && $model->treasurer_id && $model->status === 'under_verification' ? $announce('entrusted', $model) : null);
         // A new member gets the role after the account: the pages that create one call welcome()
         User::updated(fn ($model) => $model->wasChanged('status') && $model->status === 'active' ? $announce('welcome', $model) : null);
         User::updated(fn ($model) => $model->wasChanged(['phone_number', 'password', 'pin_code']) ? $announce('renewWelcome', $model) : null);
@@ -131,6 +132,28 @@ class Notifier
         if (in_array($loan->status, ['pending', 'approved', 'rejected', 'disbursed'], true)) {
             $this->guarantors($loan, "loan:{$loan->id}:{$loan->status}", "wa_g_{$loan->status}", ['amount' => self::money($loan->amount_approved ?? $loan->amount_applied)]);
         }
+    }
+
+    /** Tells the treasurer, on the site and on WhatsApp, that a loan request waits for their check. */
+    public function entrusted(LoanApplication $loan): void
+    {
+        // The WhatsApp message follows from the notification
+        MemberNotification::create([
+            'user_id' => $loan->treasurer_id,
+            'sender_id' => auth()->id(),
+            'sacco_id' => $loan->sacco_id,
+            'title' => $this->text('wa_entrusted_title'),
+            'message' => $this->text('wa_entrusted', [
+                'loan' => $loan->application_number,
+                'name' => $loan->user?->name ?? '-',
+                'number' => $loan->user?->membership_number ?? '-',
+                'phone' => $loan->user?->phone_number ?: '-',
+                'amount' => self::money($loan->amount_applied),
+                'url' => route('treasurer.verifications.show', $loan),
+            ]),
+            'type' => 'loan_update',
+            'data' => [],
+        ]);
     }
 
     /** The account is open. Never the PIN or the password: they are given by hand. */
