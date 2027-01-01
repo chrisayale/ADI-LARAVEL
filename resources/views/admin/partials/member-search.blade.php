@@ -7,6 +7,13 @@
     .ms-form input { width: 100%; height: 50px; padding: 0 16px; border: 1px solid #8b9a91; border-radius: 10px; font-size: 1.05rem; }
     .ms-form input:focus { outline: 3px solid #8ed60a; outline-offset: 1px; }
     .ms-form .sd-btn { min-height: 50px; }
+    .ms-form > .ms-field { position: relative; }
+    .ms-suggest { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; max-height: 380px; margin: 0; padding: 6px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 14px 34px rgba(6, 61, 38, .2); }
+    .ms-suggest[hidden] { display: none; }
+    .ms-suggest [role=option] { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+    .ms-suggest [aria-selected=true], .ms-suggest [role=option]:hover { background: #eef7dd; }
+    .ms-suggest [role=option] > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .ms-suggest .la-sub { display: block; }
+    .ms-suggest p { margin: 0; padding: 10px; color: var(--muted); }
     .ms-list { list-style: none; margin: 18px 0 0; padding: 0; }
     .ms-list li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
     .ms-list li > div { flex: 1; }
@@ -34,7 +41,9 @@
         @if ($action !== 'admin.cards.create' && $member->card?->state() === 'expired')<p class="ms-note ul-none" role="status">{{ __('mk_expired_since', ['date' => $member->card->expires_at->format('d/m/Y')]) }}</p>@endif
     @else
         <form class="ms-form" id="member-search" method="GET" action="{{ route($action) }}" role="search">
-            <div><label for="search">{{ __('ms_label') }}</label><input type="search" id="search" name="search" value="{{ $search }}" maxlength="100" required autofocus autocomplete="off" placeholder="{{ __('ms_hint') }}"></div>
+            <div class="ms-field"><label for="search">{{ __('ms_label') }}</label><input type="search" id="search" name="search" value="{{ $search }}" maxlength="100" required autofocus autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ms-suggest" placeholder="{{ __('ms_hint') }}">
+                <div class="ms-suggest" id="ms-suggest" role="listbox" aria-label="{{ __('ms_suggest') }}" hidden></div>
+                <span class="visually-hidden" id="ms-status" role="status"></span></div>
             <button type="submit" class="sd-btn"><i class="fas fa-search" aria-hidden="true"></i>{{ __('ms_find') }}</button>
             <button type="button" class="sd-btn light" data-bs-toggle="modal" data-bs-target="#scan-modal"><i class="fas fa-qrcode" aria-hidden="true"></i>{{ __('ms_scan') }}</button>
         </form>
@@ -76,6 +85,61 @@
                 }, {{ Js::from(['photo' => __('lf_scan_photo'), 'photoError' => __('lf_scan_photo_error'), 'cameraError' => __('lf_scan_error')]) }});
             });
             modal.addEventListener('hidden.bs.modal', () => { if (scanner) scanner.clear(); scanner = null; });
+        })();
+
+        // Members offered while the name is typed; without an answer, the "Find" button still works
+        (function () {
+            const form = document.getElementById('member-search'), input = form.elements.search, list = document.getElementById('ms-suggest'), status = document.getElementById('ms-status');
+            const text = {{ Js::from(['none' => __('ms_suggest_none'), 'more' => __('ms_suggest_more'), 'found' => __('ms_suggest')]) }};
+            let options = [], current = -1, timer = null, asked = null;
+
+            const element = (tag, className, content) => { const made = document.createElement(tag); made.className = className; made.textContent = content; return made; };
+            const initials = (name) => name.trim().split(/[\s-]+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('');
+            function close() { clearTimeout(timer); if (asked) asked.abort(); list.hidden = true; current = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+            function mark(index) {
+                current = index;
+                options.forEach((option, i) => option.setAttribute('aria-selected', i === index));
+                if (index < 0) { input.removeAttribute('aria-activedescendant'); return; }
+                input.setAttribute('aria-activedescendant', options[index].id); options[index].scrollIntoView({ block: 'nearest' });
+            }
+            function show(answer) {
+                options = answer.people.map((person, i) => {
+                    const option = element('div', '', ''), words = document.createElement('div');
+                    let face = element('span', 'ul-face', initials(person.name));
+                    if (person.photo) { face = element('img', 'ul-face', ''); face.src = person.photo; face.alt = ''; } else face.setAttribute('aria-hidden', 'true');
+                    words.append(element('strong', '', person.name), element('span', 'la-sub', person.details));
+                    option.append(face, words); option.id = `ms-option-${i}`; option.dataset.url = person.url;
+                    option.setAttribute('role', 'option'); option.setAttribute('aria-selected', 'false');
+                    return option;
+                });
+                list.replaceChildren(...options);
+                if (!options.length) list.append(element('p', '', text.none)); else if (answer.more) list.append(element('p', '', text.more));
+                status.textContent = options.length ? `${text.found} : ${options.length}` : text.none;
+                list.hidden = false; list.scrollTop = 0; input.setAttribute('aria-expanded', 'true'); mark(-1);
+            }
+            async function ask() {
+                const typed = input.value.trim(), request = asked = new AbortController();
+                try {
+                    const answer = await fetch(`${form.action}?suggest=${encodeURIComponent(typed)}`, { signal: request.signal, headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (!answer.ok) throw new Error(answer.status);
+                    const people = await answer.json();
+                    if (asked === request && input.value.trim() === typed) show(people);
+                } catch (error) { if (error.name !== 'AbortError') close(); }
+            }
+            input.addEventListener('input', () => {
+                clearTimeout(timer); if (asked) asked.abort();
+                if (input.value.trim().replace(/^[#\s]+/, '').length < 2) close(); else timer = setTimeout(ask, 200);
+            });
+            input.addEventListener('keydown', (event) => {
+                if (list.hidden) return;
+                if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && options.length) { event.preventDefault(); mark(event.key === 'ArrowDown' ? (current + 1) % options.length : (current <= 0 ? options.length : current) - 1); }
+                else if (event.key === 'Enter' && current >= 0) { event.preventDefault(); location.href = options[current].dataset.url; }
+                else if (event.key === 'Escape') { event.preventDefault(); close(); }
+            });
+            list.addEventListener('mousedown', (event) => event.preventDefault()); // the field keeps the focus
+            list.addEventListener('click', (event) => { const option = event.target.closest('[role=option]'); if (option) location.href = option.dataset.url; });
+            input.addEventListener('blur', close);
+            form.addEventListener('submit', close);
         })();
     </script>
     @endpush
