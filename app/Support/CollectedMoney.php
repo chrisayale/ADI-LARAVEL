@@ -9,7 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** The money of the members received by one person, or by everyone in the SACCO: repayments of loans, deposits of savings and membership cards. */
+/** The money of the members received by one person, or by everyone in the SACCO: repayments of loans, deposits of savings, membership cards and repayment booklets. */
 class CollectedMoney
 {
     public function __construct(private ?User $person = null)
@@ -20,7 +20,7 @@ class CollectedMoney
     public function since(?string $date = null): float
     {
         return (float) $this->payments('loan_repayment')->when($date, fn ($query) => $query->whereDate('payment_date', '>=', $date))->sum('amount')
-            + (float) $this->payments('card_fee')->when($date, fn ($query) => $query->whereDate('payment_date', '>=', $date))->sum('amount')
+            + (float) $this->payments(...PaymentTransaction::FEES)->when($date, fn ($query) => $query->whereDate('payment_date', '>=', $date))->sum('amount')
             + (float) $this->savings('deposit')->when($date, fn ($query) => $query->whereDate('transaction_date', '>=', $date))->sum('amount');
     }
 
@@ -32,7 +32,7 @@ class CollectedMoney
             'repaid' => $sum($this->payments('loan_repayment'), 'payment_date'),
             'saved' => $sum($this->savings('deposit'), 'transaction_date'),
             'withdrawn' => $sum($this->savings('withdrawal'), 'transaction_date'),
-            'cards' => $sum($this->payments('card_fee'), 'payment_date'),
+            'cards' => $sum($this->payments(...PaymentTransaction::FEES), 'payment_date'),
         ];
 
         return $sums + ['net' => $sums['repaid'] + $sums['saved'] + $sums['cards'] - $sums['withdrawn']];
@@ -58,17 +58,17 @@ class CollectedMoney
     /** The last operations recorded, whatever their kind; with links to the pages of $area: admin, collector or treasurer. */
     public function latest(int $count = 10, string $area = 'admin'): Collection
     {
-        $payments = PaymentTransaction::completed()->whereIn('payment_type', ['loan_repayment', 'card_fee'])->when($this->person, fn ($query) => $query->where('recorded_by', $this->person->id))->with('user')->latest()->limit($count)->get()
-            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->payment_date, 'member' => $row->user, 'kind' => $row->payment_type === 'card_fee' ? 'mk_payment' : 'pn_repayment', 'out' => false, 'amount' => $row->amount, 'status' => 'approved', 'link' => route(['admin' => 'admin.payments.receipt', 'collector' => 'collector.payments.receipt', 'treasurer' => 'treasurer.repayments.receipt'][$area], $row)]);
+        $payments = PaymentTransaction::completed()->whereIn('payment_type', ['loan_repayment', ...PaymentTransaction::FEES])->when($this->person, fn ($query) => $query->where('recorded_by', $this->person->id))->with('user')->latest()->limit($count)->get()
+            ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->payment_date, 'member' => $row->user, 'kind' => ['card_fee' => 'mk_payment', 'booklet_fee' => 'bkt_title'][$row->payment_type] ?? 'pn_repayment', 'out' => false, 'amount' => $row->amount, 'status' => 'approved', 'link' => route(['admin' => 'admin.payments.receipt', 'collector' => 'collector.payments.receipt', 'treasurer' => 'treasurer.repayments.receipt'][$area], $row)]);
         $savings = SavingsTransaction::query()->when($this->person, fn ($query) => $query->where('recorded_by', $this->person->id))->with('user')->latest()->limit($count)->get()
             ->map(fn ($row) => (object) ['at' => $row->created_at, 'date' => $row->transaction_date, 'member' => $row->user, 'kind' => $row->transaction_type, 'out' => $row->transaction_type === 'withdrawal', 'amount' => $row->amount, 'status' => $row->status, 'link' => $area === 'collector' ? null : route("{$area}.savings.show", $row)]);
 
         return $payments->concat($savings)->sortByDesc('at')->take($count)->values();
     }
 
-    private function payments(string $type)
+    private function payments(string ...$types)
     {
-        return PaymentTransaction::completed()->where('payment_type', $type)->when($this->person, fn ($query) => $query->where('recorded_by', $this->person->id));
+        return PaymentTransaction::completed()->whereIn('payment_type', $types)->when($this->person, fn ($query) => $query->where('recorded_by', $this->person->id));
     }
 
     private function during($query, string $column, ?string $from, ?string $to)

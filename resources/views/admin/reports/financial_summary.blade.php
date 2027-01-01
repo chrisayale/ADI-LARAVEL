@@ -51,12 +51,12 @@
         <h2>{{ __('rt_months') }}</h2>
         <p class="ul-count">{{ __('rt_net') }} : {{ mb_strtolower(__('rt_net_help')) }}</p>
         <table class="la-table rp-table">
-            <thead><tr><th>{{ __('rt_month') }}</th><th class="num">{{ __('ad_deposits') }}</th><th class="num">{{ __('ad_withdrawals') }}</th><th class="num">{{ __('rt_lent') }}</th><th class="num">{{ __('rt_received') }}</th><th class="num">{{ __('mk_title') }}</th><th class="num">{{ __('rt_net') }}</th></tr></thead>
+            <thead><tr><th>{{ __('rt_month') }}</th><th class="num">{{ __('ad_deposits') }}</th><th class="num">{{ __('ad_withdrawals') }}</th><th class="num">{{ __('rt_lent') }}</th><th class="num">{{ __('rt_received') }}</th><th class="num">{{ __('db_cards') }}</th><th class="num">{{ __('rt_net') }}</th></tr></thead>
             <tbody>
                 @foreach ([...$months, ['label' => __('rt_total'), 'deposits' => $totals['total_deposits'], 'withdrawals' => $totals['total_withdrawals'], 'lent' => $totals['lent'], 'repaid' => $totals['repaid'], 'cards' => $totals['cards'], 'net' => $totals['net']]] as $row)
                     <tr @class(['rp-total' => $loop->last])>
                         <td data-label="{{ __('rt_month') }}"><strong>{{ ucfirst($row['label']) }}</strong></td>
-                        @foreach (['deposits' => 'ad_deposits', 'withdrawals' => 'ad_withdrawals', 'lent' => 'rt_lent', 'repaid' => 'rt_received', 'cards' => 'mk_title', 'net' => 'rt_net'] as $key => $label)
+                        @foreach (['deposits' => 'ad_deposits', 'withdrawals' => 'ad_withdrawals', 'lent' => 'rt_lent', 'repaid' => 'rt_received', 'cards' => 'db_cards', 'net' => 'rt_net'] as $key => $label)
                             <td data-label="{{ __($label) }}" @class(['num', 'la-warn' => $key === 'net' && $row[$key] < 0])><span class="money">{{ $money($row[$key]) }} CDF</span></td>
                         @endforeach
                     </tr>

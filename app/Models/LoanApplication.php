@@ -608,6 +608,12 @@ public function createRepaymentSchedule()
         return $this->belongsTo(User::class, 'disbursed_by');
     }
 
+    /** The repayment booklet in use: the last one paid. */
+    public function booklet()
+    {
+        return $this->hasOne(LoanBooklet::class)->ofMany(['id' => 'max'], fn ($query) => $query->whereNull('cancelled_at'));
+    }
+
       public function guarantors()
     {
         return $this->hasMany(LoanGuarantor::class);

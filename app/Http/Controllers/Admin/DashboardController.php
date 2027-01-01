@@ -168,7 +168,7 @@ class DashboardController extends Controller
     {
         $by = fn ($query, string $date, $from) => $query->whereDate($date, '>=', $from->toDateString())->selectRaw('recorded_by, SUM(amount) as total')->groupBy('recorded_by')->pluck('total', 'recorded_by');
         $received = function ($from) use ($by) {
-            $repaid = $by(PaymentTransaction::completed()->whereIn('payment_type', ['loan_repayment', 'card_fee']), 'payment_date', $from);
+            $repaid = $by(PaymentTransaction::completed()->whereIn('payment_type', ['loan_repayment', ...PaymentTransaction::FEES]), 'payment_date', $from);
             $saved = $by(SavingsTransaction::where('status', 'approved')->where('transaction_type', 'deposit'), 'transaction_date', $from);
 
             return $repaid->keys()->concat($saved->keys())->unique()->mapWithKeys(fn ($id) => [$id => (float) ($repaid[$id] ?? 0) + (float) ($saved[$id] ?? 0)]);

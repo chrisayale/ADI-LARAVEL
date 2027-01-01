@@ -21,7 +21,7 @@ class DailyActivity
     {
         $allSavings = fn () => SavingsTransaction::allSaccos()->where('sacco_id', $sacco->id)->whereIn('status', ['approved', 'pending']);
         $allPayments = fn () => PaymentTransaction::allSaccos()->where('sacco_id', $sacco->id)->completed()
-            ->whereIn('payment_type', ['loan_repayment', 'card_fee', 'loan_disbursement']);
+            ->whereIn('payment_type', ['loan_repayment', ...PaymentTransaction::FEES, 'loan_disbursement']);
         // The day the money moved, like the other pages, and not the day it was typed
         $savings = $allSavings()->with(['user', 'recorder'])->whereDate('transaction_date', $day)->get();
         $payments = $allPayments()->with(['user', 'recorder'])->whereDate('payment_date', $day)->get();
@@ -32,7 +32,7 @@ class DailyActivity
         $lines = [
             'deposits' => $savings->where('transaction_type', 'deposit'),
             'repayments' => $payments->where('payment_type', 'loan_repayment'),
-            'cards' => $payments->where('payment_type', 'card_fee'),
+            'cards' => $payments->whereIn('payment_type', PaymentTransaction::FEES),
             'withdrawals' => $savings->where('transaction_type', 'withdrawal'),
             'disbursements' => $payments->where('payment_type', 'loan_disbursement'),
         ];

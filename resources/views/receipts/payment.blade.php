@@ -12,6 +12,7 @@
     // Saved with the payment; receipts older than this have none
     $details = $transaction->details;
     $card = $transaction->payment_type === 'card_fee' ? $transaction->memberCard : null;
+    $booklet = $transaction->payment_type === 'booklet_fee' ? $transaction->booklet : null;
     $installment = $transaction->loanRepayment;
     // The penalty has its own line below
     $notes = $details ? trim(str_replace(__('penalty_part_of_payment', ['amount' => number_format($details['penalty'], 2)]), '', (string) $transaction->notes)) : $transaction->notes;
@@ -21,7 +22,7 @@
 <div class="sd">
     <div class="rcp-bar">
         <button type="button" class="sd-btn" onclick="window.print()">{{ __('print_receipt') }}</button>
-        <a class="sd-btn light" href="{{ $back }}">{{ __($card ? 'mk_back_card' : 'rp_collect_again') }}</a>
+        <a class="sd-btn light" href="{{ $back }}">{{ __($card ? 'mk_back_card' : ($booklet ? 'bkt_back' : 'rp_collect_again')) }}</a>
     </div>
 
     <article class="rcp">
@@ -37,9 +38,9 @@
                 'date' => $transaction->payment_date->format('d/m/Y') . ' ' . $transaction->created_at->format('H:i'),
                 'member' => $transaction->user?->name,
                 'membership_number' => $transaction->user?->membership_number,
-                'mk_what' => $card ? __("mk_reason_{$card->reason}") : null,
+                'mk_what' => $card ? __("mk_reason_{$card->reason}") : ($booklet ? __("bkt_reason_{$booklet->reason}") : null),
                 'mk_validity' => $card ? __('mk_from_to', ['from' => $card->valid_from->format('d/m/Y'), 'to' => $card->expires_at->format('d/m/Y')]) : null,
-                'rp_loan' => $installment?->loanApplication?->application_number,
+                'rp_loan' => ($booklet ?? $installment)?->loanApplication?->application_number,
                 'installment' => $details ? null : $installment?->installment_number,
                 'payment_method' => __($transaction->payment_method),
                 'reference_number' => $transaction->reference_number,

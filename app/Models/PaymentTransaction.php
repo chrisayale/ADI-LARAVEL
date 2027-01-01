@@ -43,6 +43,15 @@ class PaymentTransaction extends Model
         return $this->belongsTo(LoanRepayment::class);
     }
 
+    /** What a member buys from the FC: the membership card and the repayment booklet. */
+    public const FEES = ['card_fee', 'booklet_fee'];
+
+    /** The repayment booklet paid with this money (booklet_fee). */
+    public function booklet()
+    {
+        return $this->hasOne(LoanBooklet::class);
+    }
+
     /** The membership card paid with this money (card_fee). */
     public function memberCard()
     {

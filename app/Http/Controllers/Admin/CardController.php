@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LoanApplication;
+use App\Models\LoanBooklet;
 use App\Models\MemberCard;
 use App\Models\PaymentTransaction;
 use App\Models\User;
@@ -11,7 +13,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** The membership cards: the member pays, the card is printed, and it is paid again when it expires. */
+/**
+ * What a member buys: the membership card, printed once paid and paid again when it expires, and the
+ * repayment booklet of a loan. One payment may cover both; each has its own receipt.
+ */
 class CardController extends Controller
 {
     use Concerns\FindsMember;
@@ -57,6 +62,9 @@ class CardController extends Controller
             'reason' => MemberCard::nextReason($card),
             'expires' => MemberCard::nextExpiry($card, $settings['months']),
             'cards' => $found['member']->cards()->with(['payment.recorder', 'sacco'])->latest('id')->get(),
+            'loans' => $found['member']->loanApplications()->whereIn('status', LoanBooklet::LOANS)->with('booklet')->latest('id')->get(),
+            'booklets' => LoanBooklet::where('user_id', $found['member']->id)->with(['payment.recorder', 'loanApplication'])->latest('id')->get(),
+            'bookletPrice' => $request->user()->sacco->bookletPrice(),
         ] : []));
     }
 
@@ -64,48 +72,87 @@ class CardController extends Controller
     {
         $data = $request->validate([
             'user_id' => ['required', User::inCurrentSaccoRule()],
-            'price' => 'required|numeric',
+            'items' => 'nullable|array|min:1',
+            'items.*' => 'in:card,booklet',
+            'price' => 'nullable|numeric',
+            'booklet_price' => 'nullable|numeric',
+            'loan_id' => 'nullable|integer',
+            'booklet_lost' => 'nullable|boolean',
             'payment_method' => 'required|in:' . implode(',', self::METHODS),
             'reference_number' => 'nullable|string|max:100',
             'lost' => 'nullable|boolean',
         ]);
-        $settings = $request->user()->sacco->cardSettings();
+        $sacco = $request->user()->sacco;
+        $settings = $sacco->cardSettings();
+        $items = $data['items'] ?? ['card'];
         $stop = fn (string $message) => throw ValidationException::withMessages(['price' => $message]);
-        if (! $settings['price']) {
-            $stop(__('mk_no_price'));
+        // The page may have been open while a price was changed
+        $changed = fn (string $field, float $price) => round((float) ($data[$field] ?? 0), 2) !== round($price, 2);
+        if (in_array('card', $items, true)) {
+            $settings['price'] || $stop(__('mk_no_price'));
+            $changed('price', $settings['price']) && $stop(__('mk_price_changed'));
         }
-        // The page may have been open while the price was changed
-        if (round((float) $data['price'], 2) !== round($settings['price'], 2)) {
-            $stop(__('mk_price_changed'));
+        if (in_array('booklet', $items, true)) {
+            $changed('booklet_price', $sacco->bookletPrice()) && $stop(__('mk_price_changed'));
         }
 
-        $card = DB::transaction(function () use ($request, $data, $settings, $stop) {
-            // A second click waits here, then finds the card already paid
+        [$card, $booklet] = DB::transaction(function () use ($request, $data, $items, $settings, $sacco, $stop) {
+            // A second click waits here, then finds everything already paid
             $member = User::inCurrentSacco()->role('member')->where('status', 'active')->whereKey($data['user_id'])->lockForUpdate()->firstOrFail();
             if (! $member->membership_number) {
                 $stop(__('no_membership_number'));
             }
-            $current = $member->card;
-            $reason = MemberCard::nextReason($current) ?? $stop(__('mk_already_paid'));
-            if ($reason === 'replacement' && ! $request->boolean('lost')) {
-                $stop(__('mk_still_valid', ['date' => $current->expires_at->format('d/m/Y')]));
-            }
 
-            $number = str_pad(PaymentTransaction::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT);
-            $payment = PaymentTransaction::create([
-                'transaction_number' => 'TXN-' . date('Y') . '-' . $number, 'receipt_number' => 'RCT-' . date('Ymd') . '-' . $number,
-                'user_id' => $member->id, 'sacco_id' => $member->sacco_id, 'amount' => $settings['price'], 'payment_type' => 'card_fee',
-                'payment_method' => $data['payment_method'], 'reference_number' => $data['reference_number'] ?? null,
-                'payment_date' => now(), 'recorded_by' => $request->user()->id, 'status' => 'completed',
-            ]);
-
-            return MemberCard::create([
-                'sacco_id' => $member->sacco_id, 'user_id' => $member->id, 'payment_transaction_id' => $payment->id, 'reason' => $reason,
-                'price' => $settings['price'], 'valid_from' => today(), 'expires_at' => MemberCard::nextExpiry($current, $settings['months']),
-            ]);
+            return [
+                in_array('card', $items, true) ? $this->sellCard($request, $member, $settings, $stop) : null,
+                in_array('booklet', $items, true) ? $this->sellBooklet($request, $member, $sacco->bookletPrice(), $stop) : null,
+            ];
         });
 
-        return redirect()->route('admin.cards.create', ['user_id' => $card->user_id])->with('success', __('mk_paid_ok', ['date' => $card->expires_at->format('d/m/Y')]));
+        return redirect()->route('admin.cards.create', ['user_id' => $data['user_id']])->with('success', implode(' ', array_filter([
+            $card ? __('mk_paid_ok', ['date' => $card->expires_at->format('d/m/Y')]) : null,
+            $booklet ? __('bkt_paid_ok', ['number' => $booklet->loanApplication->application_number]) : null,
+        ])));
+    }
+
+    private function sellCard(Request $request, User $member, array $settings, \Closure $stop): MemberCard
+    {
+        $current = $member->card;
+        $reason = MemberCard::nextReason($current) ?? $stop(__('mk_already_paid'));
+        if ($reason === 'replacement' && ! $request->boolean('lost')) {
+            $stop(__('mk_still_valid', ['date' => $current->expires_at->format('d/m/Y')]));
+        }
+
+        return MemberCard::create([
+            'sacco_id' => $member->sacco_id, 'user_id' => $member->id, 'payment_transaction_id' => $this->receive($request, $member, 'card_fee', $settings['price'])->id, 'reason' => $reason,
+            'price' => $settings['price'], 'valid_from' => today(), 'expires_at' => MemberCard::nextExpiry($current, $settings['months']),
+        ]);
+    }
+
+    private function sellBooklet(Request $request, User $member, float $price, \Closure $stop): LoanBooklet
+    {
+        $loan = LoanApplication::where('user_id', $member->id)->whereIn('status', LoanBooklet::LOANS)->find($request->integer('loan_id')) ?? $stop(__('bkt_no_loan'));
+        $reason = LoanBooklet::nextReason($loan->booklet) ?? $stop(__('bkt_already_paid'));
+        if ($reason === 'replacement' && ! $request->boolean('booklet_lost')) {
+            $stop(__('bkt_still_there'));
+        }
+
+        return LoanBooklet::create([
+            'sacco_id' => $member->sacco_id, 'loan_application_id' => $loan->id, 'user_id' => $member->id, 'reason' => $reason, 'price' => $price,
+            'payment_transaction_id' => $this->receive($request, $member, 'booklet_fee', $price)->id,
+        ]);
+    }
+
+    private function receive(Request $request, User $member, string $type, float $amount): PaymentTransaction
+    {
+        $number = str_pad(PaymentTransaction::allSaccos()->withTrashed()->max('id') + 1, 6, '0', STR_PAD_LEFT);
+
+        return PaymentTransaction::create([
+            'transaction_number' => 'TXN-' . date('Y') . '-' . $number, 'receipt_number' => 'RCT-' . date('Ymd') . '-' . $number,
+            'user_id' => $member->id, 'sacco_id' => $member->sacco_id, 'amount' => $amount, 'payment_type' => $type,
+            'payment_method' => $request->payment_method, 'reference_number' => $request->reference_number,
+            'payment_date' => now(), 'recorded_by' => $request->user()->id, 'status' => 'completed',
+        ]);
     }
 
     public function settings(Request $request)
@@ -114,9 +161,11 @@ class CardController extends Controller
             'card_price' => 'required|numeric|min:1|max:10000000',
             'card_months' => 'required|integer|min:1|max:120',
             'card_warn' => 'required|integer|min:1|max:180',
-        ], [], ['card_price' => __('mk_price'), 'card_months' => __('mk_months'), 'card_warn' => __('mk_warn')]);
+            'booklet_price' => 'nullable|numeric|min:1|max:10000000',
+        ], [], ['booklet_price' => __('bkt_price'), 'card_price' => __('mk_price'), 'card_months' => __('mk_months'), 'card_warn' => __('mk_warn')]);
         $sacco = $request->user()->sacco;
-        $sacco->update(['settings' => ['card_price' => round((float) $data['card_price'], 2), 'card_months' => (int) $data['card_months'], 'card_warn' => (int) $data['card_warn']] + ($sacco->settings ?? [])]);
+        $sacco->update(['settings' => ['card_price' => round((float) $data['card_price'], 2), 'card_months' => (int) $data['card_months'], 'card_warn' => (int) $data['card_warn'],
+            'booklet_price' => round((float) ($data['booklet_price'] ?? $sacco->bookletPrice()), 2)] + ($sacco->settings ?? [])]);
 
         return redirect()->route('admin.cards.index')->with('success', __('mk_settings_ok'));
     }

@@ -122,7 +122,7 @@ class ReportController extends Controller
         $repaid = $byMonth(TenantContext::scope(PaymentTransaction::query())->completed()->where('payment_type', 'loan_repayment')->whereYear('payment_date', $year)
             ->select(SqlDate::month('payment_date'), DB::raw('SUM(amount) as repaid')));
 
-        $cards = $byMonth(TenantContext::scope(PaymentTransaction::query())->completed()->where('payment_type', 'card_fee')->whereYear('payment_date', $year)
+        $cards = $byMonth(TenantContext::scope(PaymentTransaction::query())->completed()->whereIn('payment_type', PaymentTransaction::FEES)->whereYear('payment_date', $year)
             ->select(SqlDate::month('payment_date'), DB::raw('SUM(amount) as cards')));
 
         $last = $year === now()->year ? now()->month : 12;
@@ -135,7 +135,7 @@ class ReportController extends Controller
         });
 
         if ($request->query('format') === 'csv') {
-            return $this->csv('resume-financier', $between[0], $between[1], ['rt_month', 'ad_deposits', 'ad_withdrawals', 'rt_lent', 'rt_received', 'mk_title', 'rt_net'], $months->map(fn ($row) => [$row['label'], $row['deposits'], $row['withdrawals'], $row['lent'], $row['repaid'], $row['cards'], $row['net']]));
+            return $this->csv('resume-financier', $between[0], $between[1], ['rt_month', 'ad_deposits', 'ad_withdrawals', 'rt_lent', 'rt_received', 'db_cards', 'rt_net'], $months->map(fn ($row) => [$row['label'], $row['deposits'], $row['withdrawals'], $row['lent'], $row['repaid'], $row['cards'], $row['net']]));
         }
 
         $running = fn () => TenantContext::scope(LoanApplication::query())->whereIn('status', LoanApplication::RUNNING);

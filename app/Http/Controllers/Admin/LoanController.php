@@ -279,7 +279,7 @@ class LoanController extends Controller
     /** One loan from the request to the last repayment, with what has to be done next. */
     public function show(LoanApplication $loan)
     {
-        $loan->load(['user.zone', 'treasurer', 'creator', 'verifier', 'approver', 'disburser', 'rejector', 'guarantors', 'documents.guarantor',
+        $loan->load(['user.zone', 'treasurer', 'creator', 'verifier', 'approver', 'disburser', 'rejector', 'guarantors', 'documents.guarantor', 'booklet',
             'repayments' => fn ($repayments) => $repayments->orderBy('installment_number'), 'defaulterTracking.assignedTo']);
 
         // Today's penalties (display only, nothing is saved)
@@ -293,7 +293,7 @@ class LoanController extends Controller
             'lateDays' => $firstLate ? $this->daysSince($firstLate) : 0,
             'payments' => PaymentTransaction::completed()->where('payment_type', 'loan_repayment')->whereIn('loan_repayment_id', $loan->repayments->pluck('id'))
                 ->with('recorder')->orderByDesc('payment_date')->orderByDesc('id')->get(),
-            'treasurers' => $this->activeTreasurers(),
+            'treasurers' => $this->activeTreasurers(), 'score' => \App\Support\LoanScore::of($loan),
         ]);
     }
 
@@ -342,7 +342,7 @@ class LoanController extends Controller
         // Try to find member by membership_number (which is what QR code contains)
         $member = User::inCurrentSacco()->role('member')
             ->where('status', 'active')
-            ->where('membership_number', $qrCode)
+            ->withCode($qrCode)
             ->first();
 
         if (!$member) {

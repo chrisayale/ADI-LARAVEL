@@ -122,6 +122,7 @@
                     ]])
                 @else<p>{{ __('ad_deleted') }}</p>@endif
             </section>
+            @include('admin.loans.partials.booklet')
             @include('admin.loans.partials.path')
             @if ($lateDays && $track = $loan->defaulterTracking)
                 <section class="sd-box dt-side">

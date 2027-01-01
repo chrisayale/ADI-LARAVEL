@@ -30,7 +30,7 @@ trait FindsMember
             return ['member' => null, 'candidates' => collect(), 'search' => ''];
         }
 
-        $exact = $members()->whereRaw('LOWER(membership_number) = ?', [mb_strtolower($search)])->first();
+        $exact = $members()->withCode($search)->first();
         $found = $exact ? collect([$exact]) : $members()->matching($search)->orderBy('name')->limit(12)->get();
 
         // Several people may have the same name: never choose for the administrator

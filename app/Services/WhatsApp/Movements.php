@@ -41,9 +41,10 @@ class Movements
             return;
         }
         $loan = $payment->payment_type === 'loan_repayment' ? $payment->loanRepayment?->loanApplication : null;
+        $number = $payment->payment_type === 'booklet_fee' ? $payment->booklet?->loanApplication?->application_number : $loan?->application_number;
 
         $this->tell($payment->sacco_id, "payment:{$payment->id}:{$payment->status}", $cancelled ? 'wa_move_cancelled' : "wa_move_{$payment->payment_type}", $payment->amount, $payment->user, [
-            'wa_move_loan' => $loan?->application_number,
+            'wa_move_loan' => $number,
             'wa_move_left' => $loan ? Notifier::money($loan->load('repayments')->collectionSummary()['total']) : null,
             'wa_move_receipt' => $payment->receipt_number,
             // Who cancelled is not always who recorded

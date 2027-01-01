@@ -82,6 +82,11 @@
                         @error("card_{$name}")<p class="fm-error">{{ $message }}</p>@else<p class="fm-help">{{ __("mk_{$name}_help") }}</p>@enderror
                     </div>
                 @endforeach
+                <div>
+                    <label for="booklet_price">{{ __('bkt_price') }}</label>
+                    <input class="fm-input" type="number" id="booklet_price" name="booklet_price" min="1" max="10000000" step="0.01" inputmode="decimal" required value="{{ old('booklet_price', auth()->user()->sacco->bookletPrice()) }}" @error('booklet_price') aria-invalid="true" @enderror>
+                    @error('booklet_price')<p class="fm-error">{{ $message }}</p>@else<p class="fm-help">{{ __('bkt_price_help') }}</p>@enderror
+                </div>
             </div>
             <div class="fm-send"><button type="submit" class="sd-btn"><i class="fas fa-check" aria-hidden="true"></i>{{ __('mk_save') }}</button></div>
         </form>

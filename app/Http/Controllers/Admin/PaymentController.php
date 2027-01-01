@@ -213,7 +213,7 @@ class PaymentController extends Controller
     {
         $transaction->load(['user', 'loanRepayment.loanApplication', 'recorder']);
 
-        return view('receipts.payment', ['transaction' => $transaction, 'back' => $transaction->payment_type === 'card_fee' ? route('admin.cards.create', ['user_id' => $transaction->user_id]) : route('admin.payments.collect')]);
+        return view('receipts.payment', ['transaction' => $transaction, 'back' => in_array($transaction->payment_type, PaymentTransaction::FEES, true) ? route('admin.cards.create', ['user_id' => $transaction->user_id]) : route('admin.payments.collect')]);
     }
 
     /**

@@ -163,6 +163,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::delete('/{card}', 'cancel')->name('cancel');
     });
 
+    // Repayment booklets of the loans: paid with the cards, printed here
+    Route::get('/booklets/{booklet}/pdf', [\App\Http\Controllers\Admin\BookletController::class, 'pdf'])->name('booklets.pdf');
+    Route::delete('/booklets/{booklet}', [\App\Http\Controllers\Admin\BookletController::class, 'cancel'])->name('booklets.cancel');
+
     // Business activities proposed for a new member
     Route::get('/activities', [\App\Http\Controllers\Admin\ActivityController::class, 'edit'])->name('activities.edit');
     Route::put('/activities', [\App\Http\Controllers\Admin\ActivityController::class, 'update'])->name('activities.update');

@@ -266,6 +266,15 @@ public function guaranteedLoans()
     }
 
     /** Every word must be found; a phone number is found however it is written. */
+    /** The code printed on a card (member number) or on a booklet (loan number): exactly one member. */
+    public function scopeWithCode($query, string $code)
+    {
+        $code = mb_strtolower(ltrim(trim($code), '# '));
+
+        return $query->where(fn ($query) => $query->whereRaw('LOWER(users.membership_number) = ?', [$code])
+            ->orWhereIn('users.id', LoanApplication::whereRaw('LOWER(application_number) = ?', [$code])->select('user_id')));
+    }
+
     public function scopeMatching($query, string $search)
     {
         if (preg_match('/^[\d\s+().-]+$/', $search) && strlen($digits = preg_replace('/^(00243|243|0)/', '', preg_replace('/\D/', '', $search))) >= 4) {

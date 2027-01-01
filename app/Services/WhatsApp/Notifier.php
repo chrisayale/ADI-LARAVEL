@@ -78,6 +78,14 @@ class Notifier
             return;
         }
 
+        if ($payment->payment_type === 'booklet_fee') {
+            $this->queue($payment->user, "payment:{$payment->id}", $this->text('wa_booklet_paid', [
+                'amount' => self::money($payment->amount), 'receipt' => $payment->receipt_number, 'number' => $payment->booklet->loanApplication->application_number,
+            ]));
+
+            return;
+        }
+
         $loan = $payment->payment_type === 'loan_repayment' ? $payment->loanRepayment?->loanApplication : null;
         if (! $loan) {
             return;
