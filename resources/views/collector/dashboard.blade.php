@@ -41,7 +41,7 @@
                             <tr>
                                 <td data-label="{{ __('ad_member') }}"><div><a href="{{ route('collector.members.show', $client->member) }}">{{ $client->member->name }}</a><span class="la-sub">{{ $client->member->membership_number }} · {{ $client->member->zone?->name }}</span></div></td>
                                 <td data-label="{{ __('phone') }}">@include('collector.partials.tel', ['person' => $client->member])</td>
-                                <td data-label="{{ __('pc_date') }}">@if ($client->late_days)<span class="ul-late">{{ __('lo_late_since', ['count' => $client->late_days]) }}</span>@else{{ __('pc_is_today') }}@endif</td>
+                                <td data-label="{{ __('pc_date') }}">@if ($client->late_days)<span class="ul-late">{{ __('lo_late_since', ['count' => $client->late_days]) }}</span>@include('partials.past-end', ['days' => $client->past_days])@else{{ __('pc_is_today') }}@endif</td>
                                 <td data-label="{{ __('cp_due_now') }}" class="num"><strong class="money">{{ format_amount($client->due) }} CDF</strong></td>
                                 <td><div class="la-acts"><a class="sd-btn light" href="{{ route('collector.payments.collect', ['user_id' => $client->member->id]) }}" aria-label="{{ __('pc_collect') }} {{ $client->member->name }}">{{ __('pc_collect') }}</a></div></td>
                             </tr>

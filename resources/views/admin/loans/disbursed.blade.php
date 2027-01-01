@@ -63,7 +63,7 @@
                                     @if ($sum['penalties'] > 0) <span class="la-sub la-warn">{{ __('la_penalties', ['amount' => $money($sum['penalties'])]) }}</span> @endif
                                 @endif
                             </div></td>
-                            <td data-label="{{ __('lo_state') }}">@if ($loan->late_since && in_array($loan->status, ['disbursed', 'defaulted']))<span class="sd-state off">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span>@else<span class="sd-state">{{ __('lo_on_track') }}</span>@endif</td>
+                            <td data-label="{{ __('lo_state') }}">@if ($loan->late_since && in_array($loan->status, ['disbursed', 'defaulted']))<span class="sd-state off">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span>@include('partials.past-end', ['days' => $loan->past_end_days])@else<span class="sd-state">{{ __('lo_on_track') }}</span>@endif</td>
                             <td><div class="la-acts">
                                 @if ($loan->balance == 0)
                                     <form method="POST" action="{{ route('admin.loans.mark-completed', $loan) }}" onsubmit="return confirm(@js(__('confirm_mark_completed')))">

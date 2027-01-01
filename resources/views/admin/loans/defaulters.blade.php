@@ -51,7 +51,7 @@
                                 @if ($loan->late_penalties > 0) <span class="la-sub la-warn">{{ __('la_penalties', ['amount' => $money($loan->late_penalties)]) }}</span> @endif
                             </div></td>
                             <td data-label="{{ __('ad_delay') }}"><div>
-                                <span class="sd-late">{{ __('ad_late_days', ['count' => $loan->late_days]) }}</span>
+                                <span class="sd-late">{{ __('ad_late_days', ['count' => $loan->late_days]) }}</span>@include('partials.past-end', ['days' => $loan->past_end_days])
                                 <span class="la-sub">{{ $loan->last_paid ? __('lo_last_paid', ['date' => \Carbon\Carbon::parse($loan->last_paid)->format('d/m/Y')]) : __('lo_never_paid') }}</span>
                             </div></td>
                             <td data-label="{{ __('lo_follow') }}"><div>

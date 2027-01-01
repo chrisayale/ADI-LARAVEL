@@ -22,7 +22,7 @@ trait CountsDebt
     /**
      * What these loans still owe today: "due" is everything to pay today, late amounts and penalties included.
      *
-     * @return array{paid: float, remaining: float, penalties: float, total: float, due: float, late_days: int, next: ?\Carbon\Carbon}
+     * @return array{paid: float, remaining: float, penalties: float, total: float, due: float, late_days: int, past_days: int, next: ?\Carbon\Carbon}
      */
     private function owed(Collection $loans): array
     {
@@ -33,6 +33,7 @@ trait CountsDebt
         return collect(['paid', 'remaining', 'penalties', 'total'])->mapWithKeys(fn ($key) => [$key => (float) $sums->sum($key)])->all() + [
             'due' => (float) $unpaid->filter(fn ($repayment) => $repayment->due_date <= today())->sum('collectable_amount'),
             'late_days' => $late ? (int) round($late->copy()->startOfDay()->diffInDays(today())) : 0,
+            'past_days' => $late ? (int) $loans->max('past_end_days') : 0,
             'next' => $unpaid->min('due_date'),
         ];
     }

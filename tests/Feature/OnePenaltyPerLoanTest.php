@@ -129,6 +129,51 @@ class OnePenaltyPerLoanTest extends TestCase
         }
     }
 
+    public function test_a_daily_loan_is_never_charged_more_than_thirty_days(): void
+    {
+        foreach (['2026-07-02' => 60000, '2026-07-03' => 60000, '2026-09-30' => 60000] as $day => $total) { // late since June 2
+            $this->travelTo("$day 18:00:00");
+            $this->assertEquals([$total, 0, 0], $this->penalties(), $day);
+        }
+        $this->travelTo('2026-07-01 18:00:00');
+        $this->assertEquals([58000, 0, 0], $this->penalties());
+
+        // The days already charged on a paid installment are part of the thirty
+        $this->travelTo('2026-06-12 10:00:00');
+        $this->pay('collector', self::COLLECTOR, 23700, [1])->assertSessionMissing('error');
+        $this->assertEquals([20000, 0, 0], $this->penalties());
+        $this->travelTo('2026-09-30 10:00:00');
+        $this->assertEquals([20000, 40000, 0], $this->penalties());
+
+        $total = $this->loan->fresh('repayments')->collectionSummary()['total'];
+        $this->assertEquals(2 * 3700 + 40000, $total);
+        $this->pay('collector', self::COLLECTOR, $total, [2, 3])->assertSessionMissing('error');
+        $this->assertSame('completed', $this->loan->fresh()->status);
+    }
+
+    public function test_weekly_and_monthly_loans_keep_their_penalties(): void
+    {
+        $this->loan->forceFill(['repayment_frequency' => 'weekly'])->save();
+        $this->travelTo('2027-06-01 10:00:00');
+        $this->assertEquals([2000 * 52, 0, 0], $this->penalties());
+    }
+
+    public function test_a_loan_past_its_last_date_is_marked_on_the_pages(): void
+    {
+        $this->loan->forceFill(['maturity_date' => '2026-06-04'])->save();
+        $pages = ['admin' => ['/admin/loans/defaulters', '/admin/loans/disbursed', '/admin/loans/dashboard', "/admin/loans/{$this->loan->id}"],
+            'collector' => ['/collector/dashboard', '/collector/payments/collect'], 'treasurer' => ['/treasurer/dashboard', '/treasurer/loans/assigned']];
+        foreach (['2026-06-04' => false, '2026-06-09' => true] as $day => $over) {
+            $this->travelTo("$day 10:00:00");
+            foreach ($pages as $role => $urls) {
+                foreach ($urls as $url) {
+                    $page = $this->actingAs($this->users[$role])->get($url)->assertOk()->assertDontSee('lo_past_end');
+                    $over ? $page->assertSee('Période dépassée, 5 j') : $page->assertDontSee('Période dépassée');
+                }
+            }
+        }
+    }
+
     public function test_a_treasurer_cannot_add_a_second_penalty_to_a_late_loan(): void
     {
         $this->travelTo('2026-06-07 10:00:00');

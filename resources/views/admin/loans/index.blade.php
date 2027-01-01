@@ -68,7 +68,7 @@
                                     @if ($sum['penalties'] > 0) <span class="la-sub la-warn">{{ __('la_penalties', ['amount' => $money($sum['penalties'])]) }}</span> @endif
                                 @endif
                             </div></td>
-                            <td data-label="{{ __('sd_status') }}">@if ($loan->late_since && in_array($loan->status, ['disbursed', 'defaulted']))<span class="sd-state off">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span>@else<span class="sd-state">{{ translate_status($loan->status) }}</span>@endif</td>
+                            <td data-label="{{ __('sd_status') }}">@if ($loan->late_since && in_array($loan->status, ['disbursed', 'defaulted']))<span class="sd-state off">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span>@include('partials.past-end', ['days' => $loan->past_end_days])@else<span class="sd-state">{{ translate_status($loan->status) }}</span>@endif</td>
                             <td><div class="la-acts">
 
                                 <a class="sd-btn light" href="{{ route('admin.loans.show', $loan) }}" aria-label="{{ __('open') }} {{ $loan->application_number }}">{{ __('open') }}</a>

@@ -28,7 +28,7 @@
     <div class="sd-head">
         <div>
             <h1>{{ $member?->name ?? __('ad_deleted') }}</h1>
-            <p><span class="sd-state {{ $tone }}">{{ $loan->incomplete ? __('lr_incomplete') : translate_status($loan->status) }}</span> · {{ $loan->application_number }} · {{ $loan->created_at->format('d/m/Y') }}@if ($lateDays) · <span class="ul-late">{{ __('lo_late_since', ['count' => $lateDays]) }}</span>@endif</p>
+            <p><span class="sd-state {{ $tone }}">{{ $loan->incomplete ? __('lr_incomplete') : translate_status($loan->status) }}</span> · {{ $loan->application_number }} · {{ $loan->created_at->format('d/m/Y') }}@if ($lateDays) · <span class="ul-late">{{ __('lo_late_since', ['count' => $lateDays]) }}</span>@include('partials.past-end', ['days' => $loan->past_end_days])@endif</p>
         </div>
         <a class="sd-btn light" href="{{ route($granted ? 'admin.loans.index' : 'admin.loans.applications') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ __('back_to_list') }}</a>
     </div>

@@ -61,7 +61,7 @@
                         <tr>
                             <td data-label="{{ __('ad_member') }}"><div><a href="{{ route('treasurer.loans.loan-repayments', $loan) }}">{{ $loan->user?->name ?? __('ad_deleted') }}</a><span class="la-sub">{{ $loan->application_number }}</span></div></td>
                             <td data-label="{{ __('phone') }}">@if ($loan->user)@include('collector.partials.tel', ['person' => $loan->user])@endif</td>
-                            <td data-label="{{ __('pc_date') }}">@if ($loan->owed->late_days)<span class="ul-late">{{ __('lo_late_since', ['count' => $loan->owed->late_days]) }}</span>@else{{ __('pc_is_today') }}@endif</td>
+                            <td data-label="{{ __('pc_date') }}">@if ($loan->owed->late_days)<span class="ul-late">{{ __('lo_late_since', ['count' => $loan->owed->late_days]) }}</span>@include('partials.past-end', ['days' => $loan->owed->past_days])@else{{ __('pc_is_today') }}@endif</td>
                             <td data-label="{{ __('cp_due_now') }}" class="num"><strong class="money">{{ format_amount($loan->owed->due) }} CDF</strong></td>
                             <td><div class="la-acts"><a class="sd-btn light" href="{{ route('treasurer.repayments.collect', ['user_id' => $loan->user_id]) }}" aria-label="{{ __('pc_collect') }} {{ $loan->user?->name }}">{{ __('pc_collect') }}</a></div></td>
                         </tr>

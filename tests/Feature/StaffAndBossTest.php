@@ -184,6 +184,37 @@ class StaffAndBossTest extends TestCase
         $this->assertSame(1000.0, $report(today()->format('Y-m-d'))->assertSee('Saisi ce jour pour une autre date')->viewData('report')['in']);
     }
 
+    public function test_the_staff_is_told_once_the_day_after_the_last_date(): void
+    {
+        $boss = $this->boss();
+        $stranger = $this->boss(Sacco::forceCreate(['name' => 'SACCO Z', 'code' => 'TZ0001', 'status' => 'active']), '+243970000081');
+        foreach (['collector' => 61, 'treasurer' => 62, 'admin' => 63] as $role => $end) {
+            $this->users[$role]->forceFill(['phone_number' => "+2439700000{$end}"])->save();
+        }
+        $elsewhere = User::forceCreate(['name' => 'Ailleurs', 'email' => 'z@example.test', 'password' => 'x', 'phone_number' => '+243970000065', 'status' => 'active', 'sacco_id' => $boss->sacco_id])->assignRole('collector');
+        $elsewhere->zones()->attach(Zone::forceCreate(['sacco_id' => $boss->sacco_id, 'name' => 'Zone B', 'code' => 'ZB'])->id);
+        $this->loan->forceFill(['maturity_date' => today()->addDays(3), 'apply_late_penalty' => true, 'late_penalty_amount' => 500, 'repayment_frequency' => 'daily'])->save();
+
+        $this->travel(3)->days();
+        $this->artisan('whatsapp:period-over')->assertSuccessful();
+        $this->assertSame([], $this->bodies($boss), 'the last day is not over');
+
+        $this->travel(1)->days();
+        $this->artisan('whatsapp:period-over')->assertSuccessful();
+        $this->artisan('whatsapp:period-over')->assertSuccessful();
+        foreach ([$boss, $this->users['admin'], $this->users['treasurer'], $this->users['collector']] as $person) {
+            $this->assertCount(1, $this->bodies($person));
+            foreach (['Période de remboursement dépassée', 'Crédits non soldés : *1*', 'Test member', 'Reste du crédit : 11 100 CDF', 'Amendes : 1 500 CDF', 'Total à payer : 12 600 CDF'] as $text) {
+                $this->assertStringContainsString($text, $this->bodies($person)[0]);
+            }
+        }
+        $this->assertSame([], [...$this->bodies($stranger), ...$this->bodies($elsewhere)]);
+
+        $this->travel(1)->days();
+        $this->artisan('whatsapp:period-over');
+        $this->assertCount(1, $this->bodies($boss));
+    }
+
     public function test_the_boss_reads_the_same_figures_and_changes_nothing(): void
     {
         $boss = $this->boss();

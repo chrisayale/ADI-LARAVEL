@@ -70,7 +70,7 @@
                             <td data-label="{{ __('ad_member') }}"><div>{{ $loan->user?->name ?? __('ad_deleted') }}<span class="la-sub">{{ $loan->user?->phone_number }}</span></div></td>
                             <td data-label="{{ __('la_loan') }}"><a href="{{ route('admin.loans.show', $loan) }}">{{ $loan->application_number }}</a></td>
                             <td data-label="{{ __('la_left') }}" class="num"><span class="money">{{ format_amount($loan->collectionSummary()['remaining']) }} CDF</span></td>
-                            <td data-label="{{ __('ad_delay') }}"><span class="ul-late">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span></td>
+                            <td data-label="{{ __('ad_delay') }}"><span class="ul-late">{{ __('lo_late_since', ['count' => $loan->late_days]) }}</span>@include('partials.past-end', ['days' => $loan->past_end_days])</td>
                             <td data-label="{{ __('lo_follow') }}">{{ __(($step = $loan->defaulterTracking?->status ?? 'new') === 'new' ? 'lo_not_followed' : $step) }}</td>
                         </tr>
                     @endforeach

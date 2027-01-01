@@ -699,6 +699,13 @@ public function createRepaymentSchedule()
         return $this->late_since ? (int) round(\Carbon\Carbon::parse($this->late_since)->startOfDay()->diffInDays(today())) : 0;
     }
 
+    /** Days since the last installment should have been paid, on a loan that still runs. */
+    public function getPastEndDaysAttribute(): int
+    {
+        return $this->maturity_date && in_array($this->status, self::RUNNING, true) && $this->maturity_date->lt(today())
+            ? (int) round($this->maturity_date->copy()->startOfDay()->diffInDays(today())) : 0;
+    }
+
     public function scopeActive($query)
     {
         return $query->whereIn('status', ['disbursed', 'approved']);

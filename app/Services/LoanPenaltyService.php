@@ -8,6 +8,9 @@ use Carbon\Carbon;
 
 class LoanPenaltyService
 {
+    /** Daily loans: late days charged at most on one loan, whatever its installments. Then the debt stops growing. */
+    public const MAX_DAYS = 30;
+
     /** Installments of a loan, read once per loan object. */
     private static ?\WeakMap $installments = null;
 
@@ -35,7 +38,7 @@ class LoanPenaltyService
      *
      * Each late day counts once and is carried by the oldest unpaid installment. When it
      * is paid, the next late one carries on from that day: no day is counted twice, and
-     * none is lost.
+     * none is lost. Daily loans stop at MAX_DAYS.
      *
      * @return array<int, float>
      */
@@ -50,6 +53,10 @@ class LoanPenaltyService
         $penalties = [];
         $lateSince = null;    // first due date of the current stretch of late days
         $countedUntil = null; // last late day already carried by an older installment
+        // What may still be charged, once the penalties of the paid installments are taken off
+        $room = $loan->repayment_frequency === 'daily'
+            ? max(0, $amount * self::MAX_DAYS - self::installments($loan)->where('status', 'paid')->sum('penalty_amount'))
+            : INF;
 
         foreach (self::installments($loan) as $installment) {
             $due = $installment->due_date->copy()->startOfDay();
@@ -67,7 +74,8 @@ class LoanPenaltyService
 
             if (!$isPaid) {
                 $periods = self::periods($loan, $lateSince, $end) - self::periods($loan, $lateSince, $countedUntil);
-                $penalties[$installment->id] = round($amount * max(0, $periods), 2);
+                $penalties[$installment->id] = round(min($room, $amount * max(0, $periods)), 2);
+                $room -= $penalties[$installment->id];
             }
 
             $countedUntil = $countedUntil->max($end);
