@@ -5,7 +5,7 @@ namespace App\Services\WhatsApp;
 use App\Models\LoanApplication;
 use App\Models\User;
 
-/** The loans of the FC at this moment, for a treasurer who writes SITUATION. */
+/** The loans of the FC at this moment, for the person who writes SITUATION. The requests to check are for treasurers. */
 class LoanSituation
 {
     private const MAX = 7000; // characters; the loans that do not fit are counted
@@ -32,7 +32,7 @@ class LoanSituation
             'late' => $money($loans->sum('late')),
             'penalties' => $money($loans->sum('sum.penalties')),
         ]);
-        $answer .= "\n\n" . ($toCheck->isEmpty() ? $this->text('nothing_to_check') : $this->text('to_check', ['count' => $toCheck->count()]) . "\n"
+        $answer .= ! $treasurer->hasRole('treasurer') ? '' : "\n\n" . ($toCheck->isEmpty() ? $this->text('nothing_to_check') : $this->text('to_check', ['count' => $toCheck->count()]) . "\n"
             . $toCheck->take(10)->map(fn (LoanApplication $loan) => "- {$loan->user?->name} ({$loan->application_number}) : {$money($loan->amount_applied)}")->implode("\n")
             . "\n" . route('treasurer.verifications.pending'));
 

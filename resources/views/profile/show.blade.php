@@ -139,6 +139,7 @@
         </div>
 
         <aside class="fm-side">
+            @includeWhen($user->sacco_id && $user->hasAnyRole(\App\Services\WhatsApp\Worker::ROLES) && \App\Services\WhatsApp\Gateway::enabled(), 'profile.whatsapp-work')
             <section class="sd-box dt-side">
                 @if ($missing['fields'])
                     <h2>{{ __('pf_todo', ['percent' => $missing['done']]) }}</h2>

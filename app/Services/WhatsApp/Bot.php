@@ -68,7 +68,8 @@ class Bot
         }
         Contacts::remember($phone);
         // Another robot, or someone playing: silence, or the two would talk forever
-        if (! RateLimiter::attempt("wa-bot:{$phone}", 30, fn () => true, 600)) {
+        $works = User::withPhone($phone)->where('whatsapp_work_phone', $phone)->exists();
+        if (! RateLimiter::attempt("wa-bot:{$phone}", $works ? 150 : 30, fn () => true, 600)) {
             return '';
         }
 
@@ -101,6 +102,9 @@ class Bot
         $chat = Cache::get("wa-bot:chat:{$phone}", []) + ['user' => null, 'step' => null];
         if (! $enabled) {
             return ''; // STOP from someone we never wrote to
+        }
+        if ($works && ($accounts = Worker::accounts($employees, $phone))->isNotEmpty() && ($answer = app(Worker::class)->answer($phone, $accounts, $text, $word, $members->isNotEmpty())) !== null) {
+            return $answer;
         }
         $working = fn (string $role) => User::withPhone($phone)->role($role)->where('status', 'active')->whereHas('sacco', fn ($sacco) => $sacco->where('status', 'active'))->with('sacco')->orderBy('id')->get();
         $bosses = $working('boss');
@@ -158,6 +162,16 @@ class Bot
             return $this->request($phone, $member, $chat, $text, $word);
         }
 
+        $said = $action === null && $chat['step'] === null && $text !== '' ? new Sentence($text) : null;
+        if ($said) {
+            if (in_array($word, ['merci', 'merci beaucoup', 'ok merci', 'asante', 'asante sana', 'ok', 'd accord'], true)) {
+                return $this->remember($phone, $member, null, $this->back($this->text('welcome')));
+            }
+            $action = $this->meaning($said);
+            if ($action === 'request' && $this->has($member, 'request')) {
+                return $this->startRequest($phone, $member, $said);
+            }
+        }
         if (! $this->has($member, $action)) {
             $action = 'menu';
         }
@@ -176,6 +190,21 @@ class Bot
         };
     }
 
+    /** What a member asks with a sentence. It only shows figures, or starts a question: nothing is saved here. */
+    private function meaning(Sentence $said): ?string
+    {
+        return match (true) {
+            $said->says('office') => 'contact',
+            $said->says('want') && $said->says('credit') => 'request',
+            $said->says('next') => 'next',
+            $said->says('repay') && $said->amount !== null, $said->says('history') => 'history',
+            $said->says('deposit', 'withdraw') => 'savings',
+            $said->says('question', 'late', 'credit') => 'loan',
+            $said->says('repay') => 'next',
+            default => null,
+        };
+    }
+
     /** The accounts of someone who works for a SACCO. */
     private function employee(Collection $employees): string
     {
@@ -186,7 +215,8 @@ class Bot
         ]));
 
         return $this->text('staff_hello', ['name' => strtok($employees->first()->name, ' ')]) . "\n\n" . $lines->unique()->implode("\n")
-            . ($active->isEmpty() ? '' : "\n\n" . $this->text('staff', ['url' => route('login')]));
+            . ($active->isEmpty() ? '' : "\n\n" . $this->text('staff', ['url' => route('login')])
+                . ($active->contains(fn (User $user) => $user->hasAnyRole(Worker::ROLES)) ? "\n\n" . __('wk_invite', ['url' => route('profile.show') . '#whatsapp'], Notifier::LOCALE) : ''));
     }
 
     /** 12 becomes 1️⃣2️⃣ */
@@ -207,10 +237,19 @@ class Bot
         return $answer;
     }
 
-    private function startRequest(string $phone, User $member): string
+    private function startRequest(string $phone, User $member, ?Sentence $said = null): string
     {
         if ($studied = LoanRequest::studied($member)) {
             return $this->remember($phone, $member, null, $this->back($this->text('request_studied', ['number' => $studied->application_number])));
+        }
+
+        // "Je veux un crédit de 100 000 pour 30 jours": what is already said is not asked again
+        $amount = $said && ! $said->foreign ? LoanRequest::amount((string) $said->amount) : null;
+        if ($amount && $days = LoanRequest::days((string) $said->days)) {
+            return $this->remember($phone, $member, 'loan_confirm', $this->offer($amount, $days), ['amount' => $amount, 'days' => $days]);
+        }
+        if ($amount) {
+            return $this->remember($phone, $member, 'loan_days', $this->text('request_days', ['amount' => Notifier::money($amount)] + $this->limits()), ['amount' => $amount]);
         }
 
         return $this->remember($phone, $member, 'loan_amount', $this->text('request_amount', $this->limits()));

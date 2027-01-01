@@ -94,6 +94,8 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->midd
 Route::middleware('auth')->get('/loans/documents/{document}/download', [AdminLoanController::class, 'downloadDocument'])->name('loans.download-document');
 
 Route::middleware('auth')->prefix('profile')->name('profile.')->group(function () {
+    Route::post('/whatsapp', [\App\Http\Controllers\WhatsAppWorkController::class, 'store'])->name('whatsapp.open');
+    Route::delete('/whatsapp', [\App\Http\Controllers\WhatsAppWorkController::class, 'destroy'])->name('whatsapp.close');
     Route::get('/', [ProfileController::class, 'show'])->name('show');
     Route::get('/edit', [ProfileController::class, 'edit'])->name('edit');
     Route::put('/', [ProfileController::class, 'update'])->name('update');
