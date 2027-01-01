@@ -113,6 +113,18 @@ class BookletPdf
         return round($loan->repayments->sum(fn ($one) => (float) $one->effective_amount_due), 2);
     }
 
+    /** What the member pays above the exact cost because the installments are rounded up; it is settled with them at the end. */
+    public function rounding(): float
+    {
+        $loan = $this->booklet->loanApplication;
+        if (! $loan->uses_fixed_installments || ! $loan->duration_value) {
+            return 0;
+        }
+        $exact = $loan->calculateRepayment($loan->amount_approved, 0, $loan->repayment_frequency, $loan->duration_value, $loan->amortization_method)['total_repayable'];
+
+        return max(0, round($this->total($loan) - $exact, 2));
+    }
+
     private function data(): array
     {
         $loan = $this->booklet->loanApplication;
@@ -120,13 +132,13 @@ class BookletPdf
         $rows = $this->rows();
         $total = $this->total($loan);
         $lent = (float) ($loan->amount_approved ?: $loan->amount_applied);
-        $interest = max(0, round(($loan->total_repayable > 0 ? (float) $loan->total_repayable : $total) - $lent, 2));
+        $rounding = $this->rounding();
         $score = LoanScore::of($loan);
         $photo = $member->profile_photo ? storage_path('app/public/' . $member->profile_photo) : null;
 
         return [
-            'loan' => $loan, 'member' => $member, 'sacco' => $member->sacco, 'total' => $total, 'lent' => $lent, 'interest' => $interest,
-            'rounding' => max(0, round($total - $lent - $interest, 2)),
+            'loan' => $loan, 'member' => $member, 'sacco' => $member->sacco, 'total' => $total, 'lent' => $lent, 'interest' => max(0, round($total - $lent - $rounding, 2)),
+            'rounding' => $rounding,
             'installment' => (float) ($rows->first()['amount'] ?? 0), 'rows' => $rows, 'estimated' => $this->start($loan),
             'period' => ['daily' => ['jour', 'jours', 'chaque jour'], 'weekly' => ['semaine', 'semaines', 'chaque semaine']][$loan->repayment_frequency] ?? ['mois', 'mois', 'chaque mois'],
             'score' => $score && $score['final'] ? $score : null,

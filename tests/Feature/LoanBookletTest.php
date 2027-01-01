@@ -189,6 +189,17 @@ class LoanBookletTest extends TestCase
         }
     }
 
+    public function test_the_rounding_is_never_shown_as_interest(): void
+    {
+        // As in real life: the total saved with the loan already holds the rounding
+        $this->loan->update(['amount_approved' => 250000, 'interest_rate' => 10, 'repayment_frequency' => 'daily', 'duration_value' => 30, 'amortization_method' => 'pato_ndogo', 'adjusted_daily_amount' => 9500, 'total_repayable' => 285000]);
+        $this->loan->createRepaymentSchedule();
+        $this->buy(['booklet'])->assertSessionHasNoErrors();
+        $file = new BookletPdf($this->booklet()->load('loanApplication.repayments', 'loanApplication.user.sacco', 'loanApplication.guarantors'));
+        $data = (fn () => $this->data())->call($file);
+        $this->assertEquals([250000, 25000, 10000, 285000], [$data['lent'], $data['interest'], $data['rounding'], $data['total']]);
+    }
+
     public function test_the_rating_follows_the_payments(): void
     {
         $score = fn () => LoanScore::of($this->loan->fresh()->load('repayments'));
