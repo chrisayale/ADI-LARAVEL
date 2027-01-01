@@ -542,6 +542,81 @@ class WhatsAppTest extends TestCase
         $this->assertSame(71, (int) $more[1] + preg_match_all('/^\*\d+\. /m', $answer));
     }
 
+    /** @return string[] what this person was told about the money, oldest first */
+    private function movements(User $user): array
+    {
+        return WhatsAppMessage::where('user_id', $user->id)->where('event_key', 'like', 'movement:%')->orderBy('id')->pluck('body')->all();
+    }
+
+    public function test_the_treasurer_and_the_administrator_hear_about_each_movement_of_money(): void
+    {
+        $member = $this->users['member'];
+        $this->users['treasurer']->forceFill(['phone_number' => '+243970000062'])->save();
+        $this->users['admin']->forceFill(['phone_number' => '+243970000063'])->save();
+        $this->users['collector']->forceFill(['phone_number' => '+243970000061'])->save();
+        $other = Sacco::forceCreate(['name' => 'SACCO B', 'code' => 'TB0001', 'status' => 'active']);
+        $stranger = User::forceCreate(['name' => 'Autre', 'email' => 'b@example.test', 'password' => 'x', 'phone_number' => '+243970000064', 'status' => 'active', 'sacco_id' => $other->id])->assignRole('treasurer');
+
+        // A repayment by the collector, then savings approved at once, waiting, and refused
+        $this->pay('collector', '/collector/payments/process', 3700, [1])->assertSessionMissing('error');
+        $this->saving($member, 5000);
+        $pending = $this->saving($member, 2000, 'withdrawal', 'pending');
+        $pending->forceFill(['status' => 'rejected'])->save();
+        $pending->forceFill(['notes' => 'x'])->save();
+
+        foreach (['treasurer', 'admin'] as $role) {
+            $told = $this->movements($this->users[$role]);
+            $this->assertCount(4, $told);
+            foreach (['*Remboursement reçu : 3 700 CDF*', 'Membre : Amina Kabuya (TST-member)', 'Reste à payer : 7 400 CDF', 'Reçu : RCT-', 'Enregistré par : Test collector'] as $text) {
+                $this->assertStringContainsString($text, $told[0]);
+            }
+            $this->assertStringContainsString("*Dépôt d'épargne : 5 000 CDF*", $told[1]);
+            $this->assertStringContainsString('Épargne du membre : 5 000 CDF', $told[1]);
+            $this->assertStringContainsString("*Retrait d'épargne à valider : 2 000 CDF*", $told[2]);
+            $this->assertStringContainsString("*Retrait d'épargne refusé : 2 000 CDF*", $told[3]);
+            $this->assertStringNotContainsString('wa_move', implode($told));
+        }
+        $this->assertSame([], $this->movements($stranger), 'never the money of another FC');
+        $this->assertSame([], $this->movements($this->users['collector']));
+        $this->assertSame(1, WhatsAppMessage::where('event_key', 'like', 'payment:%')->where('user_id', $member->id)->count(), 'the member still hears once');
+    }
+
+    public function test_money_going_out_and_cancelled_cards_are_movements_too(): void
+    {
+        $member = $this->users['member'];
+        $this->users['treasurer']->forceFill(['phone_number' => '+243970000062'])->save();
+        $pay = fn (string $type) => \App\Models\PaymentTransaction::forceCreate(['transaction_number' => uniqid('TXN-'), 'user_id' => $member->id, 'sacco_id' => $member->sacco_id, 'amount' => 9000, 'payment_type' => $type,
+            'payment_method' => 'cash', 'payment_date' => today(), 'receipt_number' => uniqid('RCT-'), 'recorded_by' => $this->users['admin']->id, 'status' => 'completed']);
+
+        $pay('loan_disbursement');
+        $this->actingAs($this->users['admin'])->put(route('admin.cards.settings'), ['card_price' => 5000, 'card_months' => 12, 'card_warn' => 30]);
+        auth()->user()->unsetRelation('sacco');
+        $this->post(route('admin.cards.store'), ['user_id' => $member->id, 'price' => 5000, 'payment_method' => 'cash']);
+        $this->delete(route('admin.cards.cancel', $member->fresh()->card))->assertSessionHas('success');
+        $this->loan->update(['surplus_refunded' => 1000, 'surplus_settled_at' => now(), 'surplus_settled_by' => $this->users['admin']->id]);
+        $this->loan->update(['surplus_refunded' => 1000, 'purpose' => 'x']);
+
+        $told = $this->movements($this->users['treasurer']);
+        $this->assertCount(4, $told);
+        foreach (['*Crédit décaissé : 9 000 CDF*', '*Carte de membre payée : 5 000 CDF*', '*Paiement annulé : 5 000 CDF*', '*Surplus de crédit rendu au membre : 1 000 CDF*'] as $i => $text) {
+            $this->assertStringContainsString($text, $told[$i]);
+            $this->assertStringContainsString('Enregistré par : Test admin', $told[$i]);
+        }
+    }
+
+    public function test_movements_stay_silent_for_those_who_stopped_or_left_and_share_a_number_once(): void
+    {
+        $this->users['treasurer']->forceFill(['phone_number' => '+243970000062', 'whatsapp_notifications' => false])->save();
+        $this->users['admin']->forceFill(['phone_number' => '+243970000063', 'status' => 'inactive'])->save();
+        $this->saving($this->users['member'], 100);
+        $this->assertSame(0, WhatsAppMessage::where('event_key', 'like', 'movement:%')->count());
+
+        $this->users['treasurer']->forceFill(['whatsapp_notifications' => true])->save();
+        $this->users['admin']->forceFill(['phone_number' => '0970000062', 'status' => 'active'])->save();
+        $this->saving($this->users['member'], 100);
+        $this->assertSame(1, WhatsAppMessage::where('event_key', 'like', 'movement:%')->count());
+    }
+
     public function test_the_last_payment_announces_the_end_of_the_loan(): void
     {
         $this->pay('treasurer', '/treasurer/repayments/process', 11100, [1, 2, 3])->assertSessionMissing('error');

@@ -27,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         // URL::forceScheme('https'); // Disabled - let TrustProxies handle it
 
         \App\Services\WhatsApp\Notifier::listen();
+        \App\Services\WhatsApp\Movements::listen();
 
         // View Composer for sidebar loan counts
         View::composer('partials.sidebar', function ($view) {
