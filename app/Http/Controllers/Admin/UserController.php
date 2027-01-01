@@ -12,6 +12,7 @@ use App\Models\SavingsTransaction;
 use App\Models\User;
 use App\Models\Sacco;
 use App\Models\Zone;
+use App\Support\Activities;
 use App\Support\CollectedMoney;
 use App\Support\TenantContext;
 use App\Support\ZoneFigures;
@@ -120,13 +121,15 @@ class UserController extends Controller
             'zone_id' => ['nullable', Zone::inCurrentSaccoRule()],
             'zones' => 'nullable|array',
             'zones.*' => Zone::inCurrentSaccoRule(),
-        ]);
+        ] + ($request->role === 'member' ? Activities::rules(TenantContext::get(), true) : []));
 
         $data = $this->personData($request) + match ($request->role) {
             'member' => [
                 'membership_number' => $request->membership_number ?: User::nextMembershipNumber(),
                 'membership_date' => $request->membership_date ?? now(),
                 'zone_id' => $request->zone_id,
+                'activity' => Activities::chosen($request, TenantContext::get()),
+                'birth_date' => $request->birth_date,
             ],
             'treasurer', 'collector' => [
                 'employee_id' => $request->employee_id ?: User::nextEmployeeId($request->role === 'collector' ? 'COL' : 'EMP'),
@@ -203,7 +206,7 @@ class UserController extends Controller
     {
         $fields = ['phone_number' => 'phone_number', 'address' => 'physical_address', 'national_id' => 'national_id_passport', 'next_of_kin_name' => 'next_of_kin_name'];
         if ($user->hasRole('member')) {
-            $fields += ['zone_id' => 'zone', 'pin_code' => 'pin_code'];
+            $fields += ['activity' => 'biz_activity', 'zone_id' => 'zone', 'pin_code' => 'pin_code'];
         }
         $empty = array_filter($fields, fn ($field) => blank($user->{$field}), ARRAY_FILTER_USE_KEY);
         if ($user->hasRole('collector') && $user->zones->isEmpty()) {
@@ -229,13 +232,21 @@ class UserController extends Controller
     {
         $isRequest = $user->isMembershipRequest();
         $isMember = $isRequest || $user->hasRole('member');
-        $this->checkPerson($request, $user, $isMember ? ['zone_id' => ['nullable', Zone::inCurrentSaccoRule()]] : []);
+        // Members created before this question existed may still be saved without an answer
+        $this->checkPerson($request, $user, $isMember ? ['zone_id' => ['nullable', Zone::inCurrentSaccoRule()]]
+            + Activities::rules($user->sacco, $isRequest && $request->status !== 'pending') : []);
 
         $data = $this->personData($request, $user);
         if ($isMember) {
             $data['membership_number'] = $request->membership_number ?: $user->membership_number;
             $data['membership_date'] = $request->membership_date;
             $data['zone_id'] = $request->zone_id;
+            if ($request->has('activity')) {
+                $data['activity'] = Activities::chosen($request, $user->sacco);
+            }
+            if ($request->has('birth_date')) {
+                $data['birth_date'] = $request->birth_date;
+            }
         } elseif ($user->hasAnyRole(['treasurer', 'collector'])) {
             $data['employee_id'] = $request->employee_id ?: $user->employee_id;
             $data['employment_date'] = $request->employment_date;

@@ -108,6 +108,15 @@
                     </a>
                 </li>
 
+                <!-- Business activities of the members -->
+                <li class="nav-item">
+                    <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.activities.*') ? 'active' : '' }}"
+                       href="{{ route('admin.activities.edit') }}">
+                        <i class="fas fa-store me-2" style="width: 20px; font-size: 14px;"></i>
+                        <span style="font-size: 13px;">{{ __('biz_title') }}</span>
+                    </a>
+                </li>
+
                 <!-- Membership cards -->
                 <li class="nav-item">
                     <a class="nav-link py-2 px-3 {{ request()->routeIs('admin.cards.*') ? 'active' : '' }}"

@@ -163,6 +163,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::delete('/{card}', 'cancel')->name('cancel');
     });
 
+    // Business activities proposed for a new member
+    Route::get('/activities', [\App\Http\Controllers\Admin\ActivityController::class, 'edit'])->name('activities.edit');
+    Route::put('/activities', [\App\Http\Controllers\Admin\ActivityController::class, 'update'])->name('activities.update');
+
     // Collector Management
     Route::resource('collectors', AdminCollectorController::class);
     Route::post('/collectors/{collector}/toggle-status', [AdminCollectorController::class, 'toggleStatus'])->name('collectors.toggle-status');

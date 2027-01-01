@@ -32,7 +32,7 @@ class StaffAndBossTest extends TestCase
 
     private function form(string $phone, array $more = []): array
     {
-        return $more + ['name' => 'Jean Agent', 'phone_number' => $phone, 'address' => 'Goma', 'national_id' => "ID{$phone}", 'status' => 'active', 'next_of_kin_name' => 'Paul',
+        return $more + ['activity' => 'Couture', 'name' => 'Jean Agent', 'phone_number' => $phone, 'address' => 'Goma', 'national_id' => "ID{$phone}", 'status' => 'active', 'next_of_kin_name' => 'Paul',
             'next_of_kin_phone' => '+243970000099', 'next_of_kin_relationship' => 'Frère', 'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'];
     }
 
@@ -279,7 +279,7 @@ class StaffAndBossTest extends TestCase
         $this->assertCount(3, $this->bodies($other));
 
         // The collector who adds a member already knows
-        $this->actingAs($other)->post('/collector/members', ['name' => 'Jeanne', 'phone_number' => '+243970000092', 'zone_id' => $zone->id, 'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'])->assertSessionHas('success');
+        $this->actingAs($other)->post('/collector/members', ['activity' => 'Couture', 'name' => 'Jeanne', 'phone_number' => '+243970000092', 'zone_id' => $zone->id, 'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'])->assertSessionHas('success');
         $this->assertCount(3, $this->bodies($other));
     }
 

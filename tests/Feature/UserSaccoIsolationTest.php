@@ -30,7 +30,7 @@ class UserSaccoIsolationTest extends TestCase
     private function userForm(array $changes = []): array
     {
         return $changes + [
-            'name' => 'Nouveau Membre', 'phone_number' => '+243990000009', 'address' => 'Bukavu',
+            'activity' => 'Couture', 'name' => 'Nouveau Membre', 'phone_number' => '+243990000009', 'address' => 'Bukavu',
             'national_id' => 'NID-9', 'next_of_kin_name' => 'Proche', 'next_of_kin_phone' => '+243990000008',
             'next_of_kin_relationship' => 'Parent', 'role' => 'member', 'status' => 'active',
             'auth_method' => 'password', 'password' => 'motdepasse9', 'password_confirmation' => 'motdepasse9',

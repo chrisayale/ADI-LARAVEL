@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Collector;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Support\Activities;
 use App\Models\LoanApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -92,11 +93,10 @@ class CollectorMemberController extends Controller
             'password' => 'required_if:auth_method,password|nullable|string|min:8|confirmed',
             'pin' => 'required_if:auth_method,pin|nullable|digits_between:4,4|confirmed',
             'address' => 'nullable|string|max:500',
-            'birth_date' => 'nullable|date|before:today',
             'gender' => 'nullable|in:male,female,other',
             'id_document_type' => 'nullable|in:cnip,passport,permit',
             'id_document_number' => ['nullable', 'string', 'max:50', Rule::unique('users', 'id_document_number')->where('sacco_id', $saccoId)],
-        ], [
+        ] + Activities::rules($collector->sacco, true), Activities::messages() + [
             'phone_number.required' => 'Le numéro de téléphone est obligatoire.',
             'phone_number.regex' => __('pn_phone_wrong'),
             'phone_number.unique' => 'Ce numéro de téléphone est déjà utilisé.',
@@ -162,6 +162,7 @@ class CollectorMemberController extends Controller
                 'zone_id' => $request->zone_id,
                 'address' => $request->address,
                 'birth_date' => $request->birth_date,
+                'activity' => Activities::chosen($request, $collector->sacco),
                 'gender' => $request->gender,
                 'id_document_type' => $request->id_document_type,
                 'id_document_number' => $request->id_document_number,

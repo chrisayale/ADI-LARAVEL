@@ -129,7 +129,7 @@ class CollectorPagesTest extends TestCase
 
     public function test_a_new_member_is_created_with_a_local_phone_number(): void
     {
-        $data = ['name' => 'Neema Nouvelle', 'phone_number' => '0970 000 123', 'zone_id' => $this->users['member']->zone_id, 'auth_method' => 'pin', 'pin' => '4826', 'pin_confirmation' => '1111'];
+        $data = ['activity' => 'Couture', 'name' => 'Neema Nouvelle', 'phone_number' => '0970 000 123', 'zone_id' => $this->users['member']->zone_id, 'auth_method' => 'pin', 'pin' => '4826', 'pin_confirmation' => '1111'];
 
         $this->post('/collector/members', $data)->assertSessionHasErrors('pin');
         $this->assertNull(session()->getOldInput('pin'), 'The code must not stay in the session');

@@ -220,7 +220,7 @@ class WhatsAppTest extends TestCase
 
     public function test_a_new_member_is_welcomed_once_without_the_pin(): void
     {
-        $form = ['name' => 'Grace Mbuyi', 'phone_number' => '+243970000077', 'address' => 'Goma', 'national_id' => 'N-77', 'next_of_kin_name' => 'Paul', 'next_of_kin_phone' => '+243970000078',
+        $form = ['activity' => 'Couture', 'name' => 'Grace Mbuyi', 'phone_number' => '+243970000077', 'address' => 'Goma', 'national_id' => 'N-77', 'next_of_kin_name' => 'Paul', 'next_of_kin_phone' => '+243970000078',
             'next_of_kin_relationship' => 'frère', 'role' => 'member', 'status' => 'active', 'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'];
         $this->actingAs($this->users['admin'])->post('/admin/users', $form)->assertSessionHasNoErrors()->assertSessionHas('success');
 
@@ -242,7 +242,7 @@ class WhatsAppTest extends TestCase
         // Without the link, whose signature may hold any digits
         $body = WhatsAppMessage::where('phone', '+243970000079')->sole()->body;
         $this->assertStringNotContainsString('7391', preg_replace('~https?://\S+~', '', $body), $body);
-        $this->actingAs($this->users['collector'])->post('/collector/members', ['name' => 'Jeanne', 'phone_number' => '+243970000080', 'zone_id' => $this->users['collector']->zone_id,
+        $this->actingAs($this->users['collector'])->post('/collector/members', ['activity' => 'Couture', 'name' => 'Jeanne', 'phone_number' => '+243970000080', 'zone_id' => $this->users['collector']->zone_id,
             'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'])->assertSessionHas('success');
         $this->assertSame('+243970000080', WhatsAppMessage::latest('id')->first()->phone);
     }

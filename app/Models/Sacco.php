@@ -61,6 +61,12 @@ class Sacco extends Model
         return ['price' => $price > 0 ? $price : null, 'months' => (int) ($this->settings['card_months'] ?? 12), 'warn' => (int) ($this->settings['card_warn'] ?? 30)];
     }
 
+    /** @return string[] the business activities proposed when a member is created */
+    public function activities(): array
+    {
+        return $this->settings['activities'] ?? config('activities');
+    }
+
     /** @return string[] in the order of SERVICES */
     public function services(): array
     {

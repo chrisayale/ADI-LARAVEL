@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Concerns;
 
 use App\Models\Sacco;
 use App\Models\User;
+use App\Support\Activities;
 use App\Support\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -54,7 +55,7 @@ trait SavesPeople
         ] + ($byPin
             ? ['pin' => [$needed ? 'required' : 'nullable', 'string', 'digits:4', 'confirmed']]
             : ['password' => [$needed ? 'required' : 'nullable', 'string', 'min:8', 'confirmed']]),
-            ['email.unique' => __('pn_email_taken'), 'phone_number.regex' => __('pn_phone_wrong'), 'next_of_kin_phone.regex' => __('pn_phone_wrong')]);
+            Activities::messages() + ['email.unique' => __('pn_email_taken'), 'phone_number.regex' => __('pn_phone_wrong'), 'next_of_kin_phone.regex' => __('pn_phone_wrong')]);
 
         if ($validator->fails()) {
             throw new HttpResponseException(redirect()->back()->withErrors($validator)

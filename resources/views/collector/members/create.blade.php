@@ -35,6 +35,8 @@
                         <x-field name="name" :label="__('full_name')" wide required autofocus maxlength="255" autocomplete="off" />
                         <x-field name="phone_number" type="tel" :label="__('phone_number')" :help="__('pn_phone_help')" required maxlength="30" autocomplete="off" />
                         <x-field name="zone_id" :label="__('zone')" required :value="$zones->count() === 1 ? $zones->first()->id : null" :blank="$zones->count() === 1 ? null : __('select_zone')" :options="$zones->pluck('name', 'id')" />
+                        @include('partials.activity-field', ['current' => null, 'needed' => true])
+                        <x-field name="birth_date" type="date" :label="__('birth_date')" :max="today()->subDay()->toDateString()" />
                     </div>
                 </section>
 
@@ -59,7 +61,6 @@
                     <p class="fm-intro">{{ __('cp_optional_text') }}</p>
                     <div class="fm-grid">
                         <x-field name="gender" :label="__('gender')" :blank="__('select_gender')" :options="['male' => __('male'), 'female' => __('female'), 'other' => __('other')]" />
-                        <x-field name="birth_date" type="date" :label="__('birth_date')" :max="today()->subDay()->toDateString()" />
                         <x-field name="id_document_type" :label="__('cp_doc_type')" :blank="__('select_document_type')" :options="['cnip' => __('cnip'), 'passport' => __('passport'), 'permit' => __('driving_permit')]" />
                         <x-field name="id_document_number" :label="__('cp_doc_number')" maxlength="50" autocomplete="off" />
                         <x-field name="address" type="textarea" :label="__('physical_address')" wide maxlength="500" />

@@ -151,7 +151,7 @@ class WhatsAppNewcomerTest extends TestCase
         $this->assertFalse($user->fresh()->hasRole('member'));
         $this->assertSame(0, WhatsAppMessage::count());
 
-        $this->put("/admin/users/{$user->id}", $form + ['address' => 'Ibanda', 'national_id' => 'ID-50', 'next_of_kin_name' => 'Paul', 'next_of_kin_phone' => '+243970000051', 'next_of_kin_relationship' => 'Frère'])
+        $this->put("/admin/users/{$user->id}", $form + ['activity' => 'Couture', 'address' => 'Ibanda', 'national_id' => 'ID-50', 'next_of_kin_name' => 'Paul', 'next_of_kin_phone' => '+243970000051', 'next_of_kin_relationship' => 'Frère'])
             ->assertSessionHasNoErrors()->assertRedirect('/admin/users');
         $user = $user->fresh();
         $this->assertTrue($user->hasRole('member'));

@@ -79,7 +79,10 @@
                     <x-field name="zone_id" :label="__('zone')" :value="$given[0] ?? null" :blank="__('select_zone')" :options="$zones->mapWithKeys(fn ($zone) => [$zone->id => $zoneName($zone)])" wide />
                     <x-field name="membership_number" :label="__('membership_number')" :value="$person?->membership_number" :help="$person?->membership_number ? null : __('pn_number_help')" maxlength="255" autocomplete="off" />
                     <x-field name="membership_date" type="date" :label="__('membership_date')" :value="$person ? $person->membership_date?->format('Y-m-d') : today()->toDateString()" />
+                    @include('partials.activity-field', ['current' => $person?->activity, 'needed' => ! $person || $isRequest])
+                    <x-field name="birth_date" type="date" :label="__('birth_date')" :value="$person?->birth_date?->format('Y-m-d')" :max="today()->subDay()->toDateString()" />
                 </div>
+                <p class="fm-help"><a href="{{ route('admin.activities.edit') }}">{{ __('biz_manage') }}</a></p>
             </section></fieldset>
 
             <fieldset {{ $only('collector') }}><section class="sd-box" id="zones">

@@ -39,6 +39,7 @@ class User extends Authenticatable
         'collection_zone',
         'zone_id',
         'birth_date',
+        'activity',
         'gender',
         'id_document_type',
         'id_document_number'

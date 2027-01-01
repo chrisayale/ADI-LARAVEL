@@ -205,6 +205,8 @@
                     __('national_id_passport') => $user->national_id ?: $user->id_document_number,
                     __('gender') => $user->gender ? __($user->gender) : null,
                 ] + ($is('member') ? [
+                    __('biz_activity') => $user->activity,
+                    __('birth_date') => $user->birth_date?->format('d/m/Y'),
                     __('membership_date') => $user->membership_date?->format('d/m/Y'),
                     __('zn_collectors') => $user->zone?->collectors->pluck('name')->implode(', '),
                 ] : []) + ($staff ? [

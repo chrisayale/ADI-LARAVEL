@@ -28,7 +28,7 @@ class PersonAndZonePagesTest extends TestCase
 
     private function form(array $more = []): array
     {
-        return $more + ['name' => 'Jean Agent', 'phone_number' => '0970 000 071', 'address' => 'Goma', 'national_id' => 'ID-71', 'status' => 'active', 'next_of_kin_name' => 'Paul',
+        return $more + ['activity' => 'Couture', 'name' => 'Jean Agent', 'phone_number' => '0970 000 071', 'address' => 'Goma', 'national_id' => 'ID-71', 'status' => 'active', 'next_of_kin_name' => 'Paul',
             'next_of_kin_phone' => '0970000099', 'next_of_kin_relationship' => 'Frère', 'auth_method' => 'pin', 'pin' => '7391', 'pin_confirmation' => '7391'];
     }
 

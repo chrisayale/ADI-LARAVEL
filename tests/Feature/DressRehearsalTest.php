@@ -79,7 +79,7 @@ class DressRehearsalTest extends TestCase
     {
         foreach (['Jeanne', 'Paul'] as $i => $name) {
             $this->actingAs($this->users['collector'])->post(route('collector.members.store'), [
-                'name' => $name, 'phone_number' => "+24397000000$i", 'zone_id' => $this->zone->id,
+                'activity' => 'Couture', 'name' => $name, 'phone_number' => "+24397000000$i", 'zone_id' => $this->zone->id,
                 'auth_method' => 'pin', 'pin' => '4826', 'pin_confirmation' => '4826', 'birth_date' => '1990-05-04',
                 'gender' => 'female', 'id_document_type' => 'cnip', 'id_document_number' => "D$i",
             ])->assertSessionHas('success');

@@ -115,6 +115,7 @@
                     __('physical_address') => $member->address,
                     __('email_address') => [$member->email, "mailto:{$member->email}"],
                     __('gender') => $member->gender ? __($member->gender) : null,
+                    __('biz_activity') => $member->activity,
                     __('birth_date') => $member->birth_date ? \Carbon\Carbon::parse($member->birth_date)->format('d/m/Y') : null,
                     __('cp_doc_number') => $member->id_document_number ?: $member->national_id,
                     __('membership_date') => ($member->membership_date ?? $member->created_at)?->format('d/m/Y'),

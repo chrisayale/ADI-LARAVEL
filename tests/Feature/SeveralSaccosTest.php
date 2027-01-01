@@ -43,7 +43,7 @@ class SeveralSaccosTest extends TestCase
 
     private function form(array $more = []): array
     {
-        return $more + ['name' => 'Aline Test', 'phone_number' => '0970 000 001', 'address' => 'Goma', 'national_id' => 'ID-1', 'status' => 'active', 'next_of_kin_name' => 'Paul',
+        return $more + ['activity' => 'Couture', 'name' => 'Aline Test', 'phone_number' => '0970 000 001', 'address' => 'Goma', 'national_id' => 'ID-1', 'status' => 'active', 'next_of_kin_name' => 'Paul',
             'next_of_kin_phone' => '0970000099', 'next_of_kin_relationship' => 'Frère', 'auth_method' => 'pin', 'pin' => '4821', 'pin_confirmation' => '4821', 'role' => 'member'];
     }
 
@@ -67,7 +67,7 @@ class SeveralSaccosTest extends TestCase
         $collector = $this->account($this->second, '7310', ['phone_number' => '+243970000051'], 'collector');
         $zone = Zone::forceCreate(['name' => 'Zone B', 'code' => 'ZB', 'sacco_id' => $this->second->id]);
         $collector->zones()->attach($zone);
-        $form = ['name' => 'Aline Test', 'phone_number' => '0970000001', 'zone_id' => $zone->id, 'auth_method' => 'pin', 'pin' => '4821', 'pin_confirmation' => '4821', 'id_document_number' => 'DOC-1'];
+        $form = ['activity' => 'Couture', 'name' => 'Aline Test', 'phone_number' => '0970000001', 'zone_id' => $zone->id, 'auth_method' => 'pin', 'pin' => '4821', 'pin_confirmation' => '4821', 'id_document_number' => 'DOC-1'];
 
         $this->actingAs($collector)->post(route('collector.members.store'), $form)->assertSessionHasNoErrors();
         $this->assertSame(1, User::where('sacco_id', $this->second->id)->where('id_document_number', 'DOC-1')->count());
