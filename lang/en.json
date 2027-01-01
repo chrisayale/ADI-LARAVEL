@@ -1253,6 +1253,8 @@
     "wa_evening_out": "*Money out*\nWithdrawals: :withdrawals (:withdrawals_count)\nLoans paid out: :disbursements (:disbursements_count)\nTotal: *:total*",
     "wa_evening_net": "*Balance of the day: :net*",
     "wa_evening_unapproved": "Of which waiting for approval: :amount (:count)",
+    "wa_evening_other_days": "Typed on this day for another date, not counted here: :amount (:count)",
+    "bs_other_days": "Typed on this day for another date, not counted here: :amount (:count)",
     "wa_evening_agents": "*Collected by agent*",
     "wa_evening_agent": ":name: :amount (:count)",
     "wa_evening_zones": "*By zone*",

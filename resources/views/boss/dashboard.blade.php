@@ -39,6 +39,7 @@
             </tbody>
         </table>
         @if ($report['unapproved']['count'])<p style="margin: 12px 0 0">{{ __('bs_unapproved', ['count' => $report['unapproved']['count'], 'amount' => $money($report['unapproved']['amount'])]) }}</p>@endif
+        @if ($report['other_days']['count'])<p style="margin: 12px 0 0">{{ __('bs_other_days', ['count' => $report['other_days']['count'], 'amount' => $money($report['other_days']['amount'])]) }}</p>@endif
     </div>
 
     <div class="sd-box">

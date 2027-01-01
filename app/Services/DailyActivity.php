@@ -19,10 +19,15 @@ class DailyActivity
 
     public function of(Sacco $sacco, CarbonInterface $day): array
     {
-        $savings = SavingsTransaction::allSaccos()->with(['user', 'recorder'])->where('sacco_id', $sacco->id)
-            ->whereIn('status', ['approved', 'pending'])->whereDate('created_at', $day)->get();
-        $payments = PaymentTransaction::allSaccos()->with(['user', 'recorder'])->where('sacco_id', $sacco->id)->completed()
-            ->whereIn('payment_type', ['loan_repayment', 'card_fee', 'loan_disbursement'])->whereDate('created_at', $day)->get();
+        $allSavings = fn () => SavingsTransaction::allSaccos()->where('sacco_id', $sacco->id)->whereIn('status', ['approved', 'pending']);
+        $allPayments = fn () => PaymentTransaction::allSaccos()->where('sacco_id', $sacco->id)->completed()
+            ->whereIn('payment_type', ['loan_repayment', 'card_fee', 'loan_disbursement']);
+        // The day the money moved, like the other pages, and not the day it was typed
+        $savings = $allSavings()->with(['user', 'recorder'])->whereDate('transaction_date', $day)->get();
+        $payments = $allPayments()->with(['user', 'recorder'])->whereDate('payment_date', $day)->get();
+        // Typed on this day for another one: the report of that other day may be gone already
+        $moved = $allSavings()->whereDate('created_at', $day)->whereDate('transaction_date', '!=', $day)->get(['amount'])->toBase()
+            ->concat($allPayments()->whereDate('created_at', $day)->whereDate('payment_date', '!=', $day)->get(['amount']));
 
         $lines = [
             'deposits' => $savings->where('transaction_type', 'deposit'),
@@ -47,6 +52,7 @@ class DailyActivity
             'out' => $out,
             'net' => round($in - $out, 2),
             'unapproved' => ['count' => $savings->where('status', 'pending')->count(), 'amount' => $sum($savings->where('status', 'pending'))],
+            'other_days' => ['count' => $moved->count(), 'amount' => $sum($moved)],
             'agents' => $received->groupBy('recorded_by')->map(fn (Collection $items) => ['name' => $items->first()->recorder?->name ?? '-', 'count' => $items->count(), 'amount' => $sum($items)])
                 ->sortByDesc('amount')->values(),
             'requested' => $loans()->whereDate('created_at', $day)->count(),

@@ -58,7 +58,8 @@ class EveningReports
                 'total' => $money($day['out']),
             ]),
             $this->text('wa_evening_net', ['net' => $money($day['net'])])
-                . ($day['unapproved']['count'] ? "\n" . $this->text('wa_evening_unapproved', ['count' => $day['unapproved']['count'], 'amount' => $money($day['unapproved']['amount'])]) : ''),
+                . ($day['unapproved']['count'] ? "\n" . $this->text('wa_evening_unapproved', ['count' => $day['unapproved']['count'], 'amount' => $money($day['unapproved']['amount'])]) : '')
+                . ($day['other_days']['count'] ? "\n" . $this->text('wa_evening_other_days', ['count' => $day['other_days']['count'], 'amount' => $money($day['other_days']['amount'])]) : ''),
         ];
         if ($day['agents']->isNotEmpty()) {
             $blocks[] = $list('wa_evening_agents', $day['agents']->map(fn ($agent) => $this->text('wa_evening_agent', ['name' => $agent['name'], 'amount' => $money($agent['amount']), 'count' => $agent['count']])));

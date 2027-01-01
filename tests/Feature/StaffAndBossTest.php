@@ -164,6 +164,26 @@ class StaffAndBossTest extends TestCase
         $this->assertStringContainsString('Solde du jour : 0 CDF', $this->bodies($boss)[1]);
     }
 
+    public function test_money_typed_late_counts_on_the_day_it_was_paid(): void
+    {
+        $boss = $this->boss();
+        $this->saving(1000);
+        $this->pay('admin', '/admin/payments/process', 3700, [1])->assertSessionHasNoErrors();
+        \App\Models\PaymentTransaction::allSaccos()->sole()->update(['payment_date' => today()->subDay()]);
+        $this->saving(2500);
+        SavingsTransaction::allSaccos()->latest('id')->first()->update(['transaction_date' => today()->subDay()]);
+
+        $this->artisan('whatsapp:evening')->assertSuccessful();
+        $body = $this->bodies($boss)[0];
+        foreach (['Dépôts : 1 000 CDF (1)', 'Remboursements : 0 CDF (0)', 'Solde du jour : 1 000 CDF', 'Saisi ce jour pour une autre date, non compté ici : 6 200 CDF (2)', 'Zone A : encaissé 1 000 CDF'] as $text) {
+            $this->assertStringContainsString($text, $body);
+        }
+
+        $report = fn (string $date) => $this->actingAs($boss)->get("/boss/dashboard?date={$date}")->assertOk()->assertDontSee('bs_');
+        $this->assertSame(6200.0, $report(today()->subDay()->format('Y-m-d'))->assertDontSee('Saisi ce jour')->viewData('report')['in']);
+        $this->assertSame(1000.0, $report(today()->format('Y-m-d'))->assertSee('Saisi ce jour pour une autre date')->viewData('report')['in']);
+    }
+
     public function test_the_boss_reads_the_same_figures_and_changes_nothing(): void
     {
         $boss = $this->boss();

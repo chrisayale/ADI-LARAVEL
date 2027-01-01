@@ -1254,6 +1254,8 @@
     "wa_evening_out": "*Sorties*\nRetraits : :withdrawals (:withdrawals_count)\nCrédits décaissés : :disbursements (:disbursements_count)\nTotal : *:total*",
     "wa_evening_net": "*Solde du jour : :net*",
     "wa_evening_unapproved": "Dont en attente de validation : :amount (:count)",
+    "wa_evening_other_days": "Saisi ce jour pour une autre date, non compté ici : :amount (:count)",
+    "bs_other_days": "Saisi ce jour pour une autre date, non compté ici : :amount (:count)",
     "wa_evening_agents": "*Encaissé par agent*",
     "wa_evening_agent": ":name : :amount (:count)",
     "wa_evening_zones": "*Par zone*",
