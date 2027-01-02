@@ -39,13 +39,19 @@ class BookletPdf
         }
         $pages = array_map(fn (array $page, int $index) => $page + ['number' => $index + 1], $pages, array_keys($pages));
 
+        return self::draw('booklets.pdf', $this->data() + ['sheets' => $book ? self::impose($pages) : array_map(fn (array $page) => [$page], $pages), 'book' => $book, 'count' => count($pages)])
+            ->setPaper($book ? 'a4' : 'a5', $book ? 'landscape' : 'portrait');
+    }
+
+    /** A document with the fonts of the site. */
+    public static function draw(string $view, array $data): \Barryvdh\DomPDF\PDF
+    {
         // Where the fonts are prepared; it is rebuilt when it is missing
         $fonts = storage_path('framework/cache/pdf-fonts');
         is_dir($fonts) || @mkdir($fonts, 0775, true);
 
         return Pdf::setOption(['fontDir' => $fonts, 'fontCache' => $fonts, 'chroot' => base_path(), 'isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isFontSubsettingEnabled' => true, 'dpi' => 96])
-            ->loadView('booklets.pdf', $this->data() + ['sheets' => $book ? self::impose($pages) : array_map(fn (array $page) => [$page], $pages), 'book' => $book, 'count' => count($pages)])
-            ->setPaper($book ? 'a4' : 'a5', $book ? 'landscape' : 'portrait');
+            ->loadView($view, $data);
     }
 
     public function name(string $format): string

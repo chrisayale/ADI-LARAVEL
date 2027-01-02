@@ -3768,6 +3768,8 @@
     "av_s_credit_text": "The fee is added once, for the whole duration. Enter 0 for a group without interest.",
     "av_s_rules": "Rules of the group",
     "av_s_rules_text": "Fines and decisions of the group. Leave empty what does not apply.",
+    "av_print_rules": "Print the rules",
+    "av_print_rules_text": "A document in French to read aloud, complete by hand and have signed by every member. Choose the committee first so that the names appear.",
     "av_currency": "Currency",
     "av_meeting_days": "Meetings",
     "av_weekly": "Every week",

@@ -269,6 +269,40 @@ class GroupServicesTest extends TestCase
         $this->assertEquals(0, $cycle->balance('credit'));
     }
 
+    public function test_the_rules_of_an_avec_are_printed_to_be_signed(): void
+    {
+        $cycle = $this->cycle(['loan_rules' => "École d'abord\n<b>Santé</b>"]);
+        $cycle->members()->where('number', 2)->first()->update(['role' => 'president']);
+        $cycle->members()->where('number', 3)->first()->update(['left_on' => '2026-01-05']);
+        $this->page("/avec/{$cycle->id}")->assertSee("/avec/{$cycle->id}/rules");
+
+        foreach (['admin', 'treasurer'] as $role) {
+            $file = $this->as($role)->get("/avec/{$cycle->id}/rules")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $file->getContent());
+        }
+        $this->as('collector')->get("/avec/{$cycle->id}/rules")->assertForbidden();
+        $this->as(1)->get("/avec/{$cycle->id}/rules")->assertForbidden();
+        $this->actingAs($this->person('ailleurs', $this->sacco('Autre', '092222', ['avec']), 'admin'))->get("/avec/{$cycle->id}/rules")->assertNotFound();
+
+        $this->as('admin');
+        $text = fn () => str_replace("\u{a0}", ' ', view('avec.rules-pdf', (new \App\Support\AvecRulesPdf($cycle->fresh()))->data())->render());
+        $html = $text();
+        // 3 shares of 1 000 allow 9 000; 5 % for 3 months is 1 350
+        foreach (['<b>1 000 CDF</b>', 'pour 9 000 CDF sur 3 mois, les frais sont de 1 350 CDF et le membre rembourse 10 350 CDF', '10 % du solde restant', '<b>200 CDF</b>', 'Retard à la réunion', '100 CDF', 'Membre 2', '&lt;b&gt;Santé&lt;/b&gt;', 'Décès d&#039;un membre'] as $part) {
+            $this->assertStringContainsString($part, $html);
+        }
+        foreach (['Membre 3', 'Oubli des règles', 'Autres règles', 'peut en acheter plus'] as $part) {
+            $this->assertStringNotContainsString($part, $html);
+        }
+
+        $cycle->update(['monthly_fee' => 0, 'late_fee' => 0, 'social_contribution' => 0, 'rules' => null]);
+        $html = $text();
+        foreach (['pas de frais de service', 'pas d&#039;amende pour un crédit', 'pas de fonds social', 'Aucune amende de réunion'] as $part) {
+            $this->assertStringContainsString($part, $html);
+        }
+        $this->get("/avec/{$cycle->id}/rules")->assertOk();
+    }
+
     public function test_the_committee_is_limited_and_only_the_administrator_decides(): void
     {
         $cycle = $this->cycle();

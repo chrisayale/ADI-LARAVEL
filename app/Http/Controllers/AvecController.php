@@ -7,6 +7,7 @@ use App\Models\AvecCycle;
 use App\Models\AvecEntry;
 use App\Models\AvecMember;
 use App\Services\AvecBook;
+use App\Support\AvecRulesPdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -85,6 +86,14 @@ class AvecController extends Controller
             'payouts' => $cycle->isOpen() ? collect() : AvecEntry::where('avec_cycle_id', $cycle->id)->where('type', 'payout')->get()->keyBy('avec_member_id'),
             'candidates' => $cycle->isOpen() && ! $cycle->meetings()->whereNotNull('closed_at')->exists() ? $this->choosable()->whereNotIn('id', $members->pluck('user_id'))->get(['id', 'name', 'membership_number']) : collect(),
         ]);
+    }
+
+    /** The rules to read aloud and sign. */
+    public function rules(AvecCycle $cycle)
+    {
+        $file = new AvecRulesPdf($cycle);
+
+        return $file->make()->stream($file->name());
     }
 
     public function addMember(Request $request, AvecCycle $cycle, AvecBook $book)

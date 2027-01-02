@@ -383,6 +383,7 @@ Route::middleware(['auth', 'role:admin|treasurer', 'service:avec'])->prefix('ave
             Route::post('/{cycle}/closing', 'close')->name('close');
         });
         Route::get('/{cycle}', 'show')->name('show');
+        Route::get('/{cycle}/rules', 'rules')->name('rules');
         Route::post('/{cycle}/meetings', 'startMeeting')->name('meetings.store');
     });
     Route::controller(\App\Http\Controllers\AvecMeetingController::class)->prefix('{cycle}/meetings/{meeting}')->name('meetings.')->group(function () {

@@ -121,7 +121,8 @@
     </section>
 
     <section class="sd-box">
-        <h2>{{ __('av_s_rules') }}</h2>
+        <div class="sd-top"><h2>{{ __('av_s_rules') }}</h2><a class="sd-btn light" href="{{ route('avec.rules', $cycle) }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ __('av_print_rules') }}</a></div>
+        <p class="fm-intro">{{ __('av_print_rules_text') }}</p>
         @include('partials.details', ['facts' => [
             __('av_meeting_days') => __($cycle->meeting_days === 7 ? 'av_weekly' : 'av_biweekly'),
             __('av_share_price') => $cycle->money($cycle->share_price) . ' · ' . __('av_rule_shares', ['max' => $cycle->max_shares]),

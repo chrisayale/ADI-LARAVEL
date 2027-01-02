@@ -3769,6 +3769,8 @@
     "av_s_credit_text": "Les frais sont ajoutés une seule fois, pour toute la durée du crédit. Mettez 0 pour un groupe sans intérêt.",
     "av_s_rules": "Règlement intérieur",
     "av_s_rules_text": "Amendes et décisions du groupe. Laissez vide ce qui n'est pas prévu.",
+    "av_print_rules": "Imprimer le règlement",
+    "av_print_rules_text": "Un document à lire à haute voix, à compléter à la main et à faire signer par tous les membres. Désignez d'abord le comité pour que les noms y figurent.",
     "av_currency": "Monnaie",
     "av_meeting_days": "Réunions",
     "av_weekly": "Chaque semaine",
